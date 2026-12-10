@@ -52,6 +52,8 @@ class FreshnessAlertTest(unittest.TestCase):
             status = alert.main()
         self.assertNotIn("123:fixture", output.getvalue())
         self.assertNotIn("-456", output.getvalue())
+        self.assertNotIn("scoped-fixture-token", output.getvalue())
+        self.assertNotIn("fixture secret detail", output.getvalue())
         return status
 
     def messages(self):
@@ -118,6 +120,62 @@ class FreshnessAlertTest(unittest.TestCase):
         self.config.chmod(0o600)
         self.assertEqual(0, self.tick(1180, None))
         self.assertEqual(1, len(self.messages()))
+
+
+    def use_existing_route(self, **updates):
+        config = {
+            "transport": "oneapi_alert",
+            "alert_api": "https://alerts.example.invalid/query",
+            "alert_type": "oneapi",
+            "push_token": "scoped-fixture-token",
+        }
+        self.write(self.config, config | updates)
+
+    def test_existing_route_sends_one_alert_and_one_recovery(self):
+        self.use_existing_route()
+        self.ack.read.return_value = b'{"data":{"TelegramMonitorAlert":{"name":"oneapi"}}}'
+        for when, age in [(1000, None), (1060, 190), (1120, None), (1180, 190), (1240, 15), (1300, 15)]:
+            self.assertEqual(0, self.tick(when, age))
+        self.assertEqual(2, self.connection.request.call_count)
+        for index, call in enumerate(self.connection.request.call_args_list):
+            self.assertEqual(("POST", "/query"), call.args[:2])
+            self.assertEqual(("alerts.example.invalid", 443), self.connect.call_args_list[index].args)
+            payload = json.loads(call.args[2])
+            self.assertIn("TelegramMonitorAlert", payload["query"])
+            self.assertNotIn("scoped-fixture-token", payload["query"])
+            self.assertEqual("oneapi", payload["variables"]["route"])
+            self.assertEqual("scoped-fixture-token", payload["variables"]["token"])
+            self.assertIn(("cannot be queried", "fresh again")[index], payload["variables"]["message"])
+
+    def test_graphql_errors_and_wrong_receipts_are_not_acknowledgements(self):
+        self.use_existing_route()
+        for when in (1000, 1060):
+            self.assertEqual(0, self.tick(when, None))
+        for when, payload in [
+            (1120, {"errors": [{"message": "fixture secret detail"}], "data": {"TelegramMonitorAlert": {"name": "oneapi"}}}),
+            (1180, {"data": {"TelegramMonitorAlert": {"name": "other"}}}),
+            (1240, {"data": None}),
+        ]:
+            self.ack.read.return_value = json.dumps(payload).encode()
+            self.assertEqual(2, self.tick(when, None))
+        self.ack.read.return_value = b'{"data":{"TelegramMonitorAlert":{"name":"oneapi"}}}'
+        self.assertEqual(0, self.tick(1300, None))
+        self.assertEqual(0, self.tick(1360, None))
+        self.assertEqual(4, self.connection.request.call_count)
+
+    def test_invalid_existing_route_is_never_contacted(self):
+        self.assertEqual(0, self.tick(1000, None))
+        self.assertEqual(0, self.tick(1060, None))
+        for when, url in [
+            (1120, "http://alerts.example.invalid/query"),
+            (1180, "https://user:pw@alerts.example.invalid/query"),
+            (1240, "https://alerts.example.invalid/query?token=x"),
+            (1300, "https://alerts.example.invalid/query#frag"),
+            (1360, "https://alerts.example.invalid:444/query"),
+        ]:
+            self.use_existing_route(alert_api=url, bot_token="123:fixture", chat_id="-456")
+            self.assertEqual(2, self.tick(when, None))
+        self.connect.assert_not_called()
 
 
 if __name__ == "__main__":
