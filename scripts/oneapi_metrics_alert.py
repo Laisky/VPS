@@ -12,11 +12,17 @@ import re
 import stat
 import tempfile
 import time
+from urllib.parse import urlsplit
 
 
 CHECK = "app_metric_age_seconds"
 MAX_GAP = 150
 DEBOUNCE = 120
+ALERT_MUTATION = """
+mutation MetricsAlert($route: String!, $token: String!, $message: String!) {
+    TelegramMonitorAlert(type: $route, token: $token, msg: $message) { name }
+}
+"""
 
 
 def read_private(path):
@@ -45,32 +51,64 @@ def timestamp(value):
 
 
 def send(config, failing):
-    token, recipient = config["bot_token"], config["chat_id"]
-    if not (
-        isinstance(token, str) and re.fullmatch(r"[0-9]{1,32}:[A-Za-z0-9_-]{1,128}", token)
-        and isinstance(recipient, str) and re.fullmatch(r"-?[0-9]{1,20}", recipient)
-    ):
-        raise ValueError("Invalid notification config")
     message = (
         "[b1] One API metrics are missing, stale, or cannot be queried. "
         "This does not indicate API downtime."
         if failing
         else "[b1] One API metrics are fresh again."
     )
-    conn = http.client.HTTPSConnection("api.telegram.org", 443, timeout=5)
+    transport = config.get("transport", "telegram")
+    if transport == "oneapi_alert":
+        endpoint, route, token = (config[key] for key in ("alert_api", "alert_type", "push_token"))
+        if not (
+            isinstance(endpoint, str) and 0 < len(endpoint) <= 2048
+            and not any(ch.isspace() or ord(ch) < 32 or ch == "\\" for ch in endpoint)
+            and isinstance(route, str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", route)
+            and isinstance(token, str) and 0 < len(token.strip()) <= 1024 and token == token.strip()
+        ):
+            raise ValueError("Invalid alert route config")
+        url = urlsplit(endpoint)
+        if (
+            url.scheme != "https" or not url.hostname or url.username is not None
+            or url.password is not None or "?" in endpoint or "#" in endpoint
+            or url.port not in (None, 443)
+        ):
+            raise ValueError("Expected an HTTPS alert endpoint without credentials, query or fragment")
+        response = post_json(url.hostname, url.path or "/", {
+            "query": ALERT_MUTATION,
+            "variables": {"route": route, "token": token, "message": message},
+        })
+        data = response.get("data")
+        receipt = data.get("TelegramMonitorAlert") if isinstance(data, dict) else None
+        if response.get("errors") or not isinstance(receipt, dict) or receipt.get("name") != route:
+            raise ValueError("Alert route did not acknowledge delivery")
+        return
+    if transport != "telegram":
+        raise ValueError("Unknown alert transport")
+    token, recipient = config["bot_token"], config["chat_id"]
+    if not (
+        isinstance(token, str) and re.fullmatch(r"[0-9]{1,32}:[A-Za-z0-9_-]{1,128}", token)
+        and isinstance(recipient, str) and re.fullmatch(r"-?[0-9]{1,20}", recipient)
+    ):
+        raise ValueError("Invalid notification config")
+    if post_json("api.telegram.org", f"/bot{token}/sendMessage", {
+        "chat_id": recipient, "text": message,
+    }).get("ok") is not True:
+        raise ValueError("Notification was not acknowledged")
+
+
+def post_json(host, path, payload):
+    conn = http.client.HTTPSConnection(host, 443, timeout=5)
     try:
-        conn.request(
-            "POST", f"/bot{token}/sendMessage",
-            json.dumps({"chat_id": recipient, "text": message}).encode(),
-            {"Content-Type": "application/json"},
-        )
+        conn.request("POST", path, json.dumps(payload).encode(), {"Content-Type": "application/json"})
         response = conn.getresponse()
         body = response.read(4097)
         if response.status != 200 or len(body) > 4096:
             raise ValueError("Notification was not acknowledged")
         data = json.loads(body)
-        if not isinstance(data, dict) or data.get("ok") is not True:
+        if not isinstance(data, dict):
             raise ValueError("Notification was not acknowledged")
+        return data
     finally:
         conn.close()
 
