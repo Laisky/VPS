@@ -21,6 +21,19 @@ The image enables low-overhead, parameter-safe diagnostics for new and existing 
 on a controlled role or session, with parameter logging and per-node timing disabled unless they are
 explicitly required.
 
+## b1 startup order
+
+Compose starts GraphQL/MCP and One API only after PostgreSQL accepts TCP connections. The probe
+checks whether the server accepts connections without using an application password. It must use
+TCP because the image's temporary initialization server accepts only Unix sockets. Ramjet's
+scheduled backup does not gate the unrelated tasks in the same container.
+
+This ordering applies when Compose starts the dependent services. A Docker daemon restart can
+start containers through their own restart policies without evaluating Compose dependencies.
+Application startup must therefore still tolerate a temporarily unavailable database. Applying a
+changed database health check requires recreating its container; do not recreate the production
+database just to validate this change.
+
 ## Build and test
 
 ```sh

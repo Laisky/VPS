@@ -271,6 +271,9 @@ services:
     #image: ppcelery/one-api:82b2f2c
     image: ppcelery/one-api:latest
     restart: unless-stopped
+    depends_on:
+      postgre:
+        condition: service_healthy
     dns:
       - 1.1.1.1
       - 8.8.8.8
@@ -372,6 +375,9 @@ services:
     stop_grace_period: 30s
     image: ppcelery/laisky-blog-graphql:latest
     restart: unless-stopped
+    depends_on:
+      postgre:
+        condition: service_healthy
     dns:
       - 1.1.1.1
       - 8.8.8.8
@@ -651,6 +657,18 @@ services:
       - /var/lib/postgresql/data:/var/lib/postgresql/data
     ports:
       - 100.122.41.16:5432:5432
+    healthcheck:
+      # The image's temporary init server can accept Unix sockets before TCP is ready.
+      test:
+        - CMD-SHELL
+        - >-
+          pg_isready --host=127.0.0.1 --timeout=2
+          --username "$${POSTGRES_USER:-postgres}"
+          --dbname "$${POSTGRES_DB:-$${POSTGRES_USER:-postgres}}"
+      interval: 5s
+      timeout: 3s
+      start_period: 30s
+      retries: 12
 
   redis:
       sysctls:
