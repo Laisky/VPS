@@ -1,4 +1,3 @@
-version: '3'
 services:
   # glider-gfw:
   #   image: ppcelery/glider:latest

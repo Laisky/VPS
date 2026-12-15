@@ -1,4 +1,3 @@
-version: '3'
 services:
   derper:
     sysctls:
@@ -417,7 +416,7 @@ services:
       -t telegram
 
   nginx:
-    image: nginx:1.30.7
+    image: nginx:1.30.8@sha256:755983e0e0e568e4c86297cc91485d7a6f9fb73e42d8a19cdba3eac9e8b8cfc9
     restart: unless-stopped
     network_mode: host
     # ports:
@@ -674,7 +673,7 @@ services:
       sysctls:
         net.mptcp.enabled: "0"
       # Pin the exact Redis version to avoid surprise upgrades from the floating redis:8 tag.
-      image: redis:8.6.1
+      image: redis:8.6.10@sha256:4c41cbb77010dfba6ef03ec6c76c031f898cc4e619c9223860deb1ccf8a13728
       restart: unless-stopped
       stop_grace_period: 90s
       ulimits:

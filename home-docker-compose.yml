@@ -1,4 +1,3 @@
-version: '3'
 # All home services live in this file; legacy rollback requires an explicit profile.
 # See docs/home-observability.md.
 services:
