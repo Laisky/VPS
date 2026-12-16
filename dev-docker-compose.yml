@@ -17,7 +17,7 @@ services:
 
   # ARTEX's dedicated database; separate from the shared postgre service above.
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine
     restart: unless-stopped
     env_file:
       - path: /opt/configs/env/dev/artex-postgres.env

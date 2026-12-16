@@ -22,7 +22,7 @@ class NginxImageTests(unittest.TestCase):
                 # Do not print complete service definitions or interpolated secrets.
                 self.assertEqual(result.returncode, 0, "Compose parsing failed: " + host)
                 service = json.loads(result.stdout)["services"]["nginx"]
-                self.assertEqual(service["image"], "nginx:1.30.7")
+                self.assertEqual(service["image"], "nginx:1.30.8")
 
 
 if __name__ == "__main__":

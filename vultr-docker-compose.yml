@@ -1,4 +1,3 @@
-version: '3'
 services:
   derper:
     image: ppcelery/derper:latest
