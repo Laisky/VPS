@@ -33,3 +33,5 @@ No blanket up, image upgrade or backup deletion is part of source publication.
 Collector PR50 remains inactive with its owner. Infrastructure/outage alerting
 must be independent of ingestion; no live Telegram credential/send activation
 is included. CI/source success is not production or alert-delivery acceptance.
+
+For request latency, see [Diagnose a slow One API request](oneapi-latency.md).
