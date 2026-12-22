@@ -21,6 +21,14 @@ class HAProxyVaultTests(unittest.TestCase):
         self.assertEqual({k: v for k, v in service.items() if k not in ("volumes", "env_file")},
                          {k: v for k, v in before.items() if k != "volumes"})
         self.assertEqual(service["env_file"], ["./haproxy/required.env"])
+        self.assertEqual(len(before["volumes"]), 1)
+        self.assertEqual(service["volumes"], [{
+            "type": "bind",
+            "source": "./haproxy/b1.cfg",
+            "target": "/etc/haproxy/b1.cfg",
+            "read_only": True,
+            "bind": {"create_host_path": False},
+        }])
         mount = service["volumes"][0]
         self.assertEqual(mount["source"], "./haproxy/b1.cfg")
         self.assertEqual(mount["target"], "/etc/haproxy/b1.cfg")
