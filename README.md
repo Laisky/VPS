@@ -22,6 +22,14 @@ For a selected service, use ordinary Compose arguments such as
 `--compatibility` before the subcommand only when required by a legacy
 underscore-named service. Never pass unresolved op references to Docker.
 
+For native file-only consumers, run `./scripts/vps-compose <host> prepare-files`
+explicitly before the initial migration. It reads the host's
+`compose-files/<host>.json` manifest and creates exact, owner-controlled
+durable files under `/var/lib/vps/credentials` so Docker restarts also work
+without Git or a live vault session. Existing files are never silently
+replaced; ordinary Compose commands do not write secret files. See
+[FS Nginx instructions](nginx/fs/README.md) for the first native consumer.
+
 ## Validate without changing services
 
 From the VPS checkout on b1:

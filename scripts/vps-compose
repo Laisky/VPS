@@ -15,6 +15,11 @@ esac
 
 root="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 cd "$root"
+# Explicit file preparation only; never write secrets on config/ps or ordinary up.
+if [[ "${1:-}" == prepare-files ]]; then
+  [[ $# -eq 1 ]] || { echo "prepare-files takes no additional arguments" >&2; exit 2; }
+  exec ./scripts/vps-materialize.py "$host"
+fi
 manifest="compose-env/$host.txt"
 if [[ ! -f "$manifest" ]]; then
   echo "Missing host credential reference manifest: $manifest" >&2

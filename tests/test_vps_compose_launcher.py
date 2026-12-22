@@ -11,6 +11,25 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class LauncherTests(unittest.TestCase):
+    def test_file_preparation_explicit_dispatch(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            scripts = root / "scripts"
+            scripts.mkdir()
+            shutil.copyfile(ROOT / "scripts/vps-compose", scripts / "vps-compose")
+            (scripts / "vps-compose").chmod(0o755)
+            stub = scripts / "vps-materialize.py"
+            stub.write_text("#!/usr/bin/env python3\nimport sys\nprint(sys.argv[1:])\n")
+            stub.chmod(0o755)
+            result = subprocess.run([str(scripts / "vps-compose"), "fs", "prepare-files"],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(result.stdout.strip(), "['fs']")
+            bad = subprocess.run([str(scripts / "vps-compose"), "fs", "prepare-files", "extra"],
+                                 capture_output=True, text=True)
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertEqual(bad.stdout, "")
+
     def test_manifest_every_reference_and_exact_args(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
