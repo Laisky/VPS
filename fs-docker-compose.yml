@@ -57,5 +57,21 @@ services:
       - /var/www:/var/www
       - /var/log:/var/log
       - /var/lib/nginx/cache/s3:/var/lib/nginx/cache/s3
-      - /opt/configs/nginx/conf.d/fs:/etc/nginx/conf.d:ro
-      - /opt/configs/nginx:/opt/configs/nginx:ro
+      - type: bind
+        source: ./nginx/fs
+        target: /etc/nginx/conf.d
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/tls/cloudflare/laisky.com.crt
+        target: /opt/configs/nginx/ssl/cloudflare/laisky.com.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/tls/cloudflare/laisky.com.key
+        target: /opt/configs/nginx/ssl/cloudflare/laisky.com.key
+        read_only: true
+        bind:
+          create_host_path: false
