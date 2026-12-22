@@ -366,7 +366,11 @@ services:
       - '100.69.166.78:22082:8080'
     volumes:
       - /var/lib/stirling-pdf/trainingData:/usr/share/tessdata #Required for extra OCR languages
-      - /opt/configs/stirling-pdf:/configs
+      - type: bind
+        source: /var/lib/stirling-pdf/configs
+        target: /configs
+        bind:
+          create_host_path: false
       - /var/lib/stirling-pdf/customFiles:/customFiles/
       - /var/lib/stirling-pdf/logs:/logs/
     environment:
