@@ -3,10 +3,10 @@ name: YAML syntax
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['**/*.yml', '**/*.yaml']
+    paths: ['**/*.yml', '**/*.yaml', '**/*.env', 'tests/test_dev_postgre_secrets.py']
   push:
     branches: [master]
-    paths: ['**/*.yml', '**/*.yaml']
+    paths: ['**/*.yml', '**/*.yaml', '**/*.env', 'tests/test_dev_postgre_secrets.py']
 
 permissions:
   contents: read
@@ -46,3 +46,5 @@ jobs:
               checked += 1
           print(f"YAML syntax OK: {checked} files")
           PY
+      - name: Validate shared dev PostgreSQL credential contract
+        run: python3 -m unittest discover -s tests -p test_dev_postgre_secrets.py
