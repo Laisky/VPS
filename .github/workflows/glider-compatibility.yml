@@ -1,0 +1,32 @@
+name: Glider image compatibility
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['glider/**', '.github/workflows/glider-compatibility.yml']
+  push:
+    branches: [master]
+    paths: ['glider/**', '.github/workflows/glider-compatibility.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: glider-compatibility-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build candidate and fetch deployed baseline
+        run: |
+          docker pull postgres:15-alpine
+          docker pull ppcelery/glider@sha256:f2e1588dc733cb6b3ad1f933057bc9c44c7b64ca102a17fe2de5ddd6b270d97a
+          docker build -f glider/Dockerfile -t glider:env-acceptance .
+      - name: Verify file and env configuration behavior
+        run: python3 glider/test_env_compatibility.py glider:env-acceptance ppcelery/glider@sha256:f2e1588dc733cb6b3ad1f933057bc9c44c7b64ca102a17fe2de5ddd6b270d97a
