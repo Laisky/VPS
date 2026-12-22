@@ -181,7 +181,6 @@ services:
       options:
         max-size: "30m"
     volumes:
-      - /opt/configs/ramjet/prd.py:/app/ramjet/settings/prd.py:ro
       # - /home/laisky/data/langchain/index:/var/lib/openai/index
       - /home/laisky/data/langchain/index-azure:/var/lib/openai/index
     # environment:
@@ -190,6 +189,8 @@ services:
     #   - HTTP_PROXY=http://100.97.189.32:17777
     #   - HTTPS_PROXY=http://100.97.189.32:17777
     #   - NO_PROXY=localhost,127.0.0.1,100.64.0.0/10,192.168.0.0/16,10.0.0.0/8,127.0.0.0/8,snake-carp.ts.net,basebit.me
+    env_file:
+      - ./ramjet/home-python-required.env
     command: python -m ramjet -t gptchat --debug
 
   # elasticsearch:
