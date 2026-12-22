@@ -62,7 +62,7 @@ services:
   glider:
     sysctls:
       net.mptcp.enabled: "0"
-    image: ppcelery/glider:latest
+    image: ppcelery/glider:0.16.3-vault.1
     restart: unless-stopped
     logging:
       driver: "json-file"
@@ -75,8 +75,10 @@ services:
     ports:
       - "100.122.41.16:17776:17776"
       - "100.122.41.16:17777:17777"
-    volumes:
-      - /opt/configs/glider/b1/glider.conf:/app/glider.conf:ro
+    env_file:
+      - ./glider/b1-glider-required.env
+    tmpfs:
+      - /run/glider:rw,noexec,nosuid,mode=0700
 
   glider-sg:
     sysctls:

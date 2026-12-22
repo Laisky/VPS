@@ -1,0 +1,91 @@
+{
+  "glider": {
+    "sysctls": {
+      "net.mptcp.enabled": "0"
+    },
+    "image": "ppcelery/glider:latest",
+    "restart": "unless-stopped",
+    "logging": {
+      "driver": "json-file",
+      "options": {
+        "max-size": "50m"
+      }
+    },
+    "dns": [
+      "1.1.1.1",
+      "8.8.8.8"
+    ],
+    "ports": [
+      "100.122.41.16:17776:17776",
+      "100.122.41.16:17777:17777"
+    ],
+    "volumes": [
+      "/opt/configs/glider/b1/glider.conf:/app/glider.conf:ro"
+    ]
+  },
+  "glider-isp": {
+    "sysctls": {
+      "net.mptcp.enabled": "0"
+    },
+    "image": "ppcelery/glider:latest",
+    "restart": "unless-stopped",
+    "logging": {
+      "driver": "json-file",
+      "options": {
+        "max-size": "50m"
+      }
+    },
+    "dns": [
+      "1.1.1.1",
+      "8.8.8.8"
+    ],
+    "ports": [
+      "0.0.0.0:28447:28447",
+      "100.122.41.16:17780:17777"
+    ],
+    "volumes": [
+      "/opt/configs/glider/b1/glider-isp.conf:/app/glider.conf:ro"
+    ]
+  },
+  "glider-sg": {
+    "sysctls": {
+      "net.mptcp.enabled": "0"
+    },
+    "image": "ppcelery/glider:latest",
+    "restart": "unless-stopped",
+    "logging": {
+      "driver": "json-file",
+      "options": {
+        "max-size": "50m"
+      }
+    },
+    "dns": [
+      "1.1.1.1",
+      "8.8.8.8"
+    ],
+    "ports": [
+      "100.122.41.16:17779:17777"
+    ],
+    "volumes": [
+      "/opt/configs/glider/b1/glider-sg.conf:/app/glider.conf:ro"
+    ]
+  },
+  "glider-warp": {
+    "image": "ppcelery/glider:latest",
+    "restart": "unless-stopped",
+    "logging": {
+      "driver": "json-file",
+      "options": {
+        "max-size": "50m"
+      }
+    },
+    "dns": [
+      "1.1.1.1",
+      "8.8.8.8"
+    ],
+    "network_mode": "host",
+    "volumes": [
+      "/opt/configs/glider/b1/glider-warp.conf:/app/glider.conf:ro"
+    ]
+  }
+}
