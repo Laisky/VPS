@@ -1,14 +1,13 @@
 """PCCS native configuration, reference resolution and SQLite persistence."""
 import hashlib
-import io
 import json
 import os
 from pathlib import Path
 import shutil
 import sqlite3
 import subprocess
-import tarfile
 import tempfile
+import sys
 import time
 import unittest
 import uuid
@@ -101,6 +100,39 @@ class PCCSVaultTests(unittest.TestCase):
         ])
         self.assertTrue(all(v["reference"].startswith("op://configs/") for v in files))
 
+    @unittest.skipUnless(shutil.which("docker"), "Docker Compose required")
+    def test_resolved_environment_and_unresolved_refusal(self):
+        values = {key: 'fixture-$"quote" # unicode 尾\\n' for key in ENV}
+        env = {k: v for k, v in os.environ.items()
+               if not k.startswith(("VPS_OP_", "VPS_RESOLVED_"))}
+        env["COMPOSE_DISABLE_ENV_FILE"] = "1"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for relative in ("pccs/b1.env", "pccs/b1-required.env"):
+                target = root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / relative, target)
+            (root / "compose.json").write_text(json.dumps({"services": {"pccs": {
+                "image": "ppcelery/pccs:v2.2", "env_file": ["./pccs/b1-required.env"],
+                "network_mode": "none"}, "unrelated": {"image": "ppcelery/pccs:v2.2"}}}))
+            base = ["docker", "compose", "-p", "pccs-vault-fixture",
+                    "-f", str(root / "compose.json")]
+            def run(args, injected=False, direct=False):
+                command = base + (["--env-file", str(root / "pccs/b1.env")] if direct else []) + args
+                child = env.copy()
+                if injected:
+                    child.update({"VPS_OP_PCCS_" + key: value for key, value in values.items()})
+                    command = [sys.executable, str(ROOT / "scripts/vault-compose-env.py"), *command]
+                return subprocess.run(command, env=child, capture_output=True, text=True, timeout=60)
+            self.assertNotEqual(run(["config", "pccs"], direct=True).returncode, 0)
+            self.assertNotEqual(run(["config", "pccs"]).returncode, 0)
+            self.assertEqual(run(["--dry-run", "create", "unrelated"]).returncode, 0)
+            rendered = run(["config", "--format", "json", "pccs"], injected=True)
+            self.assertEqual(rendered.returncode, 0)
+            actual = json.loads(rendered.stdout)["services"]["pccs"]["environment"]
+            self.assertEqual({k: v.replace("$$", "$") for k, v in actual.items()},
+                             {"PCCS_" + k: v for k, v in values.items()})
+
     @unittest.skipUnless(os.environ.get("PCCS_ENGINE_TEST") == "1", "explicit exact-image test")
     def test_exact_image_native_config_and_sqlite_migration(self):
         if not shutil.which("docker") or subprocess.run(
@@ -157,7 +189,7 @@ if(c.get('sqlite.options.storage')!=='/opt/intel/pccs/data/pckcache.db')process.
             data.mkdir(mode=0o777)
             data.chmod(0o777)  # dedicated synthetic test, production uses UID65333/0750
 
-            def create(new):
+            def create(new, rescue=False):
                 args = ["docker", "create", "--name", name, "--network", "none",
                         "--restart", "unless-stopped", "--memory", "768m",
                         "-v", str(keys) + ":/opt/intel/pccs/ssl_key:ro"]
@@ -165,6 +197,9 @@ if(c.get('sqlite.options.storage')!=='/opt/intel/pccs/data/pckcache.db')process.
                     args += config_args + vars_args + ["-v", str(data) + ":/opt/intel/pccs/data"]
                 else:
                     args += ["-v", str(root / "old.json") + ":/opt/intel/pccs/config/default.json:ro"]
+                    if rescue:
+                        args += ["-v", str(data) + ":/opt/intel/pccs/data",
+                                 "-e", 'NODE_CONFIG={"sqlite":{"options":{"storage":"/opt/intel/pccs/data/pckcache.db"}}}']
                 run(*args, IMAGE, env=env)
 
             def start():
@@ -180,8 +215,9 @@ q.setTimeout(1000,()=>q.destroy());"""
                     time.sleep(1)
                 self.fail("Synthetic PCCS HTTPS readiness failed")
 
-            def freeze_stop():
-                run("docker", "pause", name)
+            def freeze_stop(already_paused=False):
+                if not already_paused:
+                    run("docker", "pause", name)
                 run("docker", "kill", "--signal=KILL", name)
                 state = json.loads(run("docker", "inspect", name).stdout)[0]["State"]
                 self.assertFalse(state["Running"] or state["Paused"])
@@ -213,7 +249,15 @@ if(e)process.exit(3);b.finish(e=>{if(e)process.exit(4);db.close()})})});"""
                 exec_js(backup)
                 self.assertEqual(copy("/tmp/fixture-backup.db", root / "online.db").returncode, 0)
                 online = db_digest(root / "online.db")
-                freeze_stop()
+                # Copy while paused before committing to stopping the old process.
+                run("docker", "pause", name)
+                self.assertEqual(copy(OLD_DATA, root / "paused.db").returncode, 0)
+                self.assertEqual(copy(OLD_DATA + "-wal", root / "paused.db-wal").returncode, 0)
+                copy(OLD_DATA + "-shm", root / "paused.db-shm")
+                self.assertEqual(db_digest(root / "paused.db"), online)
+                freeze_stop(already_paused=True)
+                time.sleep(3)
+                self.assertFalse(json.loads(run("docker", "inspect", name).stdout)[0]["State"]["Running"])
                 self.assertEqual(copy(OLD_DATA, root / "stopped.db").returncode, 0)
                 # WAL may contain committed changes not present in the main DB.
                 self.assertEqual(copy(OLD_DATA + "-wal", root / "stopped.db-wal").returncode, 0)
@@ -235,22 +279,13 @@ if(e)process.exit(3);b.finish(e=>{if(e)process.exit(4);db.close()})})});"""
                 freeze_stop()
                 self.assertEqual(db_digest(data / "pckcache.db"), online)
                 run("docker", "rm", name)
-                # Rescue old image/file configuration with the exact validated backup.
-                create(False)
-                buf = io.BytesIO()
-                with tarfile.open(fileobj=buf, mode="w") as tar:
-                    content = (root / "online.db").read_bytes()
-                    info = tarfile.TarInfo("pckcache.db")
-                    info.uid, info.gid, info.mode, info.size = 65333, 1000, 0o640, len(content)
-                    tar.addfile(info, io.BytesIO(content))
-                run("docker", "cp", "-a", "-", name + ":/opt/intel/pccs", stdin=buf.getvalue())
+                # Rescue legacy config/key source using the same proven durable
+                # SQLite location, preserving every committed record without
+                # restoring data to a disposable container layer.
+                create(False, rescue=True)
                 self.assertEqual(start(), status)
                 freeze_stop()
-                self.assertEqual(copy(OLD_DATA, root / "restored.db").returncode, 0)
-                # Rescue can reopen in WAL mode; include sidecars if present.
-                copy(OLD_DATA + "-wal", root / "restored.db-wal")
-                copy(OLD_DATA + "-shm", root / "restored.db-shm")
-                self.assertEqual(db_digest(root / "restored.db"), online)
+                self.assertEqual(db_digest(data / "pckcache.db"), online)
             finally:
                 run("docker", "rm", "-f", name, check=False)
 

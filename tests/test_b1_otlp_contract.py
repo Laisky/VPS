@@ -73,6 +73,8 @@ class B1ContractTests(unittest.TestCase):
         # historical baseline commits have none.
         glider_present = set(paths) & set(GLIDER_ENV_PATHS)
         allowed_paths = {**ENV_PATHS, **{key: GLIDER_ENV_PATHS[key] for key in glider_present}}
+        if 'pccs' in paths:
+            allowed_paths['pccs'] = ('./pccs/b1-required.env',)
         if set(paths) != set(allowed_paths):
             raise AssertionError('unexpected env_file services')
         # Both legacy and new reference-backed envfiles use identical synthetic
