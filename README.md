@@ -16,7 +16,14 @@ From the VPS checkout on b1:
 
 ```sh
 docker compose version
-op run --env-file=./one-api/b1.env -- \
+# Include each adopted B1 credential reference file for full-model validation.
+set -- --env-file=./one-api/b1.env
+for refs in ./postgre/b1.env ./tinyproxy/b1.env ./haproxy/b1.env; do
+  if [ -f "$refs" ]; then
+    set -- "$@" --env-file="$refs"
+  fi
+done
+op run "$@" -- ./scripts/vault-compose-env.py \
   docker compose -p vps -f b1-docker-compose.yml config --quiet
 ```
 
@@ -126,12 +133,13 @@ recovery notes are in
 
 ## Regression acceptance
 
-CI checks YAML syntax only in one short, path-filtered job. Superseded runs
-are canceled automatically. It does not validate Compose semantics, image
-versions, credential boundaries, mounts or runtime behavior.
+CI checks YAML syntax and the isolated Compose behavior regressions in a short,
+path-filtered job. Superseded runs are canceled automatically. The default
+suite uses synthetic configuration, not production credentials or data; it
+does not replace image-specific engine or deployment acceptance.
 
-Run the existing semantic/security regression checks manually before relevant
-changes are deployed. They are intentionally not automatic CI:
+Run the separate observability repository-boundary checks manually before
+relevant changes are deployed:
 
 ```sh
 python3 -m pip install 'PyYAML==6.0.3'
@@ -145,10 +153,11 @@ Run parser acceptance with a modern Compose plugin:
 python3 -m unittest discover -s tests -v
 ```
 
-For isolated engine acceptance on a development daemon, supply an already
-available image. The tests create and remove only their uniquely named
-containers; they never start the image, expose ports, read production config,
-or mount a persistent data directory:
+For isolated bind-engine acceptance on a development daemon, supply an already
+available image. These bind tests create and remove only their uniquely named
+containers; they do not start the image, expose ports, read production config,
+or mount a persistent data directory. Other service-specific engine tests
+document their own opt-in commands:
 
 ```sh
 COMPOSE_ENGINE_TEST=1 COMPOSE_TEST_IMAGE=busybox:1.37.0 \
