@@ -1,0 +1,103 @@
+{
+  "name": "observability-qualification",
+  "services": {
+    "edge": {
+      "restart": "unless-stopped",
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "cap_drop": [
+        "ALL"
+      ],
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "profiles": [
+        "edge"
+      ],
+      "image": "${VPS_EDGE_IMAGE:?Set the independently verified immutable Go Fluentd image}",
+      "user": "1000:1000",
+      "read_only": true,
+      "mem_limit": "256m",
+      "cpus": 0.5,
+      "pids_limit": 64,
+      "environment": {
+        "GO_FLUENTD_OTLP_TOKEN": "${VPS_RESOLVED_GO_FLUENTD_OTLP_TOKEN:?Resolve existing B1 edge token using op run}",
+        "GO_FLUENTD_HOME_TOKEN": "${VPS_RESOLVED_GO_FLUENTD_HOME_TOKEN:?Resolve existing Home gateway token using op run}",
+        "GOMEMLIMIT": "192MiB",
+        "NO_PROXY": "100.69.166.78"
+      },
+      "command": [
+        "--config=/etc/edge.json",
+        "--env=prd",
+        "--addr=0.0.0.0:8080",
+        "--log-level=info"
+      ],
+      "ports": [
+        "100.122.41.16:14319:4318",
+        "100.122.41.16:18088:8080"
+      ],
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "./edge-private.json",
+          "target": "/etc/edge.json",
+          "read_only": true,
+          "bind": {
+            "create_host_path": false
+          }
+        },
+        {
+          "type": "bind",
+          "source": "/opt/configs/observability/secrets",
+          "target": "/run/observability",
+          "read_only": true,
+          "bind": {
+            "create_host_path": false
+          }
+        },
+        {
+          "type": "bind",
+          "source": "/home/laisky/observability-state/task20261017-07-active/edge-live",
+          "target": "/state",
+          "bind": {
+            "create_host_path": false
+          }
+        }
+      ],
+      "tmpfs": [
+        "/tmp:size=16m,mode=1777"
+      ],
+      "stop_grace_period": "45s",
+      "extra_hosts": [
+        "home2.snake-carp.ts.net:100.69.166.78"
+      ],
+      "networks": {
+        "default": {
+          "interface_name": "eth0"
+        },
+        "vps": {
+          "interface_name": "eth1",
+          "aliases": [
+            "observability-edge"
+          ]
+        }
+      },
+      "memswap_limit": "512m"
+    }
+  },
+  "networks": {
+    "default": {
+      "external": true,
+      "name": "observability-qualification_default"
+    },
+    "vps": {
+      "external": true,
+      "name": "vps_default"
+    }
+  }
+}
