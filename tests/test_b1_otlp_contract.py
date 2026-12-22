@@ -12,7 +12,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 ENV_PATHS = {
     'proxy_bbt': ('/opt/configs/tinyproxy/auth.env', './tinyproxy/required.env'),
-    'channel_boardcast': ('/opt/configs/env/b1/broadcastchannel.env',),
+    'channel_boardcast': ('/opt/configs/env/b1/broadcastchannel.env', './broadcastchannel/b1.env'),
     'postgre': ('/opt/configs/env/b1/postgre.env', './postgre/required.env'),
 }
 ENV_FIXTURES = {
