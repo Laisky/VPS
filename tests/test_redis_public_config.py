@@ -27,7 +27,17 @@ class RedisConfigContractTests(unittest.TestCase):
         before = json.loads((ROOT / "tests/fixtures/b1-redis-before.json").read_text())
         self.assertEqual({k: v for k, v in service.items() if k != "volumes"},
                          {k: v for k, v in before.items() if k != "volumes"})
-        self.assertEqual(service["volumes"][0], before["volumes"][0])
+        self.assertEqual(len(before["volumes"]), 2)
+        self.assertEqual(service["volumes"], [
+            before["volumes"][0],
+            {
+                "type": "bind",
+                "source": "./redis/b1.conf",
+                "target": "/usr/local/etc/redis/redis.conf",
+                "read_only": True,
+                "bind": {"create_host_path": False},
+            },
+        ])
         mount = next(x for x in service["volumes"] if isinstance(x, dict) and
                      x.get("target") == "/usr/local/etc/redis/redis.conf")
         self.assertEqual(mount["source"], "./redis/b1.conf")
