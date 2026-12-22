@@ -6,16 +6,11 @@ but reads a public native YAML config with native `${env:...}` substitution.
 The two exact database credential values come from 1Password. The old
 private YAML remains untouched for rollback.
 
-From the VPS checkout on home, add the new reference file to every full-host
-Compose call, in addition to all other adopted Home service credential files:
+From the VPS checkout on home, use the host launcher, which reads all adopted credential files declared in the host manifest:
 
 ```sh
-set -- --env-file=./minio/home.env --env-file=./observability/home-legacy-collector.env
-if [ -f ./observability/home-grafana.env ]; then
-  set -- "$@" --env-file=./observability/home-grafana.env
-fi
-op run "$@" -- ./scripts/vault-compose-env.py docker compose -p vps -f home-docker-compose.yml config --quiet otel-collector
-op run "$@" -- ./scripts/vault-compose-env.py docker compose -p vps -f home-docker-compose.yml up -d --no-deps --no-build --pull never otel-collector
+./scripts/vps-compose home config --quiet otel-collector
+./scripts/vps-compose home up -d --no-deps --no-build --pull never otel-collector
 ```
 
 Do not pass the reference file directly to Docker Compose. The native parser

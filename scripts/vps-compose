@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Resolve only the adopted credential references of one host, then run Compose.
+set -euo pipefail
+
+if [[ $# -lt 2 ]]; then
+  echo "Usage: scripts/vps-compose {dev|b1|home|fs} <compose arguments>" >&2
+  exit 2
+fi
+host="$1"
+shift
+case "$host" in
+  dev|b1|home|fs) ;;
+  *) echo "Unknown migrated host" >&2; exit 2 ;;
+esac
+
+root="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
+cd "$root"
+manifest="compose-env/$host.txt"
+if [[ ! -f "$manifest" ]]; then
+  echo "Missing host credential reference manifest: $manifest" >&2
+  exit 2
+fi
+
+refs=()
+while IFS= read -r path || [[ -n "$path" ]]; do
+  [[ -z "$path" || "$path" == \#* ]] && continue
+  if [[ ! "$path" =~ ^[a-zA-Z0-9._/-]+$ || "$path" == /* || "/$path/" == */../* || ! -f "$path" ]]; then
+    echo "Invalid or missing credential reference in $manifest" >&2
+    exit 2
+  fi
+  refs+=("--env-file=./$path")
+done < "$manifest"
+if [[ ${#refs[@]} -eq 0 ]]; then
+  echo "Empty host credential reference manifest: $manifest" >&2
+  exit 2
+fi
+
+# Host-managed wrapper loads only that host's own owner-only service-account token.
+if [[ -x "$HOME/.local/bin/op" ]]; then
+  op="$HOME/.local/bin/op"
+else
+  op="$(command -v op)" || { echo "1Password CLI is required" >&2; exit 2; }
+fi
+exec "$op" run "${refs[@]}" -- ./scripts/vault-compose-env.py \
+  docker compose -p vps -f "$host-docker-compose.yml" "$@"

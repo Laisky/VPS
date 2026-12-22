@@ -10,21 +10,25 @@ Existing configuration belongs under `/opt/configs`. Preserve host-local
 changes and inspect `git status` before updating either checkout. Never reset a
 live Compose file to the repository version to work around validation.
 
+## Standard vault-aware Compose launcher
+
+`./scripts/vps-compose <host> <compose args>` is the standard for dev, b1,
+home and fs. It uses the explicit tracked `compose-env/<host>.txt` manifest,
+the host's individual 1Password service account and the shared fail-closed
+preflight. Add new service reference files to that host manifest; commands
+do not change. It preserves the project name `vps` and host Compose path.
+For a selected service, use ordinary Compose arguments such as
+`./scripts/vps-compose home up -d --no-deps <service>`. Use
+`--compatibility` before the subcommand only when required by a legacy
+underscore-named service. Never pass unresolved op references to Docker.
+
 ## Validate without changing services
 
 From the VPS checkout on b1:
 
 ```sh
 docker compose version
-# Include each adopted B1 credential reference file for full-model validation.
-set -- --env-file=./one-api/b1.env
-for refs in ./postgre/b1.env ./tinyproxy/b1.env ./haproxy/b1.env; do
-  if [ -f "$refs" ]; then
-    set -- "$@" --env-file="$refs"
-  fi
-done
-op run "$@" -- ./scripts/vault-compose-env.py \
-  docker compose -p vps -f b1-docker-compose.yml config --quiet
+./scripts/vps-compose b1 config --quiet
 ```
 
 Keep secret injection in the existing approved route. Do not print rendered
@@ -39,10 +43,8 @@ container automatically. For example, after the specific GraphQL rollout is
 approved:
 
 ```sh
-op run --env-file=./one-api/b1.env -- \
-  docker compose -p vps -f b1-docker-compose.yml pull graphql
-op run --env-file=./one-api/b1.env -- \
-  docker compose -p vps -f b1-docker-compose.yml up -d --no-deps --no-build --pull never --force-recreate graphql
+./scripts/vps-compose b1 pull graphql
+./scripts/vps-compose b1 up -d --no-deps --no-build --pull never --force-recreate graphql
 ```
 
 Check the selected service's status and application health after recreation.
@@ -73,8 +75,8 @@ until migrated; see [observability source ownership](docs/observability-reposito
 
 ```sh
 cd /home/laisky/repo/laisky/VPS
-op run --env-file=./minio/home.env --env-file=./observability/home-grafana.env --env-file=./observability/home-legacy-collector.env -- ./scripts/vault-compose-env.py docker compose -f home-docker-compose.yml up -d
-docker compose -f home-docker-compose.yml ps
+./scripts/vps-compose home up -d
+./scripts/vps-compose home ps
 ```
 
 For fs MinIO, use `minio/fs.env` and `fs-docker-compose.yml` instead. See

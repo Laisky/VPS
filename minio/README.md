@@ -7,11 +7,11 @@ Each deployment host needs its own authorized read-only service account.
 From the public VPS checkout, select the relevant host:
 
 ```sh
-op run --env-file=./minio/home.env --env-file=./observability/home-grafana.env --env-file=./observability/home-legacy-collector.env -- ./scripts/vault-compose-env.py docker compose -p vps -f home-docker-compose.yml config --quiet minio
-op run --env-file=./minio/home.env --env-file=./observability/home-grafana.env --env-file=./observability/home-legacy-collector.env -- ./scripts/vault-compose-env.py docker compose -p vps -f home-docker-compose.yml up -d --no-deps minio
+./scripts/vps-compose home config --quiet minio
+./scripts/vps-compose home up -d --no-deps minio
 
-op run --env-file=./minio/fs.env -- ./scripts/vault-compose-env.py docker compose -p vps -f fs-docker-compose.yml config --quiet minio
-op run --env-file=./minio/fs.env -- ./scripts/vault-compose-env.py docker compose -p vps -f fs-docker-compose.yml up -d --no-deps minio
+./scripts/vps-compose fs config --quiet minio
+./scripts/vps-compose fs up -d --no-deps minio
 ```
 
 The reference files must be resolved by `op run`, then passed through
