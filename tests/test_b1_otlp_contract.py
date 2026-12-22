@@ -13,7 +13,6 @@ ROOT = Path(__file__).resolve().parents[1]
 ENV_PATHS = (
     '/opt/configs/tinyproxy/auth.env',
     '/opt/configs/env/b1/broadcastchannel.env',
-    '/opt/configs/env/b1/postgre.env',
 )
 OTLP_ENV = {
     'APP_LOG_OTLP_ENDPOINT': 'https://b1.snake-carp.ts.net:14319',
@@ -51,14 +50,20 @@ class B1ContractTests(unittest.TestCase):
             raise AssertionError('unexpected Compose include')
         paths = [p for service in model['services'].values()
                  for p in service.get('env_file', [])]
-        if sorted(paths) != sorted(ENV_PATHS):
+        # The legacy and migrated PostgreSQL definitions must both render the
+        # same synthetic credentials when comparing across the base ref.
+        legacy_pg = '/opt/configs/env/b1/postgre.env'
+        vault_pg = './postgre/required.env'
+        pg_paths = [path for path in paths if path in (legacy_pg, vault_pg)]
+        if len(pg_paths) != 1 or sorted(paths) != sorted((*ENV_PATHS, *pg_paths)):
             raise AssertionError('unexpected env_file references')
-        # Replace only the three external env_file paths, with empty synthetic files.
-        for i, external in enumerate(ENV_PATHS):
+        # Replace all known env_file paths before Compose can read any host files.
+        for i, external in enumerate((*ENV_PATHS, *pg_paths)):
             if source.count(external) != 1:
                 raise AssertionError(f'expected one env_file reference: {external}')
             fixture = cls.path / f'{i}.env'
-            fixture.write_text('# synthetic fixture; no production values\n')
+            fixture.write_text('POSTGRES_USER=synthetic-postgres\nPOSTGRES_PASSWORD=synthetic-password\n'
+                               if external in pg_paths else '# synthetic fixture; no production values\n')
             source = source.replace(external, str(fixture))
         compose = cls.path / f'{name}.yml'
         compose.write_text(source)

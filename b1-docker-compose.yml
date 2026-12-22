@@ -651,7 +651,7 @@ services:
         max-size: "50m"
         max-file: "3"
     env_file:
-      - /opt/configs/env/b1/postgre.env
+      - ./postgre/required.env
     volumes:
       - /var/lib/postgresql/data:/var/lib/postgresql/data
     ports:

@@ -98,3 +98,24 @@ pgvector, VectorChord, VectorChord-bm25, or pg_tokenizer requires its own compat
 - [PostgreSQL 17.11 release notes](https://www.postgresql.org/docs/17/release-17-11.html)
 - [`pg_stat_statements` configuration](https://www.postgresql.org/docs/17/pgstatstatements.html)
 - [Runtime statistics and I/O timing](https://www.postgresql.org/docs/17/runtime-config-statistics.html)
+
+
+## B1 PostgreSQL: 1Password
+
+The B1 shared PostgreSQL service reads the existing `Database/postgre-b1`
+credentials from the `configs` vault. Neither login nor stored database data
+is changed. From the VPS checkout, use:
+
+```sh
+op run --env-file=./one-api/b1.env --env-file=./postgre/b1.env -- \
+  docker compose -p vps -f b1-docker-compose.yml config --quiet postgre
+op run --env-file=./one-api/b1.env --env-file=./postgre/b1.env -- \
+  docker compose -p vps -f b1-docker-compose.yml up -d --no-deps postgre
+```
+
+Use both envfiles for whole-host B1 Compose operations. A selected PostgreSQL
+create/recreate fails if its credentials are missing; a selected unrelated
+runtime operation does not need PostgreSQL credentials. Full Compose validation
+resolves all service envfiles and therefore needs the injected credentials.
+The original database mount and initialization behavior are preserved. No old
+private-repository files need to be deleted to deploy this change.

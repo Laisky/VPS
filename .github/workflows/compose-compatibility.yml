@@ -3,10 +3,10 @@ name: YAML syntax
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['**/*.yml', '**/*.yaml']
+    paths: ['**/*.yml', '**/*.yaml', '**/*.env', 'tests/**']
   push:
     branches: [master]
-    paths: ['**/*.yml', '**/*.yaml']
+    paths: ['**/*.yml', '**/*.yaml', '**/*.env', 'tests/**']
 
 permissions:
   contents: read
@@ -46,3 +46,5 @@ jobs:
               checked += 1
           print(f"YAML syntax OK: {checked} files")
           PY
+      - name: Validate Compose behavior contracts
+        run: python3 -m unittest discover -s tests
