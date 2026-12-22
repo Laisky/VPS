@@ -1,0 +1,48 @@
+{
+  "command": "server /data --address :9000 --console-address \":9001\"",
+  "deploy": {
+    "resources": {
+      "limits": {
+        "memory": "700M"
+      }
+    }
+  },
+  "env_file": [
+    "/opt/configs/env/fs/minio.env"
+  ],
+  "environment": {
+    "MINIO_API_OBJECT_MAX_VERSIONS": 10,
+    "MINIO_API_READ_TIMEOUT": "300s",
+    "MINIO_API_REQUESTS_MAX": 1000,
+    "MINIO_API_WRITE_TIMEOUT": "300s",
+    "MINIO_COMPRESSION_ENABLE": "on",
+    "MINIO_COMPRESSION_EXTENSIONS": ".txt,.log,.csv",
+    "MINIO_COMPRESSION_MIME_TYPES": "text/*,application/json",
+    "MINIO_HEAL_INTERVAL": "1h",
+    "MINIO_HEAL_QUEUE_DELAY": "10s"
+  },
+  "image": "pgsty/minio:latest",
+  "logging": {
+    "driver": "json-file",
+    "options": {
+      "max-size": "10m"
+    }
+  },
+  "ports": [
+    "100.66.87.128:19000:9000",
+    "100.66.87.128:19001:9001"
+  ],
+  "restart": "unless-stopped",
+  "sysctls": {
+    "net.core.somaxconn": 65535
+  },
+  "ulimits": {
+    "nofile": {
+      "hard": 65536,
+      "soft": 65536
+    }
+  },
+  "volumes": [
+    "/var/lib/minio:/data"
+  ]
+}
