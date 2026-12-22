@@ -3,10 +3,10 @@ name: YAML syntax
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['**/*.yml', '**/*.yaml', '**/*.env', 'tests/**']
+    paths: ['**/*.yml', '**/*.yaml', '**/*.env', '**/*.conf', 'tests/**', 'scripts/vault-compose-env.py']
   push:
     branches: [master]
-    paths: ['**/*.yml', '**/*.yaml', '**/*.env', 'tests/**']
+    paths: ['**/*.yml', '**/*.yaml', '**/*.env', '**/*.conf', 'tests/**', 'scripts/vault-compose-env.py']
 
 permissions:
   contents: read

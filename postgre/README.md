@@ -108,12 +108,18 @@ is changed. From the VPS checkout, use:
 
 ```sh
 op run --env-file=./one-api/b1.env --env-file=./postgre/b1.env -- \
-  docker compose -p vps -f b1-docker-compose.yml config --quiet postgre
+  ./scripts/vault-compose-env.py docker compose -p vps -f b1-docker-compose.yml config --quiet postgre
 op run --env-file=./one-api/b1.env --env-file=./postgre/b1.env -- \
-  docker compose -p vps -f b1-docker-compose.yml up -d --no-deps postgre
+  ./scripts/vault-compose-env.py docker compose -p vps -f b1-docker-compose.yml up -d --no-deps postgre
 ```
 
-Use both envfiles for whole-host B1 Compose operations. A selected PostgreSQL
+The reference files must be resolved by `op run`, then passed through
+`scripts/vault-compose-env.py`. Do not use Docker Compose's own
+`--env-file` with these files: it does not resolve `op://` values. The
+preflight rejects empty/unresolved inputs and clears stale mapped values; the
+selected service guard requires its mapped values before creation.
+
+Use both envfiles and any other adopted B1 reference files for whole-host B1 Compose operations. A selected PostgreSQL
 create/recreate fails if its credentials are missing; a selected unrelated
 runtime operation does not need PostgreSQL credentials. Full Compose validation
 resolves all service envfiles and therefore needs the injected credentials.
