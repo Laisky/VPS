@@ -1,4 +1,5 @@
 """BroadcastChannel's explicitly public presentation settings need no private repo."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,9 @@ class BroadcastChannelConfigTests(unittest.TestCase):
     def test_public_dotenv_rendering_without_private_source(self):
         service = yaml.safe_load((ROOT / "b1-docker-compose.yml").read_text())["services"]["channel_boardcast"]
         self.assertEqual(service["env_file"], ["./broadcastchannel/b1.env"])
+        before = json.loads((ROOT / 'tests/fixtures/b1-broadcastchannel-before.json').read_text())
+        self.assertEqual({k: v for k, v in service.items() if k != "env_file"},
+                         {k: v for k, v in before.items() if k != "env_file"})
         source = ROOT / "broadcastchannel/b1.env"
         self.assertNotIn("op://", source.read_text())
         with tempfile.TemporaryDirectory() as td:
@@ -34,6 +38,10 @@ class BroadcastChannelConfigTests(unittest.TestCase):
             self.assertTrue(values["CHANNEL"])
             self.assertTrue(values["HEADER_INJECT"])
             self.assertTrue(values["FOOTER_INJECT"])
+            self.assertEqual({key: values[key] for key in ['COMMENTS', 'NO_FOLLOW', 'NO_INDEX', 'LOCALE', 'TIMEZONE', 'RSS_BEAUTIFY']}, {'COMMENTS': 'true', 'NO_FOLLOW': 'false', 'NO_INDEX': 'false', 'LOCALE': 'zh', 'TIMEZONE': 'Asia/Shanghai', 'RSS_BEAUTIFY': 'true'})
+            canonical = json.dumps(values, sort_keys=True, ensure_ascii=False,
+                                   separators=(",", ":")).encode()
+            self.assertEqual(hashlib.sha256(canonical).hexdigest(), 'a3c8d23d42e62aea944fdd36fe181175c93f05c01d32546c79369c385bf4b472')
             self.assertEqual(set(values), {
                 "CHANNEL", "LOCALE", "TIMEZONE", "TELEGRAM", "TWITTER", "GITHUB",
                 "PODCAST", "DISCORD", "FOOTER_INJECT", "HEADER_INJECT", "NO_FOLLOW",
