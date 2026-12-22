@@ -15,7 +15,7 @@ services:
     - 8.8.8.8
     volumes:
     - type: bind
-      source: /opt/configs/derper/b1/derper.conf
+      source: /var/lib/derper/derper.conf
       target: /home/laisky/derper.conf
       read_only: true
       bind:
@@ -56,7 +56,12 @@ services:
         max-size: "50m"
     volumes:
       - /opt/configs/swag/b1/etc/letsencrypt:/etc/letsencrypt:ro
-      - /opt/configs/trojan-go/b1:/etc/torjan-go/config:ro
+      - type: bind
+        source: /var/lib/vps/credentials/trojan-go/server.json
+        target: /etc/torjan-go/config/server.json
+        read_only: true
+        bind:
+          create_host_path: false
     command: /etc/torjan-go/config/server.json
 
   glider:
@@ -652,7 +657,12 @@ services:
     # ports:
     #   - 28998:8998/udp
     volumes:
-      - /opt/configs/hysteria/b1/server.yaml:/etc/hysteria/server.yaml:ro
+      - type: bind
+        source: /var/lib/vps/credentials/hysteria/server.yaml
+        target: /etc/hysteria/server.yaml
+        read_only: true
+        bind:
+          create_host_path: false
       - /opt/configs/swag/b1/etc/letsencrypt:/etc/letsencrypt:ro
     command: ["server", "-c", "/etc/hysteria/server.yaml"]
 

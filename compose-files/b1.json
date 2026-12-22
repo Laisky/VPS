@@ -44,6 +44,16 @@
       "path": "pccs/ssl_key/private.pem",
       "reference": "op://configs/7docjfs75yw4krodqwi2tsxw2e/nuivwx5wzeh4jmfkntev3rmude",
       "mode": "0644"
+    },
+    {
+      "path": "trojan-go/server.json",
+      "json_source": "trojan-go/b1-server.json",
+      "mode": "0600"
+    },
+    {
+      "path": "hysteria/server.yaml",
+      "json_source": "hysteria/b1-server.json",
+      "mode": "0600"
     }
   ]
 }
