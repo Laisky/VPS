@@ -564,10 +564,11 @@ services:
     - --config=/etc/otelcol/config.yaml
     ports:
     - 100.69.166.78:14318:4318
+    - 100.69.166.78:14328:4319
     - 100.69.166.78:18888:8888
     volumes:
     - type: bind
-      source: /home/laisky/observability-delivery/task20261017-07/source/observability/gateway.yaml
+      source: ./observability/gateway.yaml
       target: /etc/otelcol/config.yaml
       read_only: true
       bind:

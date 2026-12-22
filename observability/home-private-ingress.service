@@ -1,0 +1,14 @@
+[Unit]
+Description=Home private OTLP ingress guard
+After=ufw.service nftables.service
+Before=docker.service
+ConditionPathExists=/etc/vps/observability-home-private-ingress.nft
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f /etc/vps/observability-home-private-ingress.nft
+ExecReload=/usr/sbin/nft -f /etc/vps/observability-home-private-ingress.nft
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
