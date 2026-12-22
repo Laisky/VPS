@@ -60,16 +60,18 @@ for a blanket `latest` upgrade.
 
 ## Home machine
 
-`home-docker-compose.yml` needs no `--env-file`, `op run` or exported
-variables. Services that need credentials read their own private env files
-under `/opt/configs/env/home/`; see
-[observability source ownership](docs/observability-repository-boundary.md).
+Home MinIO now reads credentials from 1Password through the tracked
+`minio/home.env` references. Other services retain their own configuration
+until migrated; see [observability source ownership](docs/observability-repository-boundary.md).
 
 ```sh
 cd /home/laisky/repo/laisky/VPS
-docker compose -f home-docker-compose.yml up -d
-docker compose -f home-docker-compose.yml ps
+op run --env-file=./minio/home.env -- docker compose -f home-docker-compose.yml up -d
+op run --env-file=./minio/home.env -- docker compose -f home-docker-compose.yml ps
 ```
+
+For fs MinIO, use `minio/fs.env` and `fs-docker-compose.yml` instead. See
+[minio/README.md](minio/README.md) for selected-service deployment checks.
 
 ## Dev machine: ARTEX
 

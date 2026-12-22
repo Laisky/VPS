@@ -8,8 +8,11 @@ services:
         limits:
           memory: 700M
     env_file:
-      - /opt/configs/env/fs/minio.env
+      - ./minio/required.env
     environment:
+      MINIO_API_REQUESTS_DEADLINE: 2m
+      MINIO_SERVER_URL: http://0.0.0.0:9000
+      MINIO_VOLUMES: /data
       MINIO_API_OBJECT_MAX_VERSIONS: 10
       # API configurations
       MINIO_API_REQUESTS_MAX: 1000
