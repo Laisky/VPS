@@ -1,0 +1,76 @@
+{
+  "restart": "unless-stopped",
+  "security_opt": [
+    "no-new-privileges:true"
+  ],
+  "cap_drop": [
+    "ALL"
+  ],
+  "logging": {
+    "driver": "json-file",
+    "options": {
+      "max-size": "10m",
+      "max-file": "3"
+    }
+  },
+  "user": "1000:1000",
+  "image": "otel/opentelemetry-collector-contrib@sha256:fd328de2552466ad78385e1b1289c3f2402b1c45f265b252aab1955b42845ac1",
+  "read_only": true,
+  "mem_limit": "768m",
+  "cpus": 2.0,
+  "pids_limit": 256,
+  "env_file": [
+    "/opt/configs/env/home/observability-gateway.env"
+  ],
+  "environment": {
+    "GOMEMLIMIT": "512MiB"
+  },
+  "command": [
+    "--config=/etc/otelcol/config.yaml"
+  ],
+  "ports": [
+    "100.69.166.78:14318:4318",
+    "100.69.166.78:18888:8888"
+  ],
+  "volumes": [
+    {
+      "type": "bind",
+      "source": "/home/laisky/observability-delivery/task20261017-07/source/observability/gateway.yaml",
+      "target": "/etc/otelcol/config.yaml",
+      "read_only": true,
+      "bind": {
+        "create_host_path": false
+      }
+    },
+    {
+      "type": "bind",
+      "source": "/opt/configs/observability/secrets",
+      "target": "/run/observability",
+      "read_only": true,
+      "bind": {
+        "create_host_path": false
+      }
+    },
+    {
+      "type": "bind",
+      "source": "/home/laisky/observability-state/task20261017-07-active/home/collector",
+      "target": "/var/lib/otelcol",
+      "read_only": false,
+      "bind": {
+        "create_host_path": false
+      }
+    }
+  ],
+  "tmpfs": [
+    "/tmp:size=16m,mode=1777"
+  ],
+  "stop_grace_period": "45s",
+  "networks": {
+    "observability-home": {
+      "aliases": [
+        "gateway",
+        "observability-qualification-gateway-1"
+      ]
+    }
+  }
+}

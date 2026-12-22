@@ -549,7 +549,7 @@ services:
     cpus: 2.0
     pids_limit: 256
     env_file:
-    - /opt/configs/env/home/observability-gateway.env
+    - ./observability/gateway-required.env
     environment:
       GOMEMLIMIT: 512MiB
     command:
