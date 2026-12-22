@@ -2,6 +2,7 @@
 import copy
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -10,11 +11,15 @@ import unittest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-ENV_PATHS = (
-    '/opt/configs/tinyproxy/auth.env',
-    '/opt/configs/env/b1/broadcastchannel.env',
-    '/opt/configs/env/b1/postgre.env',
-)
+ENV_PATHS = {
+    'proxy_bbt': ('/opt/configs/tinyproxy/auth.env', './tinyproxy/required.env'),
+    'channel_boardcast': ('/opt/configs/env/b1/broadcastchannel.env', './broadcastchannel/b1.env'),
+    'postgre': ('/opt/configs/env/b1/postgre.env', './postgre/required.env'),
+}
+ENV_FIXTURES = {
+    'proxy_bbt': 'AUTH_USER=synthetic-user\nAUTH_PASSWORD=synthetic-password\n',
+    'postgre': 'POSTGRES_USER=synthetic-postgres\nPOSTGRES_PASSWORD=synthetic-password\n',
+}
 OTLP_ENV = {
     'APP_LOG_OTLP_ENDPOINT': 'https://b1.snake-carp.ts.net:14319',
     'APP_LOG_OTLP_TOKEN_FILE': '/run/observability/edge-token',
@@ -47,19 +52,31 @@ class B1ContractTests(unittest.TestCase):
     def render(cls, source, name):
         # Reject unknown env files or includes before Compose can read the host.
         model = yaml.safe_load(source)
+        # The HAProxy vault input is unrelated to the OTLP contract. Validate
+        # its exact known reference and remove only that synthetic dependency
+        # before Compose can resolve any host environment.
+        if model['services']['haproxy'].get('env_file') == ['./haproxy/required.env']:
+            source, count = re.subn(
+                r'(?m)^([ ]*)env_file:\n\1  - \./haproxy/required\.env\n',
+                '', source)
+            if count != 1:
+                raise AssertionError('unexpected HAProxy envfile reference')
+            model = yaml.safe_load(source)
         if model.get('include'):
             raise AssertionError('unexpected Compose include')
-        paths = [p for service in model['services'].values()
-                 for p in service.get('env_file', [])]
-        if sorted(paths) != sorted(ENV_PATHS):
-            raise AssertionError('unexpected env_file references')
-        # Replace only the three external env_file paths, with empty synthetic files.
-        for i, external in enumerate(ENV_PATHS):
-            if source.count(external) != 1:
-                raise AssertionError(f'expected one env_file reference: {external}')
-            fixture = cls.path / f'{i}.env'
-            fixture.write_text('# synthetic fixture; no production values\n')
-            source = source.replace(external, str(fixture))
+        paths = {key: service.get('env_file', []) for key, service in model['services'].items()
+                 if service.get('env_file')}
+        if set(paths) != set(ENV_PATHS):
+            raise AssertionError('unexpected env_file services')
+        # Both legacy and new reference-backed envfiles use identical synthetic
+        # credentials here, so Compose never opens real host files.
+        for i, (service, allowed) in enumerate(ENV_PATHS.items()):
+            actual = paths[service]
+            if len(actual) != 1 or actual[0] not in allowed or source.count(actual[0]) != 1:
+                raise AssertionError(f'unexpected env_file reference for {service}')
+            target = cls.path / f'{i}.env'
+            target.write_text(ENV_FIXTURES.get(service, '# synthetic fixture; no production values\n'))
+            source = source.replace(actual[0], str(target))
         compose = cls.path / f'{name}.yml'
         compose.write_text(source)
         env = {'PATH': os.environ['PATH'], 'HOME': str(cls.path),

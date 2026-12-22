@@ -10,14 +10,25 @@ Existing configuration belongs under `/opt/configs`. Preserve host-local
 changes and inspect `git status` before updating either checkout. Never reset a
 live Compose file to the repository version to work around validation.
 
+## Standard vault-aware Compose launcher
+
+`./scripts/vps-compose <host> <compose args>` is the standard for dev, b1,
+home and fs. It uses the explicit tracked `compose-env/<host>.txt` manifest,
+the host's individual 1Password service account and the shared fail-closed
+preflight. Add new service reference files to that host manifest; commands
+do not change. It preserves the project name `vps` and host Compose path.
+For a selected service, use ordinary Compose arguments such as
+`./scripts/vps-compose home up -d --no-deps <service>`. Use
+`--compatibility` before the subcommand only when required by a legacy
+underscore-named service. Never pass unresolved op references to Docker.
+
 ## Validate without changing services
 
 From the VPS checkout on b1:
 
 ```sh
 docker compose version
-op run --env-file=./one-api/b1.env -- \
-  docker compose -p vps -f b1-docker-compose.yml config --quiet
+./scripts/vps-compose b1 config --quiet
 ```
 
 Keep secret injection in the existing approved route. Do not print rendered
@@ -32,10 +43,8 @@ container automatically. For example, after the specific GraphQL rollout is
 approved:
 
 ```sh
-op run --env-file=./one-api/b1.env -- \
-  docker compose -p vps -f b1-docker-compose.yml pull graphql
-op run --env-file=./one-api/b1.env -- \
-  docker compose -p vps -f b1-docker-compose.yml up -d --no-deps --no-build --pull never --force-recreate graphql
+./scripts/vps-compose b1 pull graphql
+./scripts/vps-compose b1 up -d --no-deps --no-build --pull never --force-recreate graphql
 ```
 
 Check the selected service's status and application health after recreation.
@@ -60,16 +69,22 @@ for a blanket `latest` upgrade.
 
 ## Home machine
 
-`home-docker-compose.yml` needs no `--env-file`, `op run` or exported
-variables. Services that need credentials read their own private env files
-under `/opt/configs/env/home/`; see
-[observability source ownership](docs/observability-repository-boundary.md).
+Home MinIO and Grafana now read credentials from 1Password through the tracked
+`minio/home.env` and `observability/home-grafana.env` references. Other services retain their own configuration
+until migrated; see [observability source ownership](docs/observability-repository-boundary.md).
 
 ```sh
 cd /home/laisky/repo/laisky/VPS
-docker compose -f home-docker-compose.yml up -d
-docker compose -f home-docker-compose.yml ps
+./scripts/vps-compose home up -d
+./scripts/vps-compose home ps
 ```
+
+For fs MinIO, use `minio/fs.env` and `fs-docker-compose.yml` instead. See
+[minio/README.md](minio/README.md) for selected-service deployment checks.
+
+The legacy Home OpenTelemetry Collector also uses vault credentials. See
+[legacy collector instructions](observability/legacy-collector-vault.md) for
+its independent selected-service rollout.
 
 ## Dev machine: ARTEX
 
@@ -94,7 +109,7 @@ paths are locally excluded from the configs repository. Environment files use
 `format: raw`: write raw `KEY=value` entries without surrounding quotes.
 
 The dedicated `postgres` service uses the external volume `artex-local-pgdata`
-on the `artex` network. The existing shared `postgre` service remains separate.
+on the `artex` network. The existing shared `postgre` service remains separate. [Shared PostgreSQL credential setup](postgre/dev.md) is independent of ARTEX.
 Ports 8787 and 8788 bind only to this host's Tailscale IPv4, `100.75.198.70`.
 
 Run from this directory:
@@ -126,12 +141,13 @@ recovery notes are in
 
 ## Regression acceptance
 
-CI checks YAML syntax only in one short, path-filtered job. Superseded runs
-are canceled automatically. It does not validate Compose semantics, image
-versions, credential boundaries, mounts or runtime behavior.
+CI checks YAML syntax and the isolated Compose behavior regressions in a short,
+path-filtered job. Superseded runs are canceled automatically. The default
+suite uses synthetic configuration, not production credentials or data; it
+does not replace image-specific engine or deployment acceptance.
 
-Run the existing semantic/security regression checks manually before relevant
-changes are deployed. They are intentionally not automatic CI:
+Run the separate observability repository-boundary checks manually before
+relevant changes are deployed:
 
 ```sh
 python3 -m pip install 'PyYAML==6.0.3'
@@ -145,10 +161,11 @@ Run parser acceptance with a modern Compose plugin:
 python3 -m unittest discover -s tests -v
 ```
 
-For isolated engine acceptance on a development daemon, supply an already
-available image. The tests create and remove only their uniquely named
-containers; they never start the image, expose ports, read production config,
-or mount a persistent data directory:
+For isolated bind-engine acceptance on a development daemon, supply an already
+available image. These bind tests create and remove only their uniquely named
+containers; they do not start the image, expose ports, read production config,
+or mount a persistent data directory. Other service-specific engine tests
+document their own opt-in commands:
 
 ```sh
 COMPOSE_ENGINE_TEST=1 COMPOSE_TEST_IMAGE=busybox:1.37.0 \

@@ -116,6 +116,8 @@ services:
       - /opt/configs/glider/b1/glider-isp.conf:/app/glider.conf:ro
 
   haproxy:
+    env_file:
+      - ./haproxy/required.env
     image: haproxy:2.5.1-alpine
     restart: always
     dns:
@@ -127,7 +129,12 @@ services:
         max-size: "50m"
     network_mode: host
     volumes:
-      - /opt/configs/haproxy/b1.cfg:/etc/haproxy/b1.cfg:ro
+      - type: bind
+        source: ./haproxy/b1.cfg
+        target: /etc/haproxy/b1.cfg
+        read_only: true
+        bind:
+          create_host_path: false
     command: -f /etc/haproxy/b1.cfg
 
   glider-warp:
@@ -621,7 +628,7 @@ services:
       - 'ALLOWED_NETWORKS=0.0.0.0/0'
       - TIMEOUT=600
     env_file:
-      - /opt/configs/tinyproxy/auth.env
+      - ./tinyproxy/required.env
     ports:
       - 23491:8888
 
@@ -631,7 +638,7 @@ services:
     image: ghcr.io/miantiao-me/broadcastchannel:main
     restart: unless-stopped
     env_file:
-      - /opt/configs/env/b1/broadcastchannel.env
+      - ./broadcastchannel/b1.env
     ports:
       - 100.122.41.16:14321:4321
     logging:
@@ -651,7 +658,7 @@ services:
         max-size: "50m"
         max-file: "3"
     env_file:
-      - /opt/configs/env/b1/postgre.env
+      - ./postgre/required.env
     volumes:
       - /var/lib/postgresql/data:/var/lib/postgresql/data
     ports:
@@ -686,7 +693,12 @@ services:
       volumes:
         # Keep the existing Redis data path; migrate it deliberately before changing this mount.
         - /var/lib/redis:/data
-        - /opt/configs/redis/b1/redis.conf:/usr/local/etc/redis/redis.conf:ro
+        - type: bind
+          source: ./redis/b1.conf
+          target: /usr/local/etc/redis/redis.conf
+          read_only: true
+          bind:
+            create_host_path: false
       ports:
         - "100.122.41.16:6379:6379"
       healthcheck:

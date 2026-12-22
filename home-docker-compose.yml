@@ -261,7 +261,7 @@ services:
     image: pgsty/minio:latest
     restart: unless-stopped
     env_file:
-      - /opt/configs/env/home/minio.env
+      - ./minio/required.env
     environment:
       MINIO_API_OBJECT_MAX_VERSIONS: 10
       # API configurations
@@ -448,6 +448,8 @@ services:
   #     NO_PROXY: localhost,127.0.0.1,100.64.0.0/10,192.168.0.0/16,10.0.0.0/8,127.0.0.0/8,snake-carp.ts.net,basebit.me
 
   otel-collector:
+    env_file:
+      - ./observability/legacy-collector-required.env
     image: otel/opentelemetry-collector-contrib:0.142.0
     restart: unless-stopped
     logging:
@@ -455,7 +457,12 @@ services:
       options:
         max-size: "10m"
     volumes:
-      - /opt/configs/otel/home/otel-collector-config.yaml:/etc/otel-collector-config.yaml
+      - type: bind
+        source: ./observability/legacy-home-collector.yaml
+        target: /etc/otel-collector-config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "100.69.166.78:4317:4317"
       - "100.69.166.78:4318:4318"
@@ -541,7 +548,7 @@ services:
     cpus: 2.0
     pids_limit: 256
     env_file:
-    - /opt/configs/env/home/observability-gateway.env
+    - ./observability/gateway-required.env
     environment:
       GOMEMLIMIT: 512MiB
     command:
@@ -705,7 +712,7 @@ services:
     mem_limit: 512m
     cpus: 1.0
     env_file:
-    - /opt/configs/env/home/observability-grafana.env
+    - ./observability/grafana-required.env
     environment:
       GF_USERS_ALLOW_SIGN_UP: 'false'
       GF_AUTH_ANONYMOUS_ENABLED: 'false'

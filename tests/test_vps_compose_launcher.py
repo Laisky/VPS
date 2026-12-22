@@ -1,0 +1,70 @@
+"""Host launcher resolves every declared reference and preserves Compose args."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class LauncherTests(unittest.TestCase):
+    def test_manifest_every_reference_and_exact_args(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            shutil.copytree(ROOT / "scripts", root / "scripts")
+            shutil.copytree(ROOT / "compose-env", root / "compose-env")
+            home = root / "fake-home"
+            bin_dir = home / ".local/bin"
+            bin_dir.mkdir(parents=True)
+            op = bin_dir / "op"
+            op.write_text("""#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+print(json.dumps({"op": args, "cwd": os.getcwd()}), flush=True)
+os.environ["VPS_OP_FIXTURE"] = "synthetic"
+split = args.index("--")
+os.execvp(args[split+1], args[split+1:])
+""")
+            docker = bin_dir / "docker"
+            docker.write_text("""#!/usr/bin/env python3
+import json, os, sys
+print(json.dumps({"docker": sys.argv[1:], "resolved": os.getenv("VPS_RESOLVED_FIXTURE"),
+                  "raw": os.getenv("VPS_OP_FIXTURE")}))
+""")
+            op.chmod(0o755)
+            docker.chmod(0o755)
+            env = dict(os.environ, HOME=str(home), PATH=str(bin_dir) + os.pathsep + os.environ["PATH"])
+            for host in ("dev", "b1", "home", "fs"):
+                paths = (root / "compose-env" / (host + ".txt")).read_text().splitlines()
+                for path in paths:
+                    target = root / path
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_text("# synthetic reference fixture\n")
+                result = subprocess.run([str(root / "scripts/vps-compose"), host,
+                                         "up", "-d", "--no-deps", "fixture"],
+                                        cwd=home, env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0)
+                first, last = [json.loads(line) for line in result.stdout.splitlines()]
+                self.assertEqual(first["op"], ["run", *["--env-file=./" + x for x in paths], "--",
+                                               "./scripts/vault-compose-env.py", "docker", "compose",
+                                               "-p", "vps", "-f", host + "-docker-compose.yml",
+                                               "up", "-d", "--no-deps", "fixture"])
+                self.assertEqual(first["cwd"], str(root))
+                self.assertEqual(last["resolved"], "synthetic")
+                self.assertIsNone(last["raw"])
+            # Missing reference fails before calling op or Docker.
+            (root / "minio/home.env").unlink()
+            fail = subprocess.run([str(root / "scripts/vps-compose"), "home", "config"],
+                                  env=env, capture_output=True, text=True)
+            self.assertNotEqual(fail.returncode, 0)
+            self.assertEqual(fail.stdout, "")
+            fail = subprocess.run([str(root / "scripts/vps-compose"), "invalid", "config"],
+                                  env=env, capture_output=True, text=True)
+            self.assertNotEqual(fail.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

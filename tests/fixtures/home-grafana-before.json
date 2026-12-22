@@ -1,0 +1,71 @@
+{
+  "restart": "unless-stopped",
+  "security_opt": [
+    "no-new-privileges:true"
+  ],
+  "cap_drop": [
+    "ALL"
+  ],
+  "logging": {
+    "driver": "json-file",
+    "options": {
+      "max-size": "10m",
+      "max-file": "3"
+    }
+  },
+  "user": "1000:1000",
+  "image": "grafana/grafana@sha256:3ea272e5cab64a4a62240c682e2c62433b25614d956d44c299a10cb6994f6f2e",
+  "mem_limit": "512m",
+  "cpus": 1.0,
+  "env_file": [
+    "/opt/configs/env/home/observability-grafana.env"
+  ],
+  "environment": {
+    "GF_USERS_ALLOW_SIGN_UP": "false",
+    "GF_AUTH_ANONYMOUS_ENABLED": "false",
+    "GF_PLUGINS_PREINSTALL_SYNC": "victoriametrics-logs-datasource@0.27.1",
+    "GF_ANALYTICS_REPORTING_ENABLED": "false",
+    "GF_ANALYTICS_CHECK_FOR_UPDATES": "false"
+  },
+  "ports": [
+    "100.69.166.78:23000:3000"
+  ],
+  "volumes": [
+    {
+      "type": "bind",
+      "source": "/home/laisky/observability-state/task20261017-07-active/home/grafana",
+      "target": "/var/lib/grafana",
+      "read_only": false,
+      "bind": {
+        "create_host_path": false
+      }
+    },
+    {
+      "type": "bind",
+      "source": "/home/laisky/observability-delivery/task20261017-07/source/observability/grafana/provisioning",
+      "target": "/etc/grafana/provisioning",
+      "read_only": true,
+      "bind": {
+        "create_host_path": false
+      }
+    },
+    {
+      "type": "bind",
+      "source": "/home/laisky/observability-delivery/task20261017-07/source/observability/grafana/dashboards",
+      "target": "/var/lib/grafana/dashboards",
+      "read_only": true,
+      "bind": {
+        "create_host_path": false
+      }
+    }
+  ],
+  "stop_grace_period": "30s",
+  "networks": {
+    "observability-home": {
+      "aliases": [
+        "grafana",
+        "observability-qualification-grafana-1"
+      ]
+    }
+  }
+}

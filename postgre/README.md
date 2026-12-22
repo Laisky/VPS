@@ -98,3 +98,30 @@ pgvector, VectorChord, VectorChord-bm25, or pg_tokenizer requires its own compat
 - [PostgreSQL 17.11 release notes](https://www.postgresql.org/docs/17/release-17-11.html)
 - [`pg_stat_statements` configuration](https://www.postgresql.org/docs/17/pgstatstatements.html)
 - [Runtime statistics and I/O timing](https://www.postgresql.org/docs/17/runtime-config-statistics.html)
+
+
+## B1 PostgreSQL: 1Password
+
+The B1 shared PostgreSQL service reads the existing `Database/postgre-b1`
+credentials from the `configs` vault. Neither login nor stored database data
+is changed. From the VPS checkout, use:
+
+```sh
+./scripts/vps-compose b1 config --quiet postgre
+./scripts/vps-compose b1 up -d --no-deps postgre
+```
+
+The reference files must be resolved by `op run`, then passed through
+`scripts/vault-compose-env.py`. Do not use Docker Compose's own
+`--env-file` with these files: it does not resolve `op://` values. The
+preflight rejects empty/unresolved inputs and clears stale mapped values; the
+selected service guard requires its mapped values before creation.
+
+Use both envfiles and any other adopted B1 reference files for whole-host B1 Compose operations. A selected PostgreSQL
+create/recreate fails if its credentials are missing; a selected unrelated
+runtime operation does not need PostgreSQL credentials. Full Compose validation
+resolves all service envfiles and therefore needs the injected credentials.
+The original database mount and initialization behavior are preserved. No old
+private-repository files need to be deleted to deploy this change.
+
+The B1 credentials now resolve from canonical component item `postgresql-b1`, with database-specific sections. Old credential items are retained until all consumers migrate.

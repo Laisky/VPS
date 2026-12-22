@@ -1,0 +1,6 @@
+{
+  "MINIO_API_REQUESTS_DEADLINE": "2m",
+  "MINIO_API_REQUESTS_MAX": "42",
+  "MINIO_SERVER_URL": "http://0.0.0.0:9000",
+  "MINIO_VOLUMES": "/data"
+}

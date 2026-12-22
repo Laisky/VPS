@@ -13,27 +13,29 @@ Compose definitions. Grafana, the Collector, Prometheus and the edge collector
 consume different native file formats; keeping those program files separate is
 not a Compose layering requirement. There is no Python source-path resolver.
 
-Home needs no `--env-file`, `op run` or exported variables. The checkout
+Home MinIO, Grafana, gateway and legacy OpenTelemetry Collector now receive credentials through 1Password. The checkout
 directory gives the existing project name `vps`:
 
 ```sh
 cd /home/laisky/repo/laisky/VPS
-docker compose -f home-docker-compose.yml config --quiet
-docker compose -f home-docker-compose.yml up -d
+./scripts/vps-compose home config --quiet
+./scripts/vps-compose home up -d
 ```
 
-`home-docker-compose.yml` contains no `${...}` interpolation. Each service that
-needs credentials reads only its own private env file (mode `0600`):
+The home Compose file uses a service-specific required env file to fail closed
+if a vault reference was not resolved through the shared preflight. Each service that
+needs credentials reads only its own credential input:
 
 | Service | Env file | Keys |
 |---|---|---|
-| `observability-gateway` | `/opt/configs/env/home/observability-gateway.env` | `HOME_TOKEN` |
-| `observability-grafana` | `/opt/configs/env/home/observability-grafana.env` | `GF_SECURITY_ADMIN_PASSWORD` |
-| `minio` | `/opt/configs/env/home/minio.env` | `MINIO_ROOT_*` |
+| `observability-gateway` | `observability/home-gateway.env` (vault reference) | `HOME_TOKEN` |
+| `observability-grafana` | `observability/home-grafana.env` (vault reference) | `GF_SECURITY_ADMIN_PASSWORD` |
+| `minio` | `minio/home.env` (vault references) | `MINIO_ROOT_*` |
+| `otel-collector` | `observability/home-legacy-collector.env` (vault references) | `OTEL_POSTGRES_*` |
 
-Each credential has exactly one copy in configs. `/opt/configs/observability/.env`
+Home Grafana and MinIO credentials are supplied by the `configs` vault. Home gateway now uses its existing token from the configs vault; retain the legacy token file only for preexisting edge/qualification callers until their separate migration. Preserve the original Grafana file until any older non-home qualification/release callers are independently retired. `/opt/configs/observability/.env`
 no longer holds `HOME_TOKEN` or the Grafana password; the non-home entrypoint
-`observability/compose.yml` reads the two home files above as additional include
+`observability/compose.yml` reads the original home files as additional include
 env files, so b1's edge uses the same `HOME_TOKEN`. Rotate it in one place. Pull
 VPS and configs together: either side alone fails closed at Compose resolution
 without touching running containers. Grafana applies its admin password only
@@ -79,9 +81,9 @@ cannot recover expired history. No down/prune/remove-orphans or backup deletion.
 
 ## Small-repository CI
 
-Automatic checks are the eight inexpensive repository-boundary controls and the
-Compose parser bind-declaration check when its relevant files change. Automatic
-runs do not pull an acceptance image or create test containers. The existing
-Compose compatibility workflow runs engine controls only through manual dispatch.
+Automatic checks include YAML syntax and the inexpensive Compose behavior
+contracts with synthetic values. Default CI neither pulls an acceptance image
+nor starts production services. Run the separate repository-boundary and
+opt-in engine checks manually for the relevant change.
 Full paired-model, nginx request and telemetry integration campaigns run locally
 from the private configs checkout; configs has no CI.
