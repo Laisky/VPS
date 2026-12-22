@@ -1,0 +1,34 @@
+{
+  "env_file": [
+    "/opt/configs/env/b1/postgre.env"
+  ],
+  "healthcheck": {
+    "interval": "5s",
+    "retries": 12,
+    "start_period": "30s",
+    "test": [
+      "CMD-SHELL",
+      "pg_isready --host=127.0.0.1 --timeout=2 --username \"$${POSTGRES_USER:-postgres}\" --dbname \"$${POSTGRES_DB:-$${POSTGRES_USER:-postgres}}\""
+    ],
+    "timeout": "3s"
+  },
+  "image": "ppcelery/postgres:17.11-bookworm",
+  "logging": {
+    "driver": "json-file",
+    "options": {
+      "max-file": "3",
+      "max-size": "50m"
+    }
+  },
+  "ports": [
+    "100.122.41.16:5432:5432"
+  ],
+  "restart": "unless-stopped",
+  "stop_grace_period": "90s",
+  "sysctls": {
+    "net.mptcp.enabled": "0"
+  },
+  "volumes": [
+    "/var/lib/postgresql/data:/var/lib/postgresql/data"
+  ]
+}
