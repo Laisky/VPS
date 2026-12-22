@@ -1,0 +1,23 @@
+{
+  "image": "frooodle/s-pdf:latest",
+  "restart": "always",
+  "logging": {
+    "driver": "json-file",
+    "options": {
+      "max-size": "10m"
+    }
+  },
+  "ports": [
+    "100.69.166.78:22082:8080"
+  ],
+  "volumes": [
+    "/var/lib/stirling-pdf/trainingData:/usr/share/tessdata",
+    "/opt/configs/stirling-pdf:/configs",
+    "/var/lib/stirling-pdf/customFiles:/customFiles/",
+    "/var/lib/stirling-pdf/logs:/logs/"
+  ],
+  "environment": [
+    "DOCKER_ENABLE_SECURITY=false",
+    "INSTALL_BOOK_AND_ADVANCED_HTML_OPS=false"
+  ]
+}

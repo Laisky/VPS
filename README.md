@@ -174,3 +174,22 @@ COMPOSE_ENGINE_TEST=1 COMPOSE_TEST_IMAGE=busybox:1.37.0 \
 
 The missing-source control must fail without creating the source directory.
 The existing-file control must create a read-only bind without modifying it.
+
+### Home Stirling PDF state
+
+Stirling PDF's /configs is mutable application state: settings, its internal
+database, backups and generated keys. It lives at /var/lib/stirling-pdf/configs,
+alongside the existing PDF data directories, not in the private Git checkout.
+The Compose bind refuses to create a missing state directory.
+
+For the one-time migration, drain requests and stop only the PDF service;
+preserve the complete old /opt/configs/stirling-pdf directory intact. Copy it
+while stopped to a previously nonexistent target, preserving file contents,
+ownership, modes and metadata. Verify the complete copy before using the new
+mount with the same image. Confirm health and key persistence before retiring
+the old copy. Do not copy a running database or initialize empty replacement
+state. This relocation is not an application or database upgrade.
+If the local latest tag is not the image currently running, use a temporary
+local tag of the running image via a one-time Compose override. Do not pull
+or apply an image upgrade during the state relocation. A later normal image
+upgrade is a separate operation.
