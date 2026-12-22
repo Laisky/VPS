@@ -12,7 +12,7 @@ import yaml
 
 def assert_vault_contract(test, repo, compose_file, service_name, legacy_fixture,
                           required_file, ref_file, expected_refs, credentials,
-                          legacy_additions=None):
+                          legacy_additions=None, top_level=None):
     """Compare actual pre-migration fixture with new service using synthetic values."""
     service = yaml.safe_load((repo / compose_file).read_text())["services"][service_name]
     test.assertEqual(service["env_file"], ["./" + required_file])
@@ -32,7 +32,7 @@ def assert_vault_contract(test, repo, compose_file, service_name, legacy_fixture
             "\n".join(f"{key}='{value}'" for key, value in legacy.items()) + "\n")
         for name, cfg in (("legacy", old), ("current", service)):
             (root / f"{name}.json").write_text(json.dumps(
-                {"services": {service_name: cfg, "unrelated": {"image": "busybox:1.37.0"}}}))
+                {**(top_level or {}), "services": {service_name: cfg, "unrelated": {"image": "busybox:1.37.0"}}}))
         env = {key: value for key, value in os.environ.items()
                if not key.startswith(("VPS_OP_", "VPS_RESOLVED_"))
                and key not in (*credentials, "COMPOSE_FILE", "COMPOSE_PROFILES")}
