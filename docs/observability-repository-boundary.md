@@ -13,7 +13,7 @@ Compose definitions. Grafana, the Collector, Prometheus and the edge collector
 consume different native file formats; keeping those program files separate is
 not a Compose layering requirement. There is no Python source-path resolver.
 
-Home MinIO, Grafana, and legacy OpenTelemetry Collector now receive credentials through 1Password. The checkout
+Home MinIO, Grafana, gateway and legacy OpenTelemetry Collector now receive credentials through 1Password. The checkout
 directory gives the existing project name `vps`:
 
 ```sh
@@ -28,12 +28,12 @@ needs credentials reads only its own credential input:
 
 | Service | Env file | Keys |
 |---|---|---|
-| `observability-gateway` | `/opt/configs/env/home/observability-gateway.env` | `HOME_TOKEN` |
+| `observability-gateway` | `observability/home-gateway.env` (vault reference) | `HOME_TOKEN` |
 | `observability-grafana` | `observability/home-grafana.env` (vault reference) | `GF_SECURITY_ADMIN_PASSWORD` |
 | `minio` | `minio/home.env` (vault references) | `MINIO_ROOT_*` |
 | `otel-collector` | `observability/home-legacy-collector.env` (vault references) | `OTEL_POSTGRES_*` |
 
-Home Grafana and MinIO credentials are supplied by the `configs` vault. Home gateway still uses its existing private file. Preserve the original Grafana file until any older non-home qualification/release callers are independently retired. `/opt/configs/observability/.env`
+Home Grafana and MinIO credentials are supplied by the `configs` vault. Home gateway now uses its existing token from the configs vault; retain the legacy token file only for preexisting edge/qualification callers until their separate migration. Preserve the original Grafana file until any older non-home qualification/release callers are independently retired. `/opt/configs/observability/.env`
 no longer holds `HOME_TOKEN` or the Grafana password; the non-home entrypoint
 `observability/compose.yml` reads the original home files as additional include
 env files, so b1's edge uses the same `HOME_TOKEN`. Rotate it in one place. Pull
