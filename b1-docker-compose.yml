@@ -450,7 +450,7 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: /opt/configs/nginx/www
+        source: /var/lib/nginx/www
         target: /opt/configs/nginx/www
         read_only: true
         bind:
