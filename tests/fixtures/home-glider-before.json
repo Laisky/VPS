@@ -1,0 +1,32 @@
+{
+  "glider": {
+    "image": "ppcelery/glider:latest",
+    "restart": "unless-stopped",
+    "logging": {
+      "driver": "json-file",
+      "options": {
+        "max-size": "10m"
+      }
+    },
+    "ports": [
+      "100.69.166.78:17778:8080"
+    ],
+    "volumes": [
+      "/opt/configs/glider/home/glider.conf:/app/glider.conf:ro"
+    ]
+  },
+  "glider-gfw": {
+    "image": "ppcelery/glider:latest",
+    "restart": "unless-stopped",
+    "logging": {
+      "driver": "json-file",
+      "options": {
+        "max-size": "10m"
+      }
+    },
+    "network_mode": "host",
+    "volumes": [
+      "/opt/configs/glider/home/glider-gfw.conf:/app/glider.conf:ro"
+    ]
+  }
+}
