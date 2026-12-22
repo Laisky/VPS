@@ -1,0 +1,116 @@
+[
+  {
+    "settings": {
+      "otlp": {
+        "enabled": true,
+        "listen_addr": "0.0.0.0:4318",
+        "storage_dir": "/state/otlp",
+        "bearer_token_env": "GO_FLUENTD_OTLP_TOKEN",
+        "tls_cert_file": "/run/observability/edge.crt",
+        "tls_key_file": "/run/observability/edge.key",
+        "max_connections": 64,
+        "max_concurrent": 4,
+        "max_wire_bytes": 1048576,
+        "max_decoded_bytes": 4194304,
+        "max_items": 10000,
+        "max_response_bytes": 65536,
+        "max_wal_bytes": 1073741824,
+        "max_storage_bytes": 2147483648,
+        "storage_scan_max_entries": 1024,
+        "storage_scan_timeout": "10ms",
+        "receipt_gc": true,
+        "journal_gzip": true,
+        "replay_batch": 64,
+        "replay_interval": "1s",
+        "request_timeout": "10s",
+        "shutdown_timeout": "30s",
+        "destinations": [
+          {
+            "id": "home-observability-v1",
+            "logs_endpoint": "https://home2.snake-carp.ts.net:14318/v1/logs",
+            "metrics_endpoint": "https://home2.snake-carp.ts.net:14318/v1/metrics",
+            "traces_endpoint": "https://home2.snake-carp.ts.net:14318/v1/traces",
+            "bearer_token_env": "GO_FLUENTD_HOME_TOKEN",
+            "ca_file": "/run/observability/ca.crt",
+            "gzip": true,
+            "timeout": "5s",
+            "max_attempts": 2,
+            "initial_backoff": "500ms",
+            "max_backoff": "5s",
+            "log_storage_codec": "otlp-record-base64-v1"
+          }
+        ]
+      },
+      "journal": {
+        "buf_dir_path": "/state/legacy",
+        "buf_file_bytes": 1048576,
+        "is_compress": false,
+        "committed_id_sec": 120,
+        "group_commit_max_messages": 1,
+        "journal_out_chan_len": 32,
+        "commit_id_chan_len": 32,
+        "child_data_chan_len": 32,
+        "child_id_chan_len": 32,
+        "gc_inteval_sec": 3600
+      }
+    }
+  },
+  {
+    "name": "observability",
+    "services": {
+      "edge": {
+        "restart": "unless-stopped",
+        "security_opt": [
+          "no-new-privileges:true"
+        ],
+        "cap_drop": [
+          "ALL"
+        ],
+        "logging": {
+          "driver": "json-file",
+          "options": {
+            "max-size": "10m",
+            "max-file": "3"
+          }
+        },
+        "profiles": [
+          "edge"
+        ],
+        "image": "${GO_FLUENTD_IMAGE:?Build the reviewed go-fluentd commit and set GO_FLUENTD_IMAGE}",
+        "user": "${OBS_UID:-1000}:${OBS_GID:-1000}",
+        "read_only": true,
+        "mem_limit": "256m",
+        "cpus": 0.5,
+        "pids_limit": 64,
+        "environment": {
+          "GO_FLUENTD_OTLP_TOKEN": "${EDGE_TOKEN:?Set EDGE_TOKEN}",
+          "GO_FLUENTD_HOME_TOKEN": "${HOME_TOKEN:?Set HOME_TOKEN}",
+          "GOMEMLIMIT": "192MiB"
+        },
+        "command": [
+          "--config=/etc/edge.json",
+          "--env=prd",
+          "--addr=0.0.0.0:8080",
+          "--log-level=info"
+        ],
+        "ports": [
+          "${EDGE_BIND:-100.122.41.16}:14319:4318",
+          "${EDGE_BIND:-100.122.41.16}:18088:8080"
+        ],
+        "volumes": [
+          "/opt/configs/observability/generated/edge.json:/etc/edge.json:ro",
+          "/opt/configs/observability/secrets:/run/observability:ro",
+          "${EDGE_STATE:-./state/edge}:/state"
+        ],
+        "tmpfs": [
+          "/tmp:size=16m,mode=1777"
+        ],
+        "stop_grace_period": "45s",
+        "extra_hosts": [
+          "home2.snake-carp.ts.net:100.69.166.78"
+        ],
+        "memswap_limit": "512m"
+      }
+    }
+  }
+]

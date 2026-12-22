@@ -12,7 +12,7 @@ import yaml
 
 def assert_vault_contract(test, repo, compose_file, service_name, legacy_fixture,
                           required_file, ref_file, expected_refs, credentials,
-                          legacy_additions=None, top_level=None):
+                          legacy_additions=None, top_level=None, normalize_current=None):
     """Compare actual pre-migration fixture with new service using synthetic values."""
     service = yaml.safe_load((repo / compose_file).read_text())["services"][service_name]
     test.assertEqual(service["env_file"], ["./" + required_file])
@@ -56,8 +56,13 @@ def assert_vault_contract(test, repo, compose_file, service_name, legacy_fixture
         after = compose("current", "config", "--format", "json", service_name, injected=True)
         test.assertEqual(before.returncode, 0, "Legacy fixture must render")
         test.assertEqual(after.returncode, 0, "Resolved credential fixture must render")
-        test.assertEqual(json.loads(before.stdout)["services"][service_name],
-                         json.loads(after.stdout)["services"][service_name])
+        expected = json.loads(before.stdout)["services"][service_name]
+        current = json.loads(after.stdout)["services"][service_name]
+        # A separately tested additive service feature may normalize only its
+        # explicit differences while this fixture still proves credential parity.
+        if normalize_current is not None:
+            normalize_current(current, expected)
+        test.assertEqual(expected, current)
         # Passing the public op reference file directly to Docker cannot supply
         # the separately mapped resolved namespace; even stale legacy variables
         # do not bypass this guard.
