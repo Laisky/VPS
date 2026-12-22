@@ -24,7 +24,16 @@ class B1NginxVaultTests(unittest.TestCase):
         old, new = previous.pop("volumes"), current.pop("volumes")
         self.assertEqual(previous, current)
         self.assertEqual(old[:3], new[:3])
-        self.assertEqual(old[-2:], new[-2:])  # Keep existing SWAG renewal state exactly.
+        # Coordinated state migration preserves the same in-container lineage;
+        # directory mounts follow atomic certbot symlink changes.
+        self.assertEqual(old[-2:], [
+            "/opt/configs/swag/b1/etc/letsencrypt/live/laisky.com/fullchain.pem:/opt/configs/swag/b1/etc/letsencrypt/live/laisky.com/fullchain.pem:ro",
+            "/opt/configs/swag/b1/etc/letsencrypt/live/laisky.com/privkey.pem:/opt/configs/swag/b1/etc/letsencrypt/live/laisky.com/privkey.pem:ro",
+        ])
+        self.assertEqual([m["target"] for m in new[-2:]], [
+            "/opt/configs/swag/b1/etc/letsencrypt/live/laisky.com",
+            "/opt/configs/swag/b1/etc/letsencrypt/archive/laisky.com",
+        ])
         mount_pairs = [('./nginx/b1', '/etc/nginx/conf.d'), ('/opt/configs/nginx/www', '/opt/configs/nginx/www'), ('/var/lib/vps/credentials/tls/cloudflare/laisky.com.crt', '/opt/configs/nginx/ssl/cloudflare/laisky.com.crt'), ('/var/lib/vps/credentials/tls/cloudflare/laisky.com.key', '/opt/configs/nginx/ssl/cloudflare/laisky.com.key'), ('/var/lib/vps/credentials/tls/cloudflare/nut.beauty.crt', '/opt/configs/nginx/ssl/cloudflare/nut.beauty.crt'), ('/var/lib/vps/credentials/tls/cloudflare/nut.beauty.key', '/opt/configs/nginx/ssl/cloudflare/nut.beauty.key'), ('/var/lib/vps/credentials/nginx/auth/draw', '/opt/configs/nginx/passwd/draw'), ('/var/lib/vps/credentials/nginx/auth/stablediffusion', '/opt/configs/nginx/passwd/stablediffusion'), ('/var/lib/vps/credentials/nginx/auth/logs.htpasswd', '/opt/configs/nginx/secrets/logs.htpasswd')]
         self.assertEqual(new[3:-2], [
             {"type": "bind", "source": source, "target": target, "read_only": True,

@@ -21,10 +21,10 @@ Then, as the existing readonly 1Password service-account user:
 
 Prepare is explicit, fails on drift, and leaves matching files unchanged.
 TLS/htpasswd rotation is a deliberate separate action, not silent overwrite.
-The two generated SWAG certificate mounts and the existing read-only static
-www tree are retained in this independent migration. Generated assets and
-SWAG certificate lifecycle state move later into coordinated durable
-host storage, not Git or 1Password. No old files are removed.
+The existing read-only static www tree is retained. SWAG certificate
+lifecycle state is separately coordinated; see swag/b1/README.md.
+Generated assets move later into durable host storage, not Git or
+1Password. No old files are removed.
 
 Native parser and behavioral acceptance against the actual live and
 candidate Nginx images must pass before a selected-service cutover; no
