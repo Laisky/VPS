@@ -464,9 +464,38 @@ services:
     dns:
       - 1.1.1.1
       - 8.8.8.8
+    env_file:
+      - ./pccs/b1-required.env
     volumes:
-      - /opt/configs/intel/pccs/default.json:/opt/intel/pccs/config/default.json:ro
-      - /opt/configs/intel/pccs/ssl_key:/opt/intel/pccs/ssl_key
+      - type: bind
+        source: ./pccs/default.json
+        target: /opt/intel/pccs/config/default.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./pccs/custom-environment-variables.json
+        target: /opt/intel/pccs/config/custom-environment-variables.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/pccs/ssl_key/file.crt
+        target: /opt/intel/pccs/ssl_key/file.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/pccs/ssl_key/private.pem
+        target: /opt/intel/pccs/ssl_key/private.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/pccs/data
+        target: /opt/intel/pccs/data
+        bind:
+          create_host_path: false
 
   # blog:
   #   image: ppcelery/laisky-blog:latest

@@ -1,0 +1,14 @@
+{
+  "files": [
+    {
+      "path": "pccs/ssl_key/file.crt",
+      "reference": "op://configs/7docjfs75yw4krodqwi2tsxw2e/ke7jieqjobs44yjr6si3x3pbju",
+      "mode": "0644"
+    },
+    {
+      "path": "pccs/ssl_key/private.pem",
+      "reference": "op://configs/7docjfs75yw4krodqwi2tsxw2e/nuivwx5wzeh4jmfkntev3rmude",
+      "mode": "0644"
+    }
+  ]
+}
