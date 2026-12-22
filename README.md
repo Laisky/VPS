@@ -84,7 +84,9 @@ op run --env-file=./postgre/dev.env -- \
   docker compose -p vps -f dev-docker-compose.yml up -d --no-deps postgre
 ```
 
-Always use `op run` when creating or recreating this service. The original
+The checked-in `postgre/required.env` makes direct creation without injected
+credentials fail closed. Use `op run` for full Compose configuration validation
+as well. The original
 database directory, network binding and existing login credentials are unchanged;
 no initialization, password rotation or data migration is needed. The unrelated
 ARTEX services still use their existing configuration until their own migration.

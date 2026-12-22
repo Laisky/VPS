@@ -8,9 +8,8 @@ services:
       options:
         max-size: "50m"
         max-file: "3"
-    environment:
-      - POSTGRES_USER
-      - POSTGRES_PASSWORD
+    env_file:
+      - ./postgre/required.env
     volumes:
       - /var/lib/postgresql/data:/var/lib/postgresql/data
     ports:

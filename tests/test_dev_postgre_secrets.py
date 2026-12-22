@@ -26,8 +26,10 @@ class DevPostgreSecretsTests(unittest.TestCase):
             "POSTGRES_PASSWORD": "op://configs/vps-dev-postgre/password",
         })
         service = self.dev["services"]["postgre"]
-        self.assertNotIn("env_file", service)
-        self.assertEqual(service["environment"], list(KEYS))
+        self.assertEqual(service["env_file"], ["./postgre/required.env"])
+        guard = (ROOT / "postgre/required.env").read_text()
+        for key in KEYS:
+            self.assertIn(f"{key}=${{{key}:?", guard)
         # Other applications remain separately configured during the migration.
         self.assertIn("env_file", self.dev["services"]["postgres"])
         self.assertIn("env_file", self.dev["services"]["artex"])
@@ -40,10 +42,12 @@ class DevPostgreSecretsTests(unittest.TestCase):
                    "POSTGRES_PASSWORD": "fixture-pass#word-with-spaces and $literal"}
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
+            (root / "postgre").mkdir()
+            (root / "postgre/required.env").write_bytes((ROOT / "postgre/required.env").read_bytes())
             candidate = root / "compose.json"
             baseline = root / "legacy.json"
             baseline_service = copy.deepcopy(service)
-            baseline_service.pop("environment")
+            baseline_service.pop("env_file")
             baseline_service["env_file"] = ["fixture.env"]
             (root / "fixture.env").write_text(
                 "\n".join(f"{key}='{value}'" for key, value in fixture.items()) + "\n")
@@ -73,9 +77,21 @@ class DevPostgreSecretsTests(unittest.TestCase):
             self.assertEqual(rendered["POSTGRES_USER"], fixture["POSTGRES_USER"])
             self.assertIn(rendered["POSTGRES_PASSWORD"],
                           (fixture["POSTGRES_PASSWORD"], fixture["POSTGRES_PASSWORD"].replace("$", "$$")))
-            uninjected = render(candidate, clean).get("environment", {})
-            for key in KEYS:
-                self.assertIsNone(uninjected.get(key))
+            # Missing vault injection must fail closed for the migrated service
+            # while unrelated services can still be selected at runtime.
+            (root / "guard.json").write_text(json.dumps({
+                "services": {"postgre": service, "unrelated": {"image": "busybox:1.37.0"}},
+            }))
+            cmd = ["docker", "compose", "--project-name", "vps-postgre-contract",
+                   "--project-directory", str(root), "--file", str(root / "guard.json"),
+                   "--dry-run", "create"]
+            missing = subprocess.run([*cmd, "postgre"], env=clean,
+                                     capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("required", missing.stderr)
+            unrelated = subprocess.run([*cmd, "unrelated"], env=clean,
+                                       capture_output=True, text=True, timeout=60)
+            self.assertEqual(unrelated.returncode, 0)
 
 
 if __name__ == "__main__":
