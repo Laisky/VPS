@@ -5,6 +5,7 @@ import argparse
 from contextlib import contextmanager
 import fcntl
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
@@ -25,7 +26,15 @@ ROLES = {
     "edge": ("b1", "b1.snake-carp.ts.net", "edge", 14319),
     "gateway": ("home2", "home2.snake-carp.ts.net", "home", 14318),
 }
-PROJECTS = ("observability", "observability-qualification")
+PROJECTS = ("observability", "observability-qualification", "vps")
+
+
+class CertificateAuthorityUnavailable(ValueError):
+    """Approved host certificate domain is not available in Tailscale status."""
+
+
+class ActiveGatewayClients(ValueError):
+    """Production gateway has established client traffic; defer renewal."""
 
 
 def validate_project(project):
@@ -33,6 +42,14 @@ def validate_project(project):
     if project not in PROJECTS:
         raise ValueError("Unsupported observation project")
     return project
+
+
+def project_service(role, project):
+    """Only the actual Home production gateway may use the VPS project."""
+    validate_project(project)
+    if role not in ROLES or (project == "vps" and role != "gateway"):
+        raise ValueError("Unsupported observation role/project")
+    return "observability-gateway" if project == "vps" else role
 
 
 def run(args, allowed=(0,), timeout=90):
@@ -203,7 +220,7 @@ def lock_state():
 
 def observation_container(role, project="observability"):
     """Find only an existing observation service with the approved read-only secrets mount."""
-    validate_project(project)
+    service = project_service(role, project)
     base = ["/usr/bin/docker", "--host", SOCKET]
     result = (
         run(
@@ -214,13 +231,15 @@ def observation_container(role, project="observability"):
                 "--filter",
                 "label=com.docker.compose.project=" + project,
                 "--filter",
-                "label=com.docker.compose.service=" + role,
+                "label=com.docker.compose.service=" + service,
             ]
         )
         .stdout.decode("ascii")
         .split()
     )
     if not result:
+        if project == "vps":
+            raise ValueError("Production observation gateway missing")
         return None
     if len(result) != 1 or not re.fullmatch("[0-9a-f]{12,64}", result[0]):
         raise ValueError("Observation container missing or ambiguous")
@@ -234,7 +253,7 @@ def observation_container(role, project="observability"):
     mounts = item.get("Mounts", [])
     if (
         labels.get("com.docker.compose.project") != project
-        or labels.get("com.docker.compose.service") != role
+        or labels.get("com.docker.compose.service") != service
         or item.get("Config", {}).get("User") != "1000:1000"
         or item.get("State", {}).get("Running") is not True
         or item.get("State", {}).get("OOMKilled")
@@ -252,7 +271,7 @@ def observation_container(role, project="observability"):
 
 def served_address(role, project="observability"):
     """Connect to the explicit host Tailscale publication, retaining DNS SNI."""
-    validate_project(project)
+    project_service(role, project)
     return {"edge": "100.122.41.16", "gateway": "100.69.166.78"}[role]
 
 
@@ -273,11 +292,77 @@ def verify_served(role, cert, project="observability"):
                 )
 
 
+def production_gateway_http(identity):
+    """Verify existing auth enforcement; never emit the running token or response."""
+    if observation_container("gateway", "vps") != identity:
+        raise ValueError("Production gateway identity changed")
+    fields = json.loads(run(
+        ["/usr/bin/docker", "--host", SOCKET, "inspect", "--format",
+         "{{json .Config.Env}}", identity]
+    ).stdout)
+    tokens = [value.split("=", 1)[1] for value in fields
+              if value.startswith("HOME_TOKEN=")]
+    if len(tokens) != 1 or not tokens[0] or any(c in tokens[0] for c in "\r\n"):
+        raise ValueError("Production gateway auth configuration invalid")
+    context = ssl.create_default_context(cafile=str(ROOT / "secrets/ca.crt"))
+    dns, port = ROLES["gateway"][1], ROLES["gateway"][3]
+    for authorized, expected in ((False, 401), (True, 200)):
+        conn = http.client.HTTPSConnection(dns, port, context=context, timeout=5)
+        conn._create_connection = lambda address, timeout, source_address=None: socket.create_connection(
+            (served_address("gateway", "vps"), port), timeout, source_address)
+        headers = {"Content-Type": "application/json"}
+        if authorized:
+            headers["Authorization"] = "Bearer " + tokens[0]
+        try:
+            conn.request("POST", "/v1/metrics", body=b"{}", headers=headers)
+            response = conn.getresponse()
+            if response.status != expected:
+                raise ValueError("Production gateway HTTP acceptance failed")
+        except http.client.HTTPException:
+            raise ValueError("Production gateway HTTP acceptance failed") from None
+        finally:
+            conn.close()
+
+
+def production_gateway_authority():
+    """Verify the existing Tailscale control-plane authorization, never change it."""
+    status = json.loads(run(["/usr/bin/tailscale", "status", "--json"]).stdout)
+    dns = ROLES["gateway"][1]
+    if (
+        status.get("BackendState") != "Running"
+        or (status.get("Self") or {}).get("DNSName", "").rstrip(".") != dns
+        or dns not in (status.get("CertDomains") or [])
+    ):
+        raise CertificateAuthorityUnavailable("Production gateway certificate domain is not currently authorized")
+
+
+def production_gateway_idle(identity, samples=3):
+    """Check actual container network namespace, not merely the published host port."""
+    for index in range(samples):
+        if observation_container("gateway", "vps") != identity:
+            raise ValueError("Production gateway identity changed")
+        pid = run(["/usr/bin/docker", "--host", SOCKET, "inspect",
+                   "--format", "{{.State.Pid}}", identity]).stdout.decode("ascii").strip()
+        if not re.fullmatch(r"[1-9][0-9]+", pid):
+            raise ValueError("Production gateway namespace unavailable")
+        host_active = run(["/usr/bin/ss", "-Htn", "state", "established",
+                           "( sport = :14318 )"]).stdout.strip()
+        namespace_active = run(["/usr/bin/sudo", "-n", "/usr/bin/nsenter", "-t", pid, "-n",
+                                "/usr/bin/ss", "-Htn", "state", "established",
+                                "( sport = :4318 )"]).stdout.strip()
+        if host_active or namespace_active:
+            raise ActiveGatewayClients("Production gateway has active clients; renewal deferred")
+        if observation_container("gateway", "vps") != identity:
+            raise ValueError("Production gateway identity changed")
+        if index + 1 < samples:
+            time.sleep(2)
+
+
 def restart_observation(role, identity, cert, project="observability"):
     """Restart only a previously verified observation container and bound certificate readiness."""
     if identity is None:
         return
-    validate_project(project)
+    project_service(role, project)
     if observation_container(role, project) != identity:
         raise ValueError("Observation container changed during TLS install")
     run(
@@ -290,6 +375,8 @@ def restart_observation(role, identity, cert, project="observability"):
             if observation_container(role, project) != identity:
                 raise ValueError("Observation container changed after TLS restart")
             verify_served(role, cert, project)
+            if project == "vps":
+                production_gateway_http(identity)
             return
         except (OSError, ssl.SSLError, ValueError):
             time.sleep(1)
@@ -352,8 +439,14 @@ def journal(value):
 
 def prepare_transaction(role, project="observability"):
     """Keep the old private generation before obtaining and validating a replacement."""
-    validate_project(project)
+    project_service(role, project)
     cert, key = pair_paths(role)
+    if project == "vps":
+        identity = observation_container(role, project)
+        production_gateway_authority()
+        verify_served(role, cert, project)
+        production_gateway_http(identity)
+        production_gateway_idle(identity)
     generation = STATE / ("generation-" + uuid.uuid4().hex)
     generation.mkdir(mode=0o700)
     sync_directory(STATE)
@@ -369,13 +462,15 @@ def prepare_transaction(role, project="observability"):
         "old": fingerprints(role, generation, "old"),
         "new": fingerprints(role, generation, "new"),
     }
+    if project == "vps":
+        value["identity"] = identity
     journal(value)
     return value
 
 
 def complete_transaction(role, value, project="observability"):
     """Resume only recognized old/new file states and restart after a verified complete pair."""
-    validate_project(project)
+    project_service(role, project)
     if (
         not isinstance(value, dict)
         or value.get("version") != 1
@@ -410,12 +505,34 @@ def complete_transaction(role, value, project="observability"):
     if any(current[i] not in (value["old"][i], value["new"][i]) for i in (0, 1)):
         raise ValueError("TLS existing pair changed outside recorded transaction")
     identity = observation_container(role, project)
-    write_private(key, private_file(new_key, key=True), replace=True)
-    write_private(cert, private_file(new_cert), replace=True)
-    verify_pair(role, cert, key)
-    value["phase"] = "installed"
-    journal(value)
-    restart_observation(role, identity, cert, project)
+    if project == "vps":
+        if value.get("identity") != identity:
+            raise ValueError("Production gateway identity changed; recovery retained")
+        production_gateway_idle(identity)
+    try:
+        write_private(key, private_file(new_key, key=True), replace=True)
+        write_private(cert, private_file(new_cert), replace=True)
+        verify_pair(role, cert, key)
+        value["phase"] = "installed"
+        journal(value)
+        restart_observation(role, identity, cert, project)
+    except (OSError, ValueError, ssl.SSLError):
+        if project == "vps":
+            # The old generation is retained and fingerprint-verified above.
+            # Only restore it if still valid and the exact same service remains.
+            old_cert, old_key = pair_paths(role, generation, "old")
+            verify_pair(role, old_cert, old_key, minimum_days=0)
+            if observation_container(role, project) != identity:
+                raise ValueError("Production gateway identity changed; recovery retained") from None
+            write_private(key, private_file(old_key, key=True), replace=True)
+            write_private(cert, private_file(old_cert), replace=True)
+            verify_pair(role, cert, key, minimum_days=0)
+            restart_observation(role, identity, cert, project)
+            os.replace(STATE / "pending.json", generation / "rolled-back.json")
+            sync_directory(STATE)
+            sync_directory(generation)
+            raise ValueError("Production gateway renewal rolled back; original verified") from None
+        raise
     os.replace(STATE / "pending.json", generation / "completed.json")
     sync_directory(STATE)
     sync_directory(generation)
@@ -429,7 +546,7 @@ def complete_transaction(role, value, project="observability"):
 
 def operate(role, renew=False, project="observability"):
     """Check without mutation, or renew below 30 days with recoverable private evidence."""
-    validate_project(project)
+    project_service(role, project)
     if socket.gethostname().split(".")[0] != ROLES[role][0] or os.getuid() != 1000:
         raise ValueError("TLS role must run locally as the existing service account")
     private_directory(ROOT / "secrets")
@@ -439,6 +556,17 @@ def operate(role, renew=False, project="observability"):
             raise ValueError(
                 "TLS partial install pending; check refused until recovery"
             )
+        if project == "vps":
+            # A near-expiry but still valid production leaf is the reason to
+            # perform this read-only diagnostic. Report the actual target and
+            # existing authority without ever issuing or restarting here.
+            identity = observation_container(role, project)
+            verify_pair(role, cert, key, minimum_days=0)
+            verify_served(role, cert, project)
+            production_gateway_http(identity)
+            production_gateway_authority()
+            return {"passed": True, "role": role, "status": "checked",
+                    "renewal_due": not has_validity(cert, 30)}
         verify_pair(role, cert, key)
         return {"passed": True, "role": role, "status": "checked", "minimum_days": 7}
     with lock_state():
@@ -468,6 +596,12 @@ def main():
     try:
         print(json.dumps(operate(args.role, args.renew, args.project)))
         return 0
+    except CertificateAuthorityUnavailable:
+        print("STOP: Tailscale certificate domain is not currently authorized; no issuance attempted", file=sys.stderr)
+        return 2
+    except ActiveGatewayClients:
+        print("STOP: production gateway has active clients; renewal deferred", file=sys.stderr)
+        return 2
     except (OSError, ValueError, KeyError, TypeError, UnicodeError):
         print(
             "STOP: host-local TLS validation/renewal failed; output suppressed; inspect private transaction and existing sudo authorization",
