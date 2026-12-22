@@ -79,9 +79,9 @@ cannot recover expired history. No down/prune/remove-orphans or backup deletion.
 
 ## Small-repository CI
 
-Automatic checks are the eight inexpensive repository-boundary controls and the
-Compose parser bind-declaration check when its relevant files change. Automatic
-runs do not pull an acceptance image or create test containers. The existing
-Compose compatibility workflow runs engine controls only through manual dispatch.
+Automatic checks include YAML syntax and the inexpensive Compose behavior
+contracts with synthetic values. Default CI neither pulls an acceptance image
+nor starts production services. Run the separate repository-boundary and
+opt-in engine checks manually for the relevant change.
 Full paired-model, nginx request and telemetry integration campaigns run locally
 from the private configs checkout; configs has no CI.
