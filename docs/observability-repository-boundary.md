@@ -18,8 +18,8 @@ directory gives the existing project name `vps`:
 
 ```sh
 cd /home/laisky/repo/laisky/VPS
-op run --env-file=./minio/home.env -- docker compose -f home-docker-compose.yml config --quiet
-op run --env-file=./minio/home.env -- docker compose -f home-docker-compose.yml up -d
+op run --env-file=./minio/home.env -- ./scripts/vault-compose-env.py docker compose -f home-docker-compose.yml config --quiet
+op run --env-file=./minio/home.env -- ./scripts/vault-compose-env.py docker compose -f home-docker-compose.yml up -d
 ```
 
 `home-docker-compose.yml` contains no `${...}` interpolation. Each service that

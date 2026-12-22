@@ -66,8 +66,8 @@ until migrated; see [observability source ownership](docs/observability-reposito
 
 ```sh
 cd /home/laisky/repo/laisky/VPS
-op run --env-file=./minio/home.env -- docker compose -f home-docker-compose.yml up -d
-op run --env-file=./minio/home.env -- docker compose -f home-docker-compose.yml ps
+op run --env-file=./minio/home.env -- ./scripts/vault-compose-env.py docker compose -f home-docker-compose.yml up -d
+op run --env-file=./minio/home.env -- ./scripts/vault-compose-env.py docker compose -f home-docker-compose.yml ps
 ```
 
 For fs MinIO, use `minio/fs.env` and `fs-docker-compose.yml` instead. See
