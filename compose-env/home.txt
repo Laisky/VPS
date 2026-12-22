@@ -2,3 +2,4 @@ minio/home.env
 observability/home-grafana.env
 observability/home-legacy-collector.env
 observability/home-gateway.env
+ramjet/home-python.env

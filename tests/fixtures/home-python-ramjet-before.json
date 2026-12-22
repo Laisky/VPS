@@ -1,0 +1,21 @@
+{
+  "image": "ppcelery/ramjet:latest",
+  "restart": "always",
+  "deploy": {
+    "replicas": 1
+  },
+  "ports": [
+    "100.69.166.78:22280:37851"
+  ],
+  "logging": {
+    "driver": "json-file",
+    "options": {
+      "max-size": "30m"
+    }
+  },
+  "volumes": [
+    "/opt/configs/ramjet/prd.py:/app/ramjet/settings/prd.py:ro",
+    "/home/laisky/data/langchain/index-azure:/var/lib/openai/index"
+  ],
+  "command": "python -m ramjet -t gptchat --debug"
+}
