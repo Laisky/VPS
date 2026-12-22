@@ -17,7 +17,7 @@ class EdgePrivateTest(unittest.TestCase):
         actual = load("observability/edge-private.json")
         expected = copy.deepcopy(old)
         otlp = expected["settings"]["otlp"]
-        otlp["private_http_listen_addr"] = "eth1:4319"
+        otlp["private_http_listen_addr"] = "172.19.255.250:4319"
         dest = otlp["destinations"][0]
         self.assertEqual(dest["id"], "home-observability-v1")
         for signal in ("logs", "metrics", "traces"):
@@ -44,7 +44,7 @@ class EdgePrivateTest(unittest.TestCase):
             {"type": "bind", "source": "/opt/configs/observability/secrets", "target": "/run/observability", "read_only": True, "bind": {"create_host_path": False}},
             {"type": "bind", "source": "/home/laisky/observability-state/task20261017-07-active/edge-live", "target": "/state", "bind": {"create_host_path": False}},
         ]
-        edge["networks"] = {"default": {"interface_name": "eth0"}, "vps": {"interface_name": "eth1", "aliases": ["observability-edge"]}}
+        edge["networks"] = {"default": {}, "vps": {"aliases": ["observability-edge"], "ipv4_address": "172.19.255.250"}}
         expected["networks"] = {"default": {"external": True, "name": "observability-qualification_default"}, "vps": {"external": True, "name": "vps_default"}}
         self.assertEqual(actual, expected)
 

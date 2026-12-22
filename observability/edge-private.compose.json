@@ -77,14 +77,12 @@
         "home2.snake-carp.ts.net:100.69.166.78"
       ],
       "networks": {
-        "default": {
-          "interface_name": "eth0"
-        },
+        "default": {},
         "vps": {
-          "interface_name": "eth1",
           "aliases": [
             "observability-edge"
-          ]
+          ],
+          "ipv4_address": "172.19.255.250"
         }
       },
       "memswap_limit": "512m"
