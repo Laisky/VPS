@@ -1,0 +1,21 @@
+{
+  "env_file": [
+    "/opt/configs/env/dev/postgre.env"
+  ],
+  "image": "ppcelery/postgres:17.11-bookworm",
+  "logging": {
+    "driver": "json-file",
+    "options": {
+      "max-file": "3",
+      "max-size": "50m"
+    }
+  },
+  "ports": [
+    "100.75.198.70:5432:5432"
+  ],
+  "restart": "unless-stopped",
+  "stop_grace_period": "90s",
+  "volumes": [
+    "/var/lib/postgresql/data:/var/lib/postgresql/data"
+  ]
+}
