@@ -1,0 +1,13 @@
+{
+  "ApiKey": "PCCS_API_KEY",
+  "UserTokenHash": "PCCS_USER_TOKEN_HASH",
+  "AdminTokenHash": "PCCS_ADMIN_TOKEN_HASH",
+  "mysql": {
+    "username": "PCCS_MYSQL_USERNAME",
+    "password": "PCCS_MYSQL_PASSWORD"
+  },
+  "sqlite": {
+    "username": "PCCS_SQLITE_USERNAME",
+    "password": "PCCS_SQLITE_PASSWORD"
+  }
+}
