@@ -1,0 +1,40 @@
+{
+  "command": [
+    "redis-server",
+    "/usr/local/etc/redis/redis.conf"
+  ],
+  "healthcheck": {
+    "interval": "10s",
+    "retries": 6,
+    "start_period": "20s",
+    "test": [
+      "CMD",
+      "redis-cli",
+      "ping"
+    ],
+    "timeout": "3s"
+  },
+  "image": "redis:8.6.10",
+  "logging": {
+    "driver": "json-file",
+    "options": {
+      "max-file": "3",
+      "max-size": "50m"
+    }
+  },
+  "ports": [
+    "100.122.41.16:6379:6379"
+  ],
+  "restart": "unless-stopped",
+  "stop_grace_period": "90s",
+  "sysctls": {
+    "net.mptcp.enabled": "0"
+  },
+  "ulimits": {
+    "nofile": 65535
+  },
+  "volumes": [
+    "/var/lib/redis:/data",
+    "/opt/configs/redis/b1/redis.conf:/usr/local/etc/redis/redis.conf:ro"
+  ]
+}
