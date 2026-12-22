@@ -80,6 +80,11 @@ docker compose -f home-docker-compose.yml ps
 For fs MinIO, use `minio/fs.env` and `fs-docker-compose.yml` instead. See
 [minio/README.md](minio/README.md) for selected-service deployment checks.
 
+When the legacy Home OpenTelemetry Collector vault migration is present, add
+`--env-file=./observability/home-legacy-collector.env` to the Home op run call.
+See [legacy collector instructions](observability/legacy-collector-vault.md) for
+its independent selected-service rollout.
+
 ## Dev machine: ARTEX
 
 `dev-docker-compose.yml` directly defines the dev services, including ARTEX and
