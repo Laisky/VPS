@@ -13,27 +13,28 @@ Compose definitions. Grafana, the Collector, Prometheus and the edge collector
 consume different native file formats; keeping those program files separate is
 not a Compose layering requirement. There is no Python source-path resolver.
 
-Home MinIO now receives credentials through 1Password. The checkout
+Home MinIO and Grafana now receive credentials through 1Password. The checkout
 directory gives the existing project name `vps`:
 
 ```sh
 cd /home/laisky/repo/laisky/VPS
-op run --env-file=./minio/home.env -- ./scripts/vault-compose-env.py docker compose -f home-docker-compose.yml config --quiet
-op run --env-file=./minio/home.env -- ./scripts/vault-compose-env.py docker compose -f home-docker-compose.yml up -d
+op run --env-file=./minio/home.env --env-file=./observability/home-grafana.env -- ./scripts/vault-compose-env.py docker compose -f home-docker-compose.yml config --quiet
+op run --env-file=./minio/home.env --env-file=./observability/home-grafana.env -- ./scripts/vault-compose-env.py docker compose -f home-docker-compose.yml up -d
 ```
 
-`home-docker-compose.yml` contains no `${...}` interpolation. Each service that
+The home Compose file uses a service-specific required env file to fail closed
+if a vault reference was not resolved through the shared preflight. Each service that
 needs credentials reads only its own credential input:
 
 | Service | Env file | Keys |
 |---|---|---|
 | `observability-gateway` | `/opt/configs/env/home/observability-gateway.env` | `HOME_TOKEN` |
-| `observability-grafana` | `/opt/configs/env/home/observability-grafana.env` | `GF_SECURITY_ADMIN_PASSWORD` |
+| `observability-grafana` | `observability/home-grafana.env` (vault reference) | `GF_SECURITY_ADMIN_PASSWORD` |
 | `minio` | `minio/home.env` (vault references) | `MINIO_ROOT_*` |
 
-The observability credentials still have exactly one copy in private configs. MinIO credentials are now supplied by the `configs` vault. `/opt/configs/observability/.env`
+Home Grafana and MinIO credentials are supplied by the `configs` vault. Home gateway still uses its existing private file. Preserve the original Grafana file until any older non-home qualification/release callers are independently retired. `/opt/configs/observability/.env`
 no longer holds `HOME_TOKEN` or the Grafana password; the non-home entrypoint
-`observability/compose.yml` reads the two home files above as additional include
+`observability/compose.yml` reads the original home files as additional include
 env files, so b1's edge uses the same `HOME_TOKEN`. Rotate it in one place. Pull
 VPS and configs together: either side alone fails closed at Compose resolution
 without touching running containers. Grafana applies its admin password only

@@ -67,13 +67,13 @@ for a blanket `latest` upgrade.
 
 ## Home machine
 
-Home MinIO now reads credentials from 1Password through the tracked
-`minio/home.env` references. Other services retain their own configuration
+Home MinIO and Grafana now read credentials from 1Password through the tracked
+`minio/home.env` and `observability/home-grafana.env` references. Other services retain their own configuration
 until migrated; see [observability source ownership](docs/observability-repository-boundary.md).
 
 ```sh
 cd /home/laisky/repo/laisky/VPS
-op run --env-file=./minio/home.env -- ./scripts/vault-compose-env.py docker compose -f home-docker-compose.yml up -d
+op run --env-file=./minio/home.env --env-file=./observability/home-grafana.env -- ./scripts/vault-compose-env.py docker compose -f home-docker-compose.yml up -d
 docker compose -f home-docker-compose.yml ps
 ```
 
