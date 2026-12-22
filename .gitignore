@@ -106,3 +106,6 @@ venv.bak/
 derper.conf
 
 /liteseed/edge
+
+# Public reverse-proxy route, not the private Derper application config.
+!/nginx/b1/derper.conf

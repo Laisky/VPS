@@ -443,8 +443,60 @@ services:
       - /var/www:/var/www
       - /var/log:/var/log
       - /var/lib/nginx/cache/s3:/var/lib/nginx/cache/s3
-      - /opt/configs/nginx/conf.d/b1:/etc/nginx/conf.d:ro
-      - /opt/configs/nginx:/opt/configs/nginx:ro
+      - type: bind
+        source: ./nginx/b1
+        target: /etc/nginx/conf.d
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /opt/configs/nginx/www
+        target: /opt/configs/nginx/www
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/tls/cloudflare/laisky.com.crt
+        target: /opt/configs/nginx/ssl/cloudflare/laisky.com.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/tls/cloudflare/laisky.com.key
+        target: /opt/configs/nginx/ssl/cloudflare/laisky.com.key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/tls/cloudflare/nut.beauty.crt
+        target: /opt/configs/nginx/ssl/cloudflare/nut.beauty.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/tls/cloudflare/nut.beauty.key
+        target: /opt/configs/nginx/ssl/cloudflare/nut.beauty.key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/nginx/auth/draw
+        target: /opt/configs/nginx/passwd/draw
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/nginx/auth/stablediffusion
+        target: /opt/configs/nginx/passwd/stablediffusion
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/nginx/auth/logs.htpasswd
+        target: /opt/configs/nginx/secrets/logs.htpasswd
+        read_only: true
+        bind:
+          create_host_path: false
       - /opt/configs/swag/b1/etc/letsencrypt/live/laisky.com/fullchain.pem:/opt/configs/swag/b1/etc/letsencrypt/live/laisky.com/fullchain.pem:ro
       - /opt/configs/swag/b1/etc/letsencrypt/live/laisky.com/privkey.pem:/opt/configs/swag/b1/etc/letsencrypt/live/laisky.com/privkey.pem:ro
 
