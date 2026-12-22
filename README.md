@@ -16,7 +16,14 @@ From the VPS checkout on b1:
 
 ```sh
 docker compose version
-op run --env-file=./one-api/b1.env -- \
+# Include each adopted B1 credential reference file for full-model validation.
+set -- --env-file=./one-api/b1.env
+for refs in ./postgre/b1.env ./tinyproxy/b1.env ./haproxy/b1.env; do
+  if [ -f "$refs" ]; then
+    set -- "$@" --env-file="$refs"
+  fi
+done
+op run "$@" -- ./scripts/vault-compose-env.py \
   docker compose -p vps -f b1-docker-compose.yml config --quiet
 ```
 
