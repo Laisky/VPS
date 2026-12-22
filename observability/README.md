@@ -10,25 +10,36 @@ credentials or runtime data belong in this public repository.
 
 See [source ownership and rollout](../docs/observability-repository-boundary.md).
 
-## Ramjet and GraphQL application logs
+## B1 application telemetry
 
-The current `master` Compose source already contains the GraphQL OTLP wiring. This branch adds the corresponding optional Ramjet wiring to the configured b1 go-fluentd TLS endpoint. The source configuration keeps stdout enabled, bounded by each existing Docker logging configuration. Verify the live collection paths to avoid duplicate ingestion; there is no automatic stdout backfill.
+One API, Ramjet and GraphQL send OTLP HTTP directly to the authenticated
+http://observability-edge:4319 listener on their existing private vps_default
+Docker network. This listener must not publish a host port. The edge forwards
+across Tailscale to the separate private Home receiver. Bearer authentication
+and the existing bounded app queues/durable edge queue are unchanged; stdout
+remains enabled.
 
-The relevant application bridges and images must be released and qualified before enabling or changing their entries. GraphQL wiring in source does not establish the current runtime state. Do not apply this complete compose file over a dirty live checkout: inspect and reconcile only the intended service changes with the current owner. A source PR does not authorize production credential configuration, hostname mappings, mounts or service recreations.
+Ramjet and GraphQL explicitly opt in with APP_LOG_OTLP_ALLOW_PRIVATE_HTTP=true,
+retain the individual read-only /run/observability/edge-token bind, and do not
+use an OTLP CA file. One API uses OTEL_EXPORTER_OTLP_INSECURE=true for this
+private endpoint; its release preflight supports both the old HTTPS and new
+private HTTP endpoint, with exact receiver identity and authentication checks.
 
-### Configuration contract
+Before switching any app, publish and verify the additive HTTP listener and
+an independently compatible app image. Keep the old HTTPS listener available
+until all clients have migrated. Prepare B1's canonical vault reference using
+the existing scripts/vps-materialize.py procedure (compose-files/b1.json);
+verify the token's exact bytes, owner UID/GID 1000 and mode 0600 in the protected
+directory. One API resolves the same vault field via observability/b1-edge.env.
+Never disclose or rotate existing tokens as part of a transport change.
 
-Each service uses `APP_LOG_OTLP_ENDPOINT=https://b1.snake-carp.ts.net:14319`, `APP_LOG_OTLP_TOKEN_FILE=/run/observability/edge-token`, `APP_LOG_OTLP_CA_FILE=/run/observability/ca.crt`, host `b1` and environment `production`. Service names are fixed by the applications: `go-ramjet` and `graphql`. The hostname mapping preserves TLS name verification while resolving the existing collector Tailnet address.
-
-The token and CA are individual read-only bind mounts. `create_host_path: false` fails closed if a required host file is missing. The CA is public trust material; the bearer token must remain private. Do not paste token values in chat, command arguments, CI output or Git. Provision this file through the approved secure operator procedure; do not extract credentials from another application container.
-
-### Attended rollout requirements
-
-1. Obtain owner approval for each source merge and Draft removal. Use the existing publication flow, verify tested source revisions and immutable image receipts, and coordinate the short service window with the OneAPI/runtime owner.
-2. Verify the current token and CA files, mounts, hostname mapping and service state without exposing credentials. Obtain specific action-time approval for any needed credential materialization, configuration changes or service recreation. No credential is supplied by this repository. If a required host file is absent, the configured bind must fail rather than create a directory.
-3. Keep the secrets parent private. The token file must be readable by the current service identity, with no world access. Historical observations used GraphQL UID 1000 and Ramjet root; verify the current identities. Validate file type, ownership and mode without exposing its value. Confirm the exact CA and TLS hostname match the collector. Preserve TLS/authentication throughout.
-4. Reconcile only the needed service properties into the current live compose source without overwriting unrelated dirty work, then validate the resolved model privately. Recreate one service at a time using the established application release procedure. Do not restart Docker, Tailscale, go-fluentd, OneAPI or the home stack.
-5. Query actual fresh records and useful content after each service release. Confirm stdout still works, SDK bounded-failure diagnostics remain local, collector rejection/quarantine counters stay clear and no unrelated container changed. Preserve historical records and WAL roots.
+Validate the resolved Compose model privately. Select and recreate only one
+service at a time in a coordinated maintenance window using its established
+image release procedure. Do not restart unrelated services. After each service,
+verify actual fresh logs, metrics/traces where applicable, receiver auth
+rejection on missing token, queue health and the absence of unrelated container
+changes. Do not remove legacy credentials, CA material or state until final
+end-to-end acceptance.
 
 ### Acceptance and recovery
 
@@ -38,4 +49,4 @@ Application SDK queues are bounded and memory-only. The two services use `stop_g
 
 If optional OTLP configuration prevents a healthy service start, follow the attended application rollback procedure for the affected service and validate the resulting logging path. Preserve private credential files, accepted collector state and all historical data. Do not roll back or delete shared collector queues. Actual image rollback follows each application's established approved release procedure; this change creates no local rollback tag or image.
 
-Public `logs.laisky.com` nginx/authentication is a separate security approval. This integration makes no public ingress, DNS, firewall or Tailscale change.
+Public logs ingress remains unchanged. Internal HTTP adds no public ingress or Tailscale DNS change.
