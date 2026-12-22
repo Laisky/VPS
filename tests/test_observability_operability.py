@@ -1,0 +1,87 @@
+"""Synthetic independent-health tests; no firewall or boot helper is owned here."""
+
+import os
+import json
+import tempfile
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/observability"))
+import health_check as health
+
+
+class HealthTests(unittest.TestCase):
+    def setUp(self):
+        self.expiry = patch.object(
+            health, "served_address", return_value="100.122.41.16"
+        )
+        self.expiry.start()
+        self.addCleanup(self.expiry.stop)
+
+    def test_edge_tls_probe_uses_tailscale_address_and_preserves_failure_visibility(
+        self,
+    ):
+        with patch.object(
+            health, "read", return_value={"success": True, "database": "ok"}
+        ), patch.object(health, "metric", side_effect=[10, 0]), patch.object(
+            health, "tls", return_value=80
+        ) as tls_probe:
+            self.assertTrue(health.checks()["passed"])
+        tls_probe.assert_any_call("100.122.41.16", 14319, "b1.snake-carp.ts.net")
+        with patch.object(
+            health, "served_address", side_effect=ValueError("private sentinel")
+        ), patch.object(
+            health, "read", return_value={"success": True, "database": "ok"}
+        ), patch.object(
+            health, "metric", side_effect=[10, 0]
+        ), patch.object(
+            health, "tls", return_value=80
+        ):
+            result = health.checks()
+        self.assertIsNone(result["checks"]["edge_tls_remaining_days"])
+        self.assertIn("edge_tls_remaining_days", result["failures"])
+        self.assertNotIn("private sentinel", json.dumps(result))
+
+    def test_home_down_is_failure_visible_without_notifications(self):
+        def read(host, port, path):
+            if host == health.HOME:
+                raise OSError("synthetic-private-sentinel")
+            return {"success": True}
+
+        with patch.object(health, "read", side_effect=read), patch.object(
+            health, "tls", return_value=80
+        ):
+            result = health.checks()
+        self.assertFalse(result["passed"])
+        self.assertIn("home_grafana_database", result["failures"])
+        self.assertNotIn("synthetic-private-sentinel", json.dumps(result))
+
+    def test_stale_or_missing_metrics_do_not_become_zero(self):
+        for age in (181, None):
+
+            def metric(q):
+                if "time()-" in q:
+                    if age is None:
+                        raise ValueError("sentinel")
+                    return age
+                return 0
+
+            with patch.object(
+                health, "read", return_value={"success": True, "database": "ok"}
+            ), patch.object(health, "tls", return_value=80), patch.object(
+                health, "metric", side_effect=metric
+            ):
+                result = health.checks()
+            self.assertFalse(result["passed"])
+            self.assertIn("app_metric_age_seconds", result["failures"])
+            self.assertEqual(result["checks"]["app_metric_age_seconds"], age)
+
+    def test_high_queue_pressure_is_failure_visible(self):
+        with patch.object(
+            health, "read", return_value={"success": True, "database": "ok"}
+        ), patch.object(health, "tls", return_value=80), patch.object(
+            health, "metric", side_effect=[10, 0.9]
+        ):
+            result = health.checks()
+        self.assertEqual(result["failures"], ["home_max_queue_fraction"])
