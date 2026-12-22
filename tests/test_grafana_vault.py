@@ -1,0 +1,33 @@
+"""Frozen Home Grafana configuration and vault-resolution contract."""
+import unittest
+from pathlib import Path
+
+import yaml
+
+from vault_model_fixture import assert_vault_contract
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class GrafanaVaultTests(unittest.TestCase):
+    def test_matches_frozen_legacy_model(self):
+        networks = {"observability-home": {
+            "external": True, "name": "observability-qualification_default",
+        }}
+        self.assertEqual(
+            yaml.safe_load((ROOT / "home-docker-compose.yml").read_text())["networks"],
+            networks,
+        )
+        assert_vault_contract(
+            self, ROOT, "home-docker-compose.yml", "observability-grafana",
+            "tests/fixtures/home-grafana-before.json",
+            "observability/grafana-required.env",
+            "observability/home-grafana.env",
+            {"GF_SECURITY_ADMIN_PASSWORD": "op://configs/llqe2a7fcvzqdeclswlo3skg6e/wzek7c4ymli7a2y35zudtx6vva"},
+            {"GF_SECURITY_ADMIN_PASSWORD": "fixture password #hash $literal"},
+            top_level={"networks": networks},
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

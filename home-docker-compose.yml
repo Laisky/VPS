@@ -712,7 +712,7 @@ services:
     mem_limit: 512m
     cpus: 1.0
     env_file:
-    - /opt/configs/env/home/observability-grafana.env
+    - ./observability/grafana-required.env
     environment:
       GF_USERS_ALLOW_SIGN_UP: 'false'
       GF_AUTH_ANONYMOUS_ENABLED: 'false'
