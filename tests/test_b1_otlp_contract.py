@@ -16,6 +16,8 @@ ENV_PATHS = {
     'channel_boardcast': ('/opt/configs/env/b1/broadcastchannel.env', './broadcastchannel/b1.env'),
     'postgre': ('/opt/configs/env/b1/postgre.env', './postgre/required.env'),
 }
+GLIDER_ENV_PATHS = {name: (f"./glider/b1-{name}-required.env",)
+                    for name in ("glider", "glider-isp", "glider-sg", "glider-warp")}
 ENV_FIXTURES = {
     'proxy_bbt': 'AUTH_USER=synthetic-user\nAUTH_PASSWORD=synthetic-password\n',
     'postgre': 'POSTGRES_USER=synthetic-postgres\nPOSTGRES_PASSWORD=synthetic-password\n',
@@ -66,16 +68,21 @@ class B1ContractTests(unittest.TestCase):
             raise AssertionError('unexpected Compose include')
         paths = {key: service.get('env_file', []) for key, service in model['services'].items()
                  if service.get('env_file')}
-        if set(paths) != set(ENV_PATHS):
+        # Glider migration is unrelated to the OTLP contract. Permit only the
+        # exact known references for independently migrated instances;
+        # historical baseline commits have none.
+        glider_present = set(paths) & set(GLIDER_ENV_PATHS)
+        allowed_paths = {**ENV_PATHS, **{key: GLIDER_ENV_PATHS[key] for key in glider_present}}
+        if set(paths) != set(allowed_paths):
             raise AssertionError('unexpected env_file services')
         # Both legacy and new reference-backed envfiles use identical synthetic
         # credentials here, so Compose never opens real host files.
-        for i, (service, allowed) in enumerate(ENV_PATHS.items()):
+        for i, (service, allowed) in enumerate(allowed_paths.items()):
             actual = paths[service]
             if len(actual) != 1 or actual[0] not in allowed or source.count(actual[0]) != 1:
                 raise AssertionError(f'unexpected env_file reference for {service}')
             target = cls.path / f'{i}.env'
-            target.write_text(ENV_FIXTURES.get(service, '# synthetic fixture; no production values\n'))
+            target.write_text(ENV_FIXTURES.get(service, 'GLIDER_CONFIG=synthetic-config\n' if service in GLIDER_ENV_PATHS else '# synthetic fixture; no production values\n'))
             source = source.replace(actual[0], str(target))
         compose = cls.path / f'{name}.yml'
         compose.write_text(source)
