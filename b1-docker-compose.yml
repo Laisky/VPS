@@ -686,7 +686,12 @@ services:
       volumes:
         # Keep the existing Redis data path; migrate it deliberately before changing this mount.
         - /var/lib/redis:/data
-        - /opt/configs/redis/b1/redis.conf:/usr/local/etc/redis/redis.conf:ro
+        - type: bind
+          source: ./redis/b1.conf
+          target: /usr/local/etc/redis/redis.conf
+          read_only: true
+          bind:
+            create_host_path: false
       ports:
         - "100.122.41.16:6379:6379"
       healthcheck:
