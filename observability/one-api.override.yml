@@ -2,6 +2,8 @@
 # This does not change billing SQL, quota writes, pprof or existing usage logs.
 services:
   oneapi:
+    extra_hosts:
+      - 'b1.snake-carp.ts.net:100.122.41.16'
     logging:
       driver: json-file
       options:
@@ -9,8 +11,9 @@ services:
         max-file: '3'
     environment:
       OTEL_ENABLED: 'true'
-      OTEL_EXPORTER_OTLP_ENDPOINT: 'http://observability-edge:4319'
-      OTEL_EXPORTER_OTLP_INSECURE: 'true'
+      OTEL_EXPORTER_OTLP_ENDPOINT: 'https://b1.snake-carp.ts.net:14319'
+      OTEL_EXPORTER_OTLP_INSECURE: 'false'
+      OTEL_EXPORTER_OTLP_CERTIFICATE: /run/observability/ca.crt
       OTEL_EXPORTER_OTLP_HEADERS: 'Authorization=Bearer%20${EDGE_TOKEN:?Set EDGE_TOKEN}'
       OTEL_SERVICE_NAME: one-api
       OTEL_ENVIRONMENT: production
@@ -28,3 +31,5 @@ services:
       # until request completion. Never treat this as a billing sink change.
       TRACE_WRITE_MODE: batched
       TRACE_SINK: db,otlp
+    volumes:
+      - /opt/configs/observability/secrets/ca.crt:/run/observability/ca.crt:ro

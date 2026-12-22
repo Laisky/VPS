@@ -135,37 +135,31 @@ class B1ContractTests(unittest.TestCase):
                 candidate['volumes'] = [m for m in candidate['volumes'] if m.get('target') not in ('/run/observability/edge-token', '/run/observability/ca.crt')]
         self.assertEqual(current, base)
 
-    def test_oneapi_override_and_token_manifest(self):
+    def test_oneapi_unchanged_and_token_canonical(self):
         override = yaml.safe_load((ROOT / 'observability/one-api.override.yml').read_text())['services']['oneapi']
         env = override['environment']
-        self.assertEqual(env['OTEL_EXPORTER_OTLP_ENDPOINT'], 'http://observability-edge:4319')
-        self.assertEqual(env['OTEL_EXPORTER_OTLP_INSECURE'], 'true')
-        self.assertNotIn('OTEL_EXPORTER_OTLP_CERTIFICATE', env)
-        self.assertNotIn('volumes', override)
-        self.assertNotIn('extra_hosts', override)
-        ref = (ROOT / 'observability/b1-edge.env').read_text().strip()
-        self.assertRegex(ref, r'^EDGE_TOKEN=op://configs/\S+$')
+        self.assertEqual(env['OTEL_EXPORTER_OTLP_ENDPOINT'], 'https://b1.snake-carp.ts.net:14319')
+        self.assertEqual(env['OTEL_EXPORTER_OTLP_INSECURE'], 'false')
+        self.assertEqual(env['OTEL_EXPORTER_OTLP_CERTIFICATE'], '/run/observability/ca.crt')
+        self.assertEqual(env['OTEL_EXPORTER_OTLP_HEADERS'], 'Authorization=Bearer%20$'+'{EDGE_TOKEN:?Set EDGE_TOKEN}')
+        self.assertEqual(override['extra_hosts'], ['b1.snake-carp.ts.net:100.122.41.16'])
+        self.assertEqual(override['volumes'], ['/opt/configs/observability/secrets/ca.crt:/run/observability/ca.crt:ro'])
+        rows = dict(row.split('=', 1) for row in (ROOT / 'observability/b1-edge-server.env').read_text().splitlines())
+        ref = rows['VPS_OP_GO_FLUENTD_OTLP_TOKEN']
+        self.assertRegex(ref, r'^op://configs/\S+$')
         manifest = json.loads((ROOT / 'compose-files/b1.json').read_text())['files']
-        rows = [m for m in manifest if m['path'] == 'observability/edge-token']
-        self.assertEqual(rows, [{'path':'observability/edge-token', 'reference':ref.split('=', 1)[1], 'mode':'0600'}])
-        self.assertIn('observability/b1-edge.env', (ROOT / 'compose-env/b1.txt').read_text().splitlines())
-        self.assertEqual(env['OTEL_EXPORTER_OTLP_HEADERS'], 'Authorization=Bearer%20${EDGE_TOKEN:?Set EDGE_TOKEN}')
+        self.assertEqual([m for m in manifest if m['path'] == 'observability/edge-token'], [{'path':'observability/edge-token', 'reference':ref, 'mode':'0600'}])
+        self.assertNotIn('observability/b1-edge.env', (ROOT / 'compose-env/b1.txt').read_text().splitlines())
         rendered = self.render(self.raw, 'oneapi-current', (ROOT / 'observability/one-api.override.yml').read_text())
         actual = rendered['services']['oneapi']['environment']
-        self.assertEqual(actual['OTEL_EXPORTER_OTLP_ENDPOINT'], 'http://observability-edge:4319')
+        self.assertEqual(actual['OTEL_EXPORTER_OTLP_ENDPOINT'], 'https://b1.snake-carp.ts.net:14319')
         self.assertEqual(actual['OTEL_EXPORTER_OTLP_HEADERS'], 'Authorization=Bearer%20synthetic-edge-token')
-        self.assertNotIn('OTEL_EXPORTER_OTLP_CERTIFICATE', actual)
+        self.assertEqual(actual['OTEL_EXPORTER_OTLP_CERTIFICATE'], '/run/observability/ca.crt')
         base = os.environ.get('B1_BASE_REF')
         if base:
             def historical(path):
                 return subprocess.check_output(['git','show',f'{base}:{path}'],cwd=ROOT,text=True)
             old = self.render(historical('b1-docker-compose.yml'), 'oneapi-old', historical('observability/one-api.override.yml'))
-            for model in (rendered, old):
-                service = model['services']['oneapi']
-                for key in ('OTEL_EXPORTER_OTLP_ENDPOINT','OTEL_EXPORTER_OTLP_INSECURE','OTEL_EXPORTER_OTLP_CERTIFICATE'):
-                    service['environment'].pop(key, None)
-                service.pop('extra_hosts', None)
-                service['volumes'] = [m for m in service.get('volumes', []) if m.get('target') != '/run/observability/ca.crt']
             self.assertEqual(rendered['services']['oneapi'], old['services']['oneapi'])
 
 

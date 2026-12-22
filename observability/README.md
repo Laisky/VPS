@@ -12,7 +12,7 @@ See [source ownership and rollout](../docs/observability-repository-boundary.md)
 
 ## B1 application telemetry
 
-One API, Ramjet and GraphQL send OTLP HTTP directly to the authenticated
+Ramjet and GraphQL send OTLP HTTP directly to the authenticated
 http://observability-edge:4319 listener on their existing private vps_default
 Docker network. This listener must not publish a host port. The edge forwards
 across Tailscale to the separate private Home receiver. Bearer authentication
@@ -21,17 +21,14 @@ remains enabled.
 
 Ramjet and GraphQL explicitly opt in with APP_LOG_OTLP_ALLOW_PRIVATE_HTTP=true,
 retain the individual read-only /run/observability/edge-token bind, and do not
-use an OTLP CA file. One API uses OTEL_EXPORTER_OTLP_INSECURE=true for this
-private endpoint; its release preflight supports both the old HTTPS and new
-private HTTP endpoint, with exact receiver identity and authentication checks.
+use an OTLP CA file. One API remains on the unchanged old authenticated HTTPS endpoint until its independently qualified release; do not modify its override or CA.
 
 Before switching any app, publish and verify the additive HTTP listener and
 an independently compatible app image. Keep the old HTTPS listener available
 until all clients have migrated. Prepare B1's canonical vault reference using
 the existing scripts/vps-materialize.py procedure (compose-files/b1.json);
 verify the token's exact bytes, owner UID/GID 1000 and mode 0600 in the protected
-directory. One API resolves the same vault field via observability/b1-edge.env.
-Never disclose or rotate existing tokens as part of a transport change.
+directory. The edge uses the same canonical field in observability/b1-edge-server.env. Never disclose or rotate existing tokens as part of a transport change.
 
 Validate the resolved Compose model privately. Select and recreate only one
 service at a time in a coordinated maintenance window using its established
