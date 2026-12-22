@@ -1,0 +1,45 @@
+"""B1 Nginx migration: frozen live routes and exact selected service model."""
+import hashlib
+import json
+from pathlib import Path
+import unittest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class B1NginxVaultTests(unittest.TestCase):
+    def test_frozen_actual_live_routes(self):
+        expected = json.loads((ROOT / "tests/fixtures/b1-nginx-live-route-digests.json").read_text())
+        self.assertEqual({x.name for x in (ROOT / "nginx/b1").glob("*.conf")}, set(expected))
+        for name, digest in expected.items():
+            text = (ROOT / "nginx/b1" / name).read_text()
+            meaningful = "\n".join(line.rstrip() for line in text.splitlines()
+                                    if line.strip() and not line.lstrip().startswith("#")) + "\n"
+            self.assertEqual(hashlib.sha256(meaningful.encode()).hexdigest(), digest, name)
+
+    def test_exact_service_and_selected_mounts(self):
+        previous = json.loads((ROOT / "tests/fixtures/b1-nginx-before.json").read_text())
+        current = yaml.safe_load((ROOT / "b1-docker-compose.yml").read_text())["services"]["nginx"]
+        old, new = previous.pop("volumes"), current.pop("volumes")
+        self.assertEqual(previous, current)
+        self.assertEqual(old[:3], new[:3])
+        self.assertEqual(old[-2:], new[-2:])  # Keep existing SWAG renewal state exactly.
+        mount_pairs = [('./nginx/b1', '/etc/nginx/conf.d'), ('/opt/configs/nginx/www', '/opt/configs/nginx/www'), ('/var/lib/vps/credentials/tls/cloudflare/laisky.com.crt', '/opt/configs/nginx/ssl/cloudflare/laisky.com.crt'), ('/var/lib/vps/credentials/tls/cloudflare/laisky.com.key', '/opt/configs/nginx/ssl/cloudflare/laisky.com.key'), ('/var/lib/vps/credentials/tls/cloudflare/nut.beauty.crt', '/opt/configs/nginx/ssl/cloudflare/nut.beauty.crt'), ('/var/lib/vps/credentials/tls/cloudflare/nut.beauty.key', '/opt/configs/nginx/ssl/cloudflare/nut.beauty.key'), ('/var/lib/vps/credentials/nginx/auth/draw', '/opt/configs/nginx/passwd/draw'), ('/var/lib/vps/credentials/nginx/auth/stablediffusion', '/opt/configs/nginx/passwd/stablediffusion'), ('/var/lib/vps/credentials/nginx/auth/logs.htpasswd', '/opt/configs/nginx/secrets/logs.htpasswd')]
+        self.assertEqual(new[3:-2], [
+            {"type": "bind", "source": source, "target": target, "read_only": True,
+             "bind": {"create_host_path": False}}
+            for source, target in mount_pairs
+        ])
+        self.assertEqual(old[3:-2], [
+            "/opt/configs/nginx/conf.d/b1:/etc/nginx/conf.d:ro",
+            "/opt/configs/nginx:/opt/configs/nginx:ro",
+        ])
+        manifest = json.loads((ROOT / "compose-files/b1.json").read_text())
+        self.assertEqual([(x["path"], x["mode"]) for x in manifest["files"] if x["path"].startswith(("tls/cloudflare/", "nginx/auth/"))],
+                         [('tls/cloudflare/laisky.com.crt', '0644'), ('tls/cloudflare/laisky.com.key', '0600'), ('tls/cloudflare/nut.beauty.crt', '0644'), ('tls/cloudflare/nut.beauty.key', '0600'), ('nginx/auth/draw', '0644'), ('nginx/auth/stablediffusion', '0644'), ('nginx/auth/logs.htpasswd', '0644')])
+        self.assertTrue(all(x["reference"].startswith("op://configs/") for x in manifest["files"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
