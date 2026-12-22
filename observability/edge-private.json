@@ -38,7 +38,7 @@
           "log_storage_codec": "otlp-record-base64-v1"
         }
       ],
-      "private_http_listen_addr": "eth1:4319"
+      "private_http_listen_addr": "172.19.255.250:4319"
     },
     "journal": {
       "buf_dir_path": "/state/legacy",

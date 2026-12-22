@@ -1,4 +1,4 @@
-import pathlib,tempfile,json,uuid,subprocess,os,time,http.server,threading,http.client,ssl,socket,gzip
+import pathlib,tempfile,json,uuid,subprocess,os,time,http.server,threading,http.client,ssl,socket,gzip,ipaddress
 repo=pathlib.Path(__file__).resolve().parents[1]
 tag=os.environ['VPS_EDGE_TEST_IMAGE']
 assert tag.startswith('sha256:') or '@sha256:' in tag, 'Use exact immutable test image'
@@ -14,7 +14,14 @@ def check(args,**kwargs):
 try:
  for n in networks:
   check(['docker','network','create',n]);created.append(n)
+  if n==networks[1]:
+   # Engine20.10 needs an explicitly configured IPAM subnet for static addresses.
+   subnet=json.loads(check(['docker','network','inspect',n]))[0]['IPAM']['Config'][0]['Subnet']
+   check(['docker','network','rm',n]);created.remove(n)
+   check(['docker','network','create','--subnet',subnet,n]);created.append(n)
  gateway=json.loads(check(['docker','network','inspect',networks[0]]))[0]['IPAM']['Config'][0]['Gateway']
+ app_subnet=ipaddress.ip_network(json.loads(check(['docker','network','inspect',networks[1]]))[0]['IPAM']['Config'][0]['Subnet'])
+ private_ip=str(app_subnet.broadcast_address-5)
  seen=[]
  class Peer(http.server.BaseHTTPRequestHandler):
   def log_message(self,*args):pass
@@ -29,7 +36,7 @@ try:
  threading.Thread(target=server.serve_forever,daemon=True).start()
  a=json.loads((repo/'observability/edge-private.json').read_text());o=a['settings']['otlp'];z=o['destinations'][0]
  for signal in ('logs','metrics','traces'):z[signal+'_endpoint']='http://'+gateway+':'+str(server.server_port)+'/v1/'+signal
- o['tls_cert_file']='/fixture/tls.crt';o['tls_key_file']='/fixture/tls.key'
+ o['tls_cert_file']='/fixture/tls.crt';o['tls_key_file']='/fixture/tls.key';o['private_http_listen_addr']=private_ip+':4319'
  (p/'edge.json').write_text(json.dumps(a));(p/'edge.json').chmod(0o644)
  check(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-keyout',str(p/'tls.key'),'-out',str(p/'tls.crt'),'-days','1','-subj','/CN=fixture-edge'])
  (p/'tls.key').chmod(0o644);(p/'tls.crt').chmod(0o644)
@@ -38,7 +45,7 @@ try:
   d=state/sub;d.mkdir();d.chmod(0o700)
  c=json.loads((repo/'observability/edge-private.compose.json').read_text());c['name']=project
  c['networks']['default']['name']=networks[0];c['networks']['vps']['name']=networks[1]
- e=c['services']['edge'];e['image']=image;e['restart']='no';e['ports']=[];e['extra_hosts']=[]
+ e=c['services']['edge'];e['image']=image;e['restart']='no';e['ports']=[];e['extra_hosts']=[];e['networks']['vps']['ipv4_address']=private_ip
  e['environment']['GO_FLUENTD_OTLP_TOKEN']='synthetic-edge-token';e['environment']['GO_FLUENTD_HOME_TOKEN']='synthetic-home-token'
  e['environment']['NO_PROXY']=gateway
  e['volumes']=[{'type':'bind','source':str(p/'edge.json'),'target':'/etc/edge.json','read_only':True},{'type':'bind','source':str(p),'target':'/fixture','read_only':True},{'type':'bind','source':str(state),'target':'/state'}]
@@ -48,6 +55,7 @@ try:
  node=check(compose+['ps','-q','edge']).strip();assert node
  x=json.loads(check(['docker','inspect',node]))[0];ips={k:v['IPAddress'] for k,v in x['NetworkSettings']['Networks'].items()}
  assert set(ips)==set(networks[:2]) and not x['HostConfig']['PortBindings']
+ assert ips[networks[1]]==private_ip
  for _ in range(80):
   try:
    with socket.create_connection((ips[networks[1]],4319),0.2):break
