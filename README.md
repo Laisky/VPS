@@ -73,16 +73,15 @@ until migrated; see [observability source ownership](docs/observability-reposito
 
 ```sh
 cd /home/laisky/repo/laisky/VPS
-op run --env-file=./minio/home.env --env-file=./observability/home-grafana.env -- ./scripts/vault-compose-env.py docker compose -f home-docker-compose.yml up -d
+op run --env-file=./minio/home.env --env-file=./observability/home-grafana.env --env-file=./observability/home-legacy-collector.env -- ./scripts/vault-compose-env.py docker compose -f home-docker-compose.yml up -d
 docker compose -f home-docker-compose.yml ps
 ```
 
 For fs MinIO, use `minio/fs.env` and `fs-docker-compose.yml` instead. See
 [minio/README.md](minio/README.md) for selected-service deployment checks.
 
-When the legacy Home OpenTelemetry Collector vault migration is present, add
-`--env-file=./observability/home-legacy-collector.env` to the Home op run call.
-See [legacy collector instructions](observability/legacy-collector-vault.md) for
+The legacy Home OpenTelemetry Collector also uses vault credentials. See
+[legacy collector instructions](observability/legacy-collector-vault.md) for
 its independent selected-service rollout.
 
 ## Dev machine: ARTEX

@@ -18,8 +18,8 @@ directory gives the existing project name `vps`:
 
 ```sh
 cd /home/laisky/repo/laisky/VPS
-op run --env-file=./minio/home.env --env-file=./observability/home-grafana.env -- ./scripts/vault-compose-env.py docker compose -f home-docker-compose.yml config --quiet
-op run --env-file=./minio/home.env --env-file=./observability/home-grafana.env -- ./scripts/vault-compose-env.py docker compose -f home-docker-compose.yml up -d
+op run --env-file=./minio/home.env --env-file=./observability/home-grafana.env --env-file=./observability/home-legacy-collector.env -- ./scripts/vault-compose-env.py docker compose -f home-docker-compose.yml config --quiet
+op run --env-file=./minio/home.env --env-file=./observability/home-grafana.env --env-file=./observability/home-legacy-collector.env -- ./scripts/vault-compose-env.py docker compose -f home-docker-compose.yml up -d
 ```
 
 The home Compose file uses a service-specific required env file to fail closed
