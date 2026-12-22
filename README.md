@@ -189,3 +189,7 @@ ownership, modes and metadata. Verify the complete copy before using the new
 mount with the same image. Confirm health and key persistence before retiring
 the old copy. Do not copy a running database or initialize empty replacement
 state. This relocation is not an application or database upgrade.
+If the local latest tag is not the image currently running, use a temporary
+local tag of the running image via a one-time Compose override. Do not pull
+or apply an image upgrade during the state relocation. A later normal image
+upgrade is a separate operation.
