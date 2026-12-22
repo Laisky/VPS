@@ -107,10 +107,8 @@ credentials from the `configs` vault. Neither login nor stored database data
 is changed. From the VPS checkout, use:
 
 ```sh
-op run --env-file=./one-api/b1.env --env-file=./postgre/b1.env -- \
-  ./scripts/vault-compose-env.py docker compose -p vps -f b1-docker-compose.yml config --quiet postgre
-op run --env-file=./one-api/b1.env --env-file=./postgre/b1.env -- \
-  ./scripts/vault-compose-env.py docker compose -p vps -f b1-docker-compose.yml up -d --no-deps postgre
+./scripts/vps-compose b1 config --quiet postgre
+./scripts/vps-compose b1 up -d --no-deps postgre
 ```
 
 The reference files must be resolved by `op run`, then passed through
@@ -125,3 +123,5 @@ runtime operation does not need PostgreSQL credentials. Full Compose validation
 resolves all service envfiles and therefore needs the injected credentials.
 The original database mount and initialization behavior are preserved. No old
 private-repository files need to be deleted to deploy this change.
+
+The B1 credentials now resolve from canonical component item `postgresql-b1`, with database-specific sections. Old credential items are retained until all consumers migrate.
