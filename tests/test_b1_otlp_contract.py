@@ -2,6 +2,7 @@
 import copy
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -47,6 +48,16 @@ class B1ContractTests(unittest.TestCase):
     def render(cls, source, name):
         # Reject unknown env files or includes before Compose can read the host.
         model = yaml.safe_load(source)
+        # The HAProxy vault input is unrelated to the OTLP contract. Validate
+        # its exact known reference and remove only that synthetic dependency
+        # before Compose can resolve any host environment.
+        if model['services']['haproxy'].get('env_file') == ['./haproxy/required.env']:
+            source, count = re.subn(
+                r'(?m)^([ ]*)env_file:\n\1  - \./haproxy/required\.env\n',
+                '', source)
+            if count != 1:
+                raise AssertionError('unexpected HAProxy envfile reference')
+            model = yaml.safe_load(source)
         if model.get('include'):
             raise AssertionError('unexpected Compose include')
         paths = [p for service in model['services'].values()
