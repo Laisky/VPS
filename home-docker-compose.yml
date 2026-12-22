@@ -294,7 +294,7 @@ services:
     command: server /data --address :9000 --console-address ":9001"
 
   glider:
-    image: ppcelery/glider:latest
+    image: ppcelery/glider:0.16.3-vault.1
     restart: unless-stopped
     # dns:
     #   - 100.122.41.16
@@ -304,11 +304,13 @@ services:
         max-size: "10m"
     ports:
       - 100.69.166.78:17778:8080
-    volumes:
-      - /opt/configs/glider/home/glider.conf:/app/glider.conf:ro
+    env_file:
+      - ./glider/home-glider-required.env
+    tmpfs:
+      - /run/glider:rw,noexec,nosuid,mode=0700
 
   glider-gfw:
-    image: ppcelery/glider:latest
+    image: ppcelery/glider:0.16.3-vault.1
     restart: unless-stopped
     # dns:
     #   - 100.122.41.16
@@ -320,8 +322,10 @@ services:
     # ports:
     #   - 100.69.166.78:17777:8080
     #   - 100.69.166.78:17778:8080
-    volumes:
-      - /opt/configs/glider/home/glider-gfw.conf:/app/glider.conf:ro
+    env_file:
+      - ./glider/home-glider-gfw-required.env
+    tmpfs:
+      - /run/glider:rw,noexec,nosuid,mode=0700
 
   monitor:
     image: prom/node-exporter:latest
