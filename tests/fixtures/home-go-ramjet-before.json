@@ -13,5 +13,6 @@
   "volumes": [
     "/opt/configs/go-ramjet/settings.yml:/etc/go-ramjet/settings.yml:ro"
   ],
-  "command": "-t heartbeat,ssl-monitor,rss,keyword,gptchat -c /etc/go-ramjet/settings.yml --debug"
+  "command": "-t heartbeat,ssl-monitor,rss,keyword,gptchat -c /etc/go-ramjet/settings.yml --debug",
+  "init": true
 }
