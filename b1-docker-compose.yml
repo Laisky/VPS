@@ -284,6 +284,7 @@ services:
       net.mptcp.enabled: "0"
     #image: ppcelery/one-api:82b2f2c
     image: ppcelery/one-api:latest
+    init: true # Reap orphaned subprocess descendants.
     restart: unless-stopped
     depends_on:
       postgre:
