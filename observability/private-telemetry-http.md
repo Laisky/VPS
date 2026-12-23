@@ -60,3 +60,20 @@ TLS/HTTP requests and real shared persistent export pipeline; authenticates
 negative/positive requests and confirms both markers forwarded exactly once
 without production data. Actual port and guard acceptance are separate
 deployment gates.
+
+## One API final producer
+Keep the original One API TLS override until #652's dual-mode image is ready.
+Only then adopt the private override and canonical edge-token reference,
+after GraphQL/Ramjet's independent cutovers have been accepted. The existing
+One API main-branch workflow automatically builds and recreates only oneapi;
+coordinate the VPS checkout and #652 merge so one planned restart adopts the
+new image and exact private override. Do not recreate with an old image or
+change the running checkout independently of the release plan.
+
+For the release, require exact protected Compose render and edge alias/auth
+preflight (401 without token, 415 empty authenticated POST), preserved SQL,
+usage, trace and queue policy, no accepted active request sockets, verified
+immutable old image/override rollback, and no concurrent service recreation.
+Use the existing guarded one-service deploy; never run a general Compose up.
+Verify health, exact image revision, log/span/metric acceptance and sibling
+container IDs; retain old HTTPS listener and old config/CA until acceptance.
