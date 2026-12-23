@@ -1,0 +1,67 @@
+extensions:
+  file_storage:
+    directory: /state
+  bearertokenauth:
+    filename: /run/observability/edge-token
+
+receivers:
+  filelog/ingress:
+    include: ["/logs/access.log", "/logs/access.log.[1-7]"]
+    start_at: beginning
+    storage: file_storage
+    include_file_name: false
+    max_log_size: 8KiB
+    max_concurrent_files: 16
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 0s
+    operators:
+      - type: json_parser
+        parse_to: attributes
+        on_error: drop_quiet
+        timestamp:
+          parse_from: attributes.timestamp
+          layout_type: gotime
+          layout: "2006-01-02T15:04:05Z07:00"
+      - type: add
+        field: resource["service.name"]
+        value: nginx-ingress
+      - type: add
+        field: resource["host.name"]
+        value: b1
+      - type: add
+        field: body
+        value: ingress request
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 160
+    spike_limit_mib: 32
+  transform/ingress:
+    error_mode: propagate
+    log_statements:
+      - context: log
+        statements:
+          - keep_keys(attributes, ["timestamp", "epoch", "site", "route", "status", "upstream_status", "request_duration_seconds", "upstream_duration_seconds"])
+
+exporters:
+  otlphttp/edge:
+    endpoint: http://observability-edge:4319
+    auth:
+      authenticator: bearertokenauth
+    timeout: 10s
+    compression: gzip
+    encoding: json
+    # Keep the receiver's checkpoint behind confirmed edge admission. The
+    # existing Go Fluentd edge already durably journals accepted records.
+    sending_queue:
+      enabled: false
+
+service:
+  extensions: [file_storage, bearertokenauth]
+  pipelines:
+    logs:
+      receivers: [filelog/ingress]
+      processors: [memory_limiter, transform/ingress]
+      exporters: [otlphttp/edge]

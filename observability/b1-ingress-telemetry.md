@@ -1,0 +1,90 @@
+# B1 privacy-minimized ingress telemetry (attended, additive)
+
+The existing Nginx access logs are file-based. They were not visible in
+VictoriaLogs when investigating a browser asset preload failure. This adds a
+second, deliberately small record to each existing explicit HTTP access-log
+context on B1, without changing the original log, routing, TLS or authentication.
+Default/redirect-only contexts without explicit access logging and stream
+protocols are outside this initial scope. SWAG continues handling public certs;
+no changes to SWAG, public endpoints or Home are required.
+
+The optional wildcard include is inert without the separate activation overlay.
+Each selected request emits a fixed server name, UTC timestamp, epoch,
+status/upstream status, request and upstream elapsed seconds, and route family.
+Generated static assets keep a bounded filename matching the existing asset
+convention for deployment correlation; all other dynamic routes are classified.
+No raw URI, query, IP, User-Agent, Referer, headers, body or credentials are
+logged to the new file. Nginx JSON escaping is enabled. Static filename shapes
+are not an authorization decision; they can be supplied by clients, so never
+use this diagnostic store to hold sensitive asset names.
+
+Go Fluentd's existing system accepts OTLP (durable admission), Fluent Forward
+and best-effort Syslog; it does not tail local files. Use the same official
+OpenTelemetry Collector Contrib family already operated on Home, with only
+filelog, a persistent file cursor, bounded memory/CPU and authenticated
+OTLP/HTTP to the existing B1 edge on `vps_default`, no host port or new
+database. No raw legacy log directory, Docker socket, or other credential
+mount is available to the collector. It reads only the dedicated file and
+seven rotated siblings, and exports allowlisted fields. It uses the already
+materialized UID1000/GID1000 read-only edge token, not a new secret or inline
+environment credential.
+
+## Activation prerequisites (do not perform during an unrelated maintenance)
+- Existing authenticated private B1 edge must be healthy, canonical token
+  must be present (mode0600 owner1000:1000), and launch checkout must include
+  this exact source. Do not pull a newer Nginx image implicitly. Reconfirm the
+  intended running Nginx container name and actual worker UID (the current
+  image uses 101; collector UID/GID1000).
+- Prepare dedicated host paths under `/var/lib/vps/observability/ingress/`
+  (`logs` owner root:1000 mode0750, `state` owner1000:1000 mode0700).
+  Create `logs/access.log` mode0640 owner101:1000 **only if absent**; never
+  truncate existing state or logs. Prepare logrotate from the checked-in
+  `b1-ingress.logrotate` file after substituting verified worker UID/name if
+  necessary. Ensure the host's existing logrotate scheduler runs at least
+  hourly so maxsize checks occur during bursts; seven uncompressed rotations
+  are intentionally retained to allow recovery after collector outages.
+  Observe disk use and oldest unread file; capacity is finite, not a guarantee
+  during unbounded outage or traffic.
+- The overlay `observability/b1-ingress.compose.yml` is not enabled by the
+  ordinary launcher while awaiting coordinated rollout. Privately validate
+  the fully resolved model using the existing B1 manifest-aware launcher,
+  with this overlay and an exact existing Nginx image override when needed.
+  Assert every existing service and Nginx credential/network mount is unchanged,
+  only the two dedicated Nginx mounts and collector are added; no host ports.
+  Start only the collector and verify its config/edge token prior to Nginx
+  recreation. In a quiet maintenance window validate native Nginx config with
+  existing auth controls and recreate only Nginx with no dependencies/orphans.
+  Do not restart the Go Fluentd edge or other services.
+- After acceptance, always include the overlay in any Nginx recreation while
+  this transitional mode is used; a subsequent canonical Compose integration
+  must be coordinated so routine up cannot silently remove telemetry. This
+  is a deliberately independent draft, not a production cutover.
+
+## Acceptance and recovery
+Run `python3 observability/test_b1_ingress_native.py` on a test machine with
+official image tags `nginx:1.30.8` and
+`otel/opentelemetry-collector-contrib:0.161.0` already pulled. It uses synthetic
+requests only; verifies absent/present optional include syntax, response/status,
+original legacy logging, safe route classification, authenticated OTLP wire,
+backpressure retry, persisted cursor, clean restart and file rotation.
+The existing Nginx authentication tests should also pass before activation.
+
+Live acceptance should query a narrow period for the known harmless synthetic
+asset path, status and elapsed times in the existing private VictoriaLogs
+query endpoint, service.name nginx-ingress. Verify normal requests and security
+controls, old logs and sibling containers unchanged, no duplicated records in
+the controlled restart/rotation test, and no sensitive fields in the new data.
+The receiver retries downstream failure; no async exporter queue sits in front
+of the edge's durable admission. Ambiguous ACK or abrupt crash can still
+duplicate records, and files deleted after retention cannot be recovered.
+
+If startup/health degrades, stop the separate collector and use the original
+Nginx model/image without the optional overlay. The wildcard include remains
+inert. Preserve the new sanitized file and collector state until accepted;
+no old legacy logs, existing queues, secret files or data are deleted.
+
+Primary references:
+- [NGINX access log format and context](https://nginx.org/en/docs/http/ngx_http_log_module.html)
+- [OpenTelemetry filelog collector receiver](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/receiver/filelogreceiver/README.md)
+- [OpenTelemetry file storage](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/extension/storage/filestorage)
+- [Bearer token file authenticator](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/extension/bearertokenauthextension/README.md)

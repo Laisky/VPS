@@ -1,0 +1,20 @@
+name: Native ingress telemetry
+on:
+  pull_request:
+    paths: ['nginx/b1/**', 'observability/b1-ingress*', 'observability/test_b1_ingress_native.py', '.github/workflows/ingress-telemetry.yml']
+  push:
+    branches: [master]
+    paths: ['nginx/b1/**', 'observability/b1-ingress*', 'observability/test_b1_ingress_native.py', '.github/workflows/ingress-telemetry.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: docker pull nginx:1.30.8 && docker pull otel/opentelemetry-collector-contrib:0.161.0
+      - run: python3 observability/test_b1_ingress_native.py

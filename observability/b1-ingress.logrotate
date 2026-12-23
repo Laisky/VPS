@@ -1,0 +1,13 @@
+# Install as /etc/logrotate.d/vps-ingress-observability only during activation.
+/var/lib/vps/observability/ingress/logs/access.log {
+    daily
+    maxsize 25M
+    rotate 7
+    missingok
+    notifempty
+    nocompress
+    create 0640 101 1000
+    postrotate
+        /usr/bin/docker kill --signal=USR1 vps-nginx-1 >/dev/null
+    endscript
+}

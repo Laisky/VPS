@@ -1,0 +1,59 @@
+# Additive, attended overlay: do not enable until dedicated paths and collector
+# acceptance are ready. This file is not referenced by the default VPS launcher.
+services:
+  nginx:
+    volumes:
+      - type: bind
+        source: ./observability/b1-ingress-access.conf
+        target: /etc/nginx/ingress-observability/access.conf
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/observability/ingress/logs
+        target: /var/log/nginx-ingress
+        bind:
+          create_host_path: false
+  ingress-collector:
+    image: otel/opentelemetry-collector-contrib:0.161.0
+    user: "1000:1000"
+    restart: unless-stopped
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    environment:
+      GOMEMLIMIT: 160MiB
+      NO_PROXY: observability-edge
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - type: bind
+        source: ./observability/b1-ingress-collector.yaml
+        target: /etc/otelcol/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/observability/ingress/logs
+        target: /logs
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/observability/ingress/state
+        target: /state
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/observability/edge-token
+        target: /run/observability/edge-token
+        read_only: true
+        bind:
+          create_host_path: false
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    stop_grace_period: 45s
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
