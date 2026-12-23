@@ -234,3 +234,14 @@ If the local latest tag is not the image currently running, use a temporary
 local tag of the running image via a one-time Compose override. Do not pull
 or apply an image upgrade during the state relocation. A later normal image
 upgrade is a separate operation.
+
+### Home Python Ramjet configuration
+
+The complete typed configuration structure is in
+[configs/home/ramjet-python/settings.json](configs/home/ramjet-python/settings.json).
+The [credentials manifest](configs/home/ramjet-python/credentials.env) contains
+individual canonical 1Password references, not a stored complete settings blob.
+The [runtime env file](configs/home/ramjet-python/runtime.env) retains the
+application's existing native environment contract; the shared typed resolver
+serializes only explicit whole-leaf references. Start it through the existing
+vps-compose launcher after the guarded migration checks.

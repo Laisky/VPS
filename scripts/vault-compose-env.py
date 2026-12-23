@@ -10,16 +10,13 @@ INPUT = "VPS_OP_"
 RESOLVED = "VPS_RESOLVED_"
 
 
-def compose_ramjet_json(env):
+def load_settings_template(env, prefix, relative_path):
     """Compose explicit typed configuration from JSON and whole-leaf secret refs.
 
     No interpolation of secret strings inside JSON. The JSON decoder and encoder
     handle quoting, dollar signs, newlines, and structured values.
     """
-    prefix = RESOLVED + "RAMJET_GO_"
-    if not any(key.startswith(prefix) for key in env):
-        return
-    source = Path(__file__).resolve().parents[1] / "configs/common/go-ramjet/settings.json"
+    source = Path(__file__).resolve().parents[1] / relative_path
 
     def unique(pairs):
         result = {}
@@ -45,16 +42,37 @@ def compose_ramjet_json(env):
         return value
 
     document = json.loads(source.read_text(encoding="utf-8"), object_pairs_hook=unique)
-    if not isinstance(document, dict) or not document:
+    if not isinstance(document, dict) or not document or "$ref" in document:
         raise ValueError("invalid Ramjet configuration")
+    return resolve(document)
+
+
+def compose_ramjet_json(env):
+    prefix = RESOLVED + "RAMJET_GO_"
+    if not any(key.startswith(prefix) for key in env):
+        return
+    document = load_settings_template(env, prefix, "configs/common/go-ramjet/settings.json")
     outputs = {}
     for key, value in document.items():
         if not re.fullmatch(r"[a-z][a-z0-9_]*", key):
             raise ValueError("invalid Ramjet configuration key")
-        outputs[key] = json.dumps(resolve(value), ensure_ascii=False,
+        outputs[key] = json.dumps(value, ensure_ascii=False,
                                   allow_nan=False, separators=(",", ":"))
     for key, value in outputs.items():
         env[prefix + "VALUE_RAMJET__" + key.upper()] = value
+
+
+def compose_python_ramjet_json(env):
+    prefix = RESOLVED + "RAMJET_PYTHON_"
+    if not any(key.startswith(prefix) for key in env):
+        return
+    if prefix + "SETTINGS_JSON" in env:
+        raise ValueError("unexpected opaque Python Ramjet settings")
+    document = load_settings_template(env, prefix, "configs/home/ramjet-python/settings.json")
+    if any(not re.fullmatch(r"[A-Z][A-Za-z0-9_]*", key) for key in document):
+        raise ValueError("invalid Python Ramjet configuration key")
+    env[prefix + "SETTINGS_JSON"] = json.dumps(document, ensure_ascii=False,
+                                               allow_nan=False, separators=(",", ":"))
 
 
 def main(args):
@@ -81,9 +99,10 @@ def main(args):
         env[RESOLVED + suffix] = value
     try:
         compose_ramjet_json(env)
+        compose_python_ramjet_json(env)
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
         # JSON parser errors can include input text or private settings.
-        print("Invalid Go Ramjet configuration or unavailable vault input", file=sys.stderr)
+        print("Invalid Ramjet configuration or unavailable vault input", file=sys.stderr)
         return 2
     os.execvpe(args[0], args, env)
 
