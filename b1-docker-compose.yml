@@ -396,15 +396,14 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      - /opt/configs/laisky-blog-graphql:/etc/laisky-blog-graphql:ro
-      - /opt/configs/arweave:/opt/configs/arweave:ro
+    env_file:
+      - ./graphql/b1-required.env
     environment:
       APP_LOG_OTLP_ENDPOINT: http://observability-edge:4319
       APP_LOG_OTLP_TOKEN_FILE: /run/observability/edge-token
       APP_LOG_OTLP_ALLOW_PRIVATE_HTTP: "true"
       APP_LOG_OTLP_HOST: b1
       APP_LOG_OTLP_ENV: production
-      GOOGLE_APPLICATION_CREDENTIALS: "/etc/laisky-blog-graphql/gcp-general-sa.json"
     logging:
       driver: "json-file"
       options:
@@ -412,7 +411,7 @@ services:
     ports:
       - 100.122.41.16:17800:17800
     command: api --listen=0.0.0.0:17800
-      --config=/etc/laisky-blog-graphql/settings.yml
+      --config=
       --log-level=debug
       -t telegram
 
