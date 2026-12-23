@@ -83,7 +83,7 @@ services:
   glider-sg:
     sysctls:
       net.mptcp.enabled: "0"
-    image: ppcelery/glider:latest
+    image: ppcelery/glider:0.16.3-vault.1
     restart: unless-stopped
     logging:
       driver: "json-file"
@@ -95,13 +95,15 @@ services:
     # network_mode: host
     ports:
       - "100.122.41.16:17779:17777"
-    volumes:
-      - /opt/configs/glider/b1/glider-sg.conf:/app/glider.conf:ro
+    env_file:
+      - ./glider/b1-glider-sg-required.env
+    tmpfs:
+      - /run/glider:rw,noexec,nosuid,mode=0700
 
   glider-isp:
     sysctls:
       net.mptcp.enabled: "0"
-    image: ppcelery/glider:latest
+    image: ppcelery/glider:0.16.3-vault.1
     restart: unless-stopped
     logging:
       driver: "json-file"
@@ -114,8 +116,10 @@ services:
     ports:
       - "0.0.0.0:28447:28447"
       - "100.122.41.16:17780:17777"
-    volumes:
-      - /opt/configs/glider/b1/glider-isp.conf:/app/glider.conf:ro
+    env_file:
+      - ./glider/b1-glider-isp-required.env
+    tmpfs:
+      - /run/glider:rw,noexec,nosuid,mode=0700
 
   haproxy:
     env_file:
@@ -140,7 +144,7 @@ services:
     command: -f /etc/haproxy/b1.cfg
 
   glider-warp:
-    image: ppcelery/glider:latest
+    image: ppcelery/glider:0.16.3-vault.1
     restart: unless-stopped
     logging:
       driver: "json-file"
@@ -152,8 +156,10 @@ services:
     network_mode: host
     # ports:
     #   - 100.122.41.16:17778:17778
-    volumes:
-      - /opt/configs/glider/b1/glider-warp.conf:/app/glider.conf:ro
+    env_file:
+      - ./glider/b1-glider-warp-required.env
+    tmpfs:
+      - /run/glider:rw,noexec,nosuid,mode=0700
 
   # monitor:
   #   image: prom/node-exporter:latest

@@ -3,6 +3,7 @@
 Usage: python3 glider/test_env_compatibility.py CANDIDATE_IMAGE LEGACY_IMAGE
 Uses only synthetic data, an internal network, and disposable containers.
 """
+import base64
 import hashlib
 import os
 from pathlib import Path
@@ -22,6 +23,7 @@ PROXY = PREFIX + "-proxy"
 MARKER = "synthetic-config-" + uuid.uuid4().hex
 CONFIG = f"# {MARKER}\nlisten=http://:18080\n"
 EXPECTED = b"glider-fixture"
+UPSTREAM = PREFIX + "-upstream"
 
 
 def docker(*args, env=None, check=True, timeout=60):
@@ -83,6 +85,59 @@ def run_mode(image, mode, config_file):
         remove(PROXY)
 
 
+
+def check_forward_parity(directory):
+    """Compare authenticated SOCKS-forwarded responses through both config modes."""
+    origin = directory / "upstream.conf"
+    origin.write_text("listen=socks5://:18082\n")
+    docker("run", "-d", "--name", UPSTREAM, "--network", NETWORK, "--pull", "never",
+           "--mount", f"type=bind,source={origin},target=/app/glider.conf,readonly", LEGACY)
+    password = "synthetic-forward-" + uuid.uuid4().hex
+    config = f"listen=http://fixture:{password}@:18080\nforward=socks5://{UPSTREAM}:18082\n"
+    source = directory / "forward.conf"
+    source.write_text(config)
+
+    def request(port, *, authenticated):
+        args = ["wget", "-SO-", "-T", "3"]
+        if authenticated:
+            auth = base64.b64encode(f"fixture:{password}".encode()).decode()
+            args += [f"--header=Proxy-Authorization: Basic {auth}"]
+        return docker("run", "--rm", "--network", NETWORK, "--pull", "never",
+                      "--entrypoint", args[0], "-e", f"http_proxy=http://{PROXY}:18080",
+                      HELPER, *args[1:], f"http://{BACKEND}:{port}/", check=False)
+
+    def exercise(image, env_mode):
+        opts = ["run", "-d", "--name", PROXY, "--network", NETWORK, "--pull", "never"]
+        env = dict(os.environ)
+        env.pop("GLIDER_CONFIG", None)
+        if env_mode:
+            opts += ["--tmpfs", "/run/glider:rw,noexec,nosuid,mode=0700", "-e", "GLIDER_CONFIG"]
+            env["GLIDER_CONFIG"] = config
+        else:
+            opts += ["--mount", f"type=bind,source={source},target=/app/glider.conf,readonly"]
+        docker(*opts, image, env=env)
+        try:
+            for _ in range(20):
+                success = request(18081, authenticated=True)
+                if success.returncode == 0:
+                    break
+                time.sleep(0.3)
+            assert success.returncode == 0 and success.stdout == EXPECTED
+            no_auth = request(18081, authenticated=False)
+            assert no_auth.returncode != 0 and not no_auth.stdout
+            upstream_error = request(18083, authenticated=True)
+            assert upstream_error.returncode != 0 and not upstream_error.stdout
+            if env_mode:
+                digest = docker("exec", PROXY, "sha256sum", "/run/glider/glider.conf").stdout.split()[0]
+                assert digest.decode() == hashlib.sha256(config.encode()).hexdigest()
+            return tuple((r.returncode, r.stdout) for r in (success, no_auth, upstream_error))
+        finally:
+            remove(PROXY)
+
+    assert exercise(LEGACY, False) == exercise(CANDIDATE, True)
+    print("legacy/target forward parity: success bytes, auth refusal, upstream failure")
+
+
 try:
     docker("network", "create", "--internal", NETWORK)
     # A simple synthetic HTTP server; no external network or listening host port.
@@ -107,6 +162,7 @@ try:
         for image, mode in ((LEGACY, "legacy-file"), (CANDIDATE, "new-file"),
                             (CANDIDATE, "env"), (CANDIDATE, "explicit-file")):
             run_mode(image, mode, config)
+        check_forward_parity(Path(td))
         for payload, expected in ((CONFIG, b"requires a tmpfs mount"),
                                   ("", b"must not be empty")):
             env = dict(os.environ, GLIDER_CONFIG=payload)
@@ -132,5 +188,6 @@ try:
             remove(PROXY)
 finally:
     remove(PROXY)
+    remove(UPSTREAM)
     remove(BACKEND)
     docker("network", "rm", NETWORK, check=False)
