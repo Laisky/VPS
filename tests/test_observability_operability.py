@@ -17,6 +17,10 @@ class HealthTests(unittest.TestCase):
             health, "served_address", return_value="100.122.41.16"
         )
         self.expiry.start()
+        for name in ("private_auth_refused", "edge_recovery_ready"):
+            probe = patch.object(health, name, return_value=True)
+            probe.start()
+            self.addCleanup(probe.stop)
         self.addCleanup(self.expiry.stop)
 
     def test_edge_tls_probe_uses_tailscale_address_and_preserves_failure_visibility(
@@ -85,3 +89,8 @@ class HealthTests(unittest.TestCase):
         ):
             result = health.checks()
         self.assertEqual(result["failures"], ["home_max_queue_fraction"])
+
+    def test_private_failures_reported(self):
+        with patch.object(health, "read", return_value={"success": True, "database": "ok"}), patch.object(health, "metric", side_effect=[10, 0]), patch.object(health, "tls", return_value=80), patch.object(health, "private_auth_refused", side_effect=[False, True]), patch.object(health, "edge_recovery_ready", return_value=False):
+            result = health.checks()
+        self.assertEqual(result["failures"], ["edge_private_auth", "edge_recovery_ready"])
