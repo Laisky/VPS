@@ -153,6 +153,7 @@ services:
 
   go-ramjet:
     image: ppcelery/go-ramjet:latest
+    init: true # Reap orphaned Chromium descendants.
     restart: "always"
     # dns:
     #   - 100.122.41.16
