@@ -2,7 +2,8 @@
 
 Both Home Glider proxies use the tested compatible versioned image
 ppcelery/glider:0.16.3-vault.1 and the canonical component item glider-home
-with separate exact native config fields. Config is materialized only in
+with individual private directive fields. The complete active configuration is tracked
+in configs/home/glider; old commented credential examples remain private. Config is materialized only in
 the required tmpfs via the entrypoint. Ordinary Docker metadata contains
 the environment; do not log it. No private config bind, port, network, DNS,
 restart, logging or upstream change.

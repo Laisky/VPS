@@ -16,7 +16,7 @@ ENV_PATHS = {
     'channel_boardcast': ('/opt/configs/env/b1/broadcastchannel.env', './broadcastchannel/b1.env'),
     'postgre': ('/opt/configs/env/b1/postgre.env', './postgre/required.env'),
 }
-GLIDER_ENV_PATHS = {name: (f"./glider/b1-{name}-required.env",)
+GLIDER_ENV_PATHS = {name: (f"./configs/b1/glider/{name}.env",)
                     for name in ("glider", "glider-isp", "glider-sg", "glider-warp")}
 ENV_FIXTURES = {
     'proxy_bbt': 'AUTH_USER=synthetic-user\nAUTH_PASSWORD=synthetic-password\n',

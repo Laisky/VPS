@@ -3,4 +3,4 @@ observability/home-grafana.env
 observability/home-legacy-collector.env
 observability/home-gateway.env
 ramjet/home-python.env
-glider/home.env
+configs/home/glider/credentials.env

@@ -306,7 +306,7 @@ services:
     ports:
       - 100.69.166.78:17778:8080
     env_file:
-      - ./glider/home-glider-required.env
+      - ./configs/home/glider/glider.env
     tmpfs:
       - /run/glider:rw,noexec,nosuid,mode=0700
 
@@ -324,7 +324,7 @@ services:
     #   - 100.69.166.78:17777:8080
     #   - 100.69.166.78:17778:8080
     env_file:
-      - ./glider/home-glider-gfw-required.env
+      - ./configs/home/glider/glider-gfw.env
     tmpfs:
       - /run/glider:rw,noexec,nosuid,mode=0700
 

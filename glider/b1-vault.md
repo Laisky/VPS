@@ -1,11 +1,11 @@
 # B1 Glider native-config migration
 
-B1's four Glider instances use separate native configuration fields in the
-canonical glider-b1 item. The three legacy chains (SG, ISP and WARP) must
+B1's four Glider instances use tracked native config under configs/b1/glider;
+private listener and individual forward URI values use canonical glider-b1 fields. The three legacy chains (SG, ISP and WARP) must
 not be recreated until each configured upstream works from B1 and a request
 through its existing proxy succeeds.
-The full native config may contain credentials and private proxy
-topology, so it is not committed. The versioned image
+Historical commented examples (which may contain obsolete credentials) are not
+published; all active directives and their order are preserved. The versioned image
 ppcelery/glider:0.16.3-vault.1 (same upstream Glider version as old image)
 was published and validated against the exact old live image; it materializes
 the config only on required container tmpfs and unsets it before exec. Docker

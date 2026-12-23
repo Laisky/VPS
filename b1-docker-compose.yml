@@ -76,7 +76,7 @@ services:
       - "100.122.41.16:17776:17776"
       - "100.122.41.16:17777:17777"
     env_file:
-      - ./glider/b1-glider-required.env
+      - ./configs/b1/glider/glider.env
     tmpfs:
       - /run/glider:rw,noexec,nosuid,mode=0700
 
@@ -96,7 +96,7 @@ services:
     ports:
       - "100.122.41.16:17779:17777"
     env_file:
-      - ./glider/b1-glider-sg-required.env
+      - ./configs/b1/glider/glider-sg.env
     tmpfs:
       - /run/glider:rw,noexec,nosuid,mode=0700
 
@@ -117,7 +117,7 @@ services:
       - "0.0.0.0:28447:28447"
       - "100.122.41.16:17780:17777"
     env_file:
-      - ./glider/b1-glider-isp-required.env
+      - ./configs/b1/glider/glider-isp.env
     tmpfs:
       - /run/glider:rw,noexec,nosuid,mode=0700
 
@@ -157,7 +157,7 @@ services:
     # ports:
     #   - 100.122.41.16:17778:17778
     env_file:
-      - ./glider/b1-glider-warp-required.env
+      - ./configs/b1/glider/glider-warp.env
     tmpfs:
       - /run/glider:rw,noexec,nosuid,mode=0700
 
