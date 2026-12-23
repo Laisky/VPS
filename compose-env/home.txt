@@ -4,4 +4,4 @@ observability/home-legacy-collector.env
 observability/home-gateway.env
 ramjet/home-python.env
 glider/home.env
-ramjet/go-common.env
+configs/common/go-ramjet/credentials.env

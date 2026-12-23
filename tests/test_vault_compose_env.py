@@ -1,6 +1,7 @@
 """The shared preflight rejects direct/unresolved values without exposing them."""
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -46,50 +47,52 @@ class VaultComposeEnvTests(unittest.TestCase):
                     if value:
                         self.assertNotIn(value, result.stderr + result.stdout)
 
+    def run_template(self, template, env, child):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            script = root / "scripts/vault-compose-env.py"
+            script.parent.mkdir()
+            shutil.copyfile(SCRIPT, script)
+            settings = root / "configs/common/go-ramjet/settings.json"
+            settings.parent.mkdir(parents=True)
+            settings.write_text(template)
+            return subprocess.run([sys.executable, str(script), sys.executable, "-c", child],
+                                  env=env, capture_output=True, text=True, timeout=30)
+
     def test_typed_json_whole_leaf_resolution(self):
         secret = 'quote"$\\\\\\n尾'
-        common = {"RAMJET__OPENAI": {"user_tokens": [
-            {"username": "fixture", "token": {"$ref": "SECRET_TOKEN"}}]},
-            "RAMJET__TASKS__POSTGRES__DBS": [{"port": 5432, "active": True}]}
-        b1 = {"RAMJET__TASKS__POSTGRES__ENCRYPTED_DBS": [
-            {"password": {"$ref": "SECRET_TOKEN"}}]}
+        template = {"openai": {"user_tokens": [
+            {"username": {"$ref": "META_USERNAME"}, "token": {"$ref": "SECRET_TOKEN"}}]},
+            "tasks": {"postgres": {"dbs": [{"port": 5432, "active": True}],
+                                   "encrypted_dbs": [{"password": "", "credential": {"$ref": "SECRET_TOKEN"}}]}}}
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("VPS_OP_", "VPS_RESOLVED_"))}
-        env.update(VPS_OP_RAMJET_GO_CONFIG_JSON=json.dumps(common),
-                   VPS_OP_RAMJET_GO_B1_CONFIG_JSON=json.dumps(b1),
-                   VPS_OP_RAMJET_GO_SECRET_TOKEN=secret)
+        env.update(VPS_OP_RAMJET_GO_SECRET_TOKEN=secret, VPS_OP_RAMJET_GO_META_USERNAME="fixture")
         child = "import json,os;print(json.dumps({k:json.loads(v) for k,v in os.environ.items() if k.startswith('VPS_RESOLVED_RAMJET_GO_VALUE_')}))"
-        result = subprocess.run([sys.executable, str(SCRIPT), sys.executable, "-c", child],
-                                env=env, capture_output=True, text=True, timeout=30)
+        result = self.run_template(json.dumps(template), env, child)
         self.assertEqual(result.returncode, 0)
         values = json.loads(result.stdout)
-        self.assertEqual(values["VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__OPENAI"]["user_tokens"][0]["token"], secret)
-        self.assertEqual(values["VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__TASKS__POSTGRES__DBS"], [{"port": 5432, "active": True}])
-        self.assertEqual(values["VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__TASKS__POSTGRES__ENCRYPTED_DBS"][0]["password"], secret)
-        env.pop("VPS_OP_RAMJET_GO_B1_CONFIG_JSON")
-        home = subprocess.run([sys.executable, str(SCRIPT), sys.executable, "-c", child],
-                              env=env, capture_output=True, text=True, timeout=30)
-        self.assertEqual(home.returncode, 0)
-        self.assertNotIn("VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__TASKS__POSTGRES__ENCRYPTED_DBS", json.loads(home.stdout))
+        self.assertEqual(values["VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__OPENAI"]["user_tokens"][0],
+                         {"username": "fixture", "token": secret})
+        tasks = values["VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__TASKS"]["postgres"]
+        self.assertEqual(tasks["dbs"], [{"port": 5432, "active": True}])
+        self.assertEqual(tasks["encrypted_dbs"], [{"password": "", "credential": secret}])
 
     def test_invalid_json_credentials_fail_closed_without_leaks(self):
         marker = "PRIVATE_FIXTURE_MARKER"
         cases = [
             "{invalid" + marker,
-            '{"RAMJET__X":"one","RAMJET__X":"two"}',
-            json.dumps({"RAMJET__X": {"$ref": "SECRET_MISSING"}}),
-            json.dumps({"RAMJET__X": {"$ref": "SECRET_TOKEN", "other": marker}}),
-            json.dumps({"RAMJET__X": "op://configs/fixture/" + marker}),
+            '{"openai":"one","openai":"two"}',
+            json.dumps({"openai": {"$ref": "SECRET_MISSING"}}),
+            json.dumps({"openai": {"$ref": "SECRET_TOKEN", "other": marker}}),
+            json.dumps({"openai": "op://configs/fixture/" + marker}),
             json.dumps({"OUTSIDE_PREFIX": marker}),
         ]
         for value in cases:
             env = {k: v for k, v in os.environ.items()
                    if not k.startswith(("VPS_OP_", "VPS_RESOLVED_"))}
-            env.update(VPS_OP_RAMJET_GO_CONFIG_JSON=value,
-                       VPS_OP_RAMJET_GO_SECRET_TOKEN=marker)
-            result = subprocess.run([sys.executable, str(SCRIPT), sys.executable,
-                                     "-c", "print('EXECUTED')"],
-                                    env=env, capture_output=True, text=True, timeout=30)
+            env.update(VPS_OP_RAMJET_GO_SECRET_TOKEN=marker)
+            result = self.run_template(value, env, "print('EXECUTED')")
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("EXECUTED", result.stdout)
             self.assertNotIn(marker, result.stderr + result.stdout)

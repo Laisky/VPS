@@ -1,7 +1,8 @@
-"""Frozen Go Ramjet services and actual typed env transport (synthetic only)."""
+"""Frozen Go Ramjet service models and actual typed template transport."""
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -12,14 +13,44 @@ import uuid
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+CONFIG = "configs/common/go-ramjet/settings.json"
+REFS = "configs/common/go-ramjet/credentials.env"
 PREFIX = "VPS_OP_RAMJET_GO_"
 OUTPUT = "VPS_RESOLVED_RAMJET_GO_VALUE_"
 SERVICE = "go-ramjet"
 
 
-def read_env(path):
-    return dict(line.split("=", 1) for line in (ROOT / path).read_text().splitlines()
+def refs():
+    return dict(line.split("=", 1) for line in (ROOT / REFS).read_text().splitlines()
                 if line and not line.startswith("#"))
+
+
+def template():
+    return json.loads((ROOT / CONFIG).read_text())
+
+
+def refs_in(value):
+    if isinstance(value, list):
+        for item in value:
+            yield from refs_in(item)
+    elif isinstance(value, dict):
+        if "$ref" in value:
+            if set(value) != {"$ref"}:
+                raise ValueError("reference must be an entire JSON leaf")
+            yield value["$ref"]
+        else:
+            for item in value.values():
+                yield from refs_in(item)
+
+
+def resolved(value, inputs):
+    if isinstance(value, list):
+        return [resolved(v, inputs) for v in value]
+    if isinstance(value, dict):
+        if "$ref" in value:
+            return inputs[PREFIX + value["$ref"]]
+        return {k: resolved(v, inputs) for k, v in value.items()}
+    return value
 
 
 def service(host):
@@ -33,6 +64,7 @@ def environment(s):
 
 class GoRamjetVaultTests(unittest.TestCase):
     def test_frozen_services(self):
+        expected = {"RAMJET__" + k.upper() for k in template()}
         for host in ("b1", "home"):
             with self.subTest(host=host):
                 new = service(host)
@@ -41,63 +73,49 @@ class GoRamjetVaultTests(unittest.TestCase):
                 old["volumes"].remove("/opt/configs/go-ramjet/settings.yml:/etc/go-ramjet/settings.yml:ro")
                 if not old["volumes"]:
                     del old["volumes"]
-                conf = environment(new)
-                settings = {k: v for k, v in conf.items() if k.startswith("RAMJET__")}
-                self.assertEqual(len(settings), 21 if host == "b1" else 20)
-                b1_specific = "RAMJET__TASKS__POSTGRES__ENCRYPTED_DBS"
-                self.assertEqual(b1_specific in settings, host == "b1")
+                cfg = environment(new)
+                settings = {k: v for k, v in cfg.items() if k.startswith("RAMJET__")}
+                self.assertEqual(set(settings), expected)
+                self.assertEqual(len(settings), 8)
                 for key, value in settings.items():
                     self.assertTrue(value.startswith(chr(36) + "{" + OUTPUT + key + ":?"))
                 if isinstance(new["environment"], list):
                     new["environment"] = [v for v in new["environment"] if not v.startswith("RAMJET__")]
                 else:
-                    new["environment"] = {k: v for k, v in conf.items() if not k.startswith("RAMJET__")}
+                    new["environment"] = {k: v for k, v in cfg.items() if not k.startswith("RAMJET__")}
                 self.assertEqual(new, old)
 
-    def test_reference_only_host_manifests(self):
-        common = read_env("ramjet/go-common.env")
-        b1 = read_env("ramjet/go-b1.env")
-        self.assertIn(PREFIX + "CONFIG_JSON", common)
-        self.assertIn(PREFIX + "B1_CONFIG_JSON", b1)
-        self.assertFalse(set(common) & set(b1))
-        self.assertEqual(len(set(common.values()) | set(b1.values())), len(common) + len(b1))
-        for key, value in {**common, **b1}.items():
-            self.assertTrue(key.startswith(PREFIX))
-            self.assertTrue(value.startswith("op://configs/"))
+    def test_public_template_and_reference_only_host_manifests(self):
+        inputs = refs()
+        config = template()
+        declared = set(refs_in(config))
+        self.assertEqual(set(inputs), {PREFIX + k for k in declared})
+        self.assertEqual(len(set(inputs.values())), len(inputs))
+        self.assertTrue(all(re.fullmatch(r"(?:SECRET|META)_[A-Z0-9_]+", x) for x in declared))
+        self.assertTrue(all(value.startswith("op://configs/") for value in inputs.values()))
+        self.assertFalse(any("CONFIG_JSON" in k for k in inputs))
+        backup = config["tasks"]["postgres"]["encrypted_dbs"]
+        self.assertEqual(len(backup), 1)
+        self.assertEqual(backup[0]["password"], "")
         for host in ("b1", "home"):
-            refs = (ROOT / f"compose-env/{host}.txt").read_text().splitlines()
-            self.assertEqual(refs.count("ramjet/go-common.env"), 1)
-            self.assertEqual(refs.count("ramjet/go-b1.env"), int(host == "b1"))
+            paths = (ROOT / f"compose-env/{host}.txt").read_text().splitlines()
+            self.assertEqual(paths.count(REFS), 1)
 
     @unittest.skipUnless(shutil.which("docker"), "Docker Compose required")
     def test_actual_compose_container_environment(self):
-        # Exact reference names and Compose expressions, synthetic config + values;
-        # no production data, no network, never start the disposable container.
+        # Real selected template and expressions, synthetic refs only;
+        # no production mounts or network, never start the container.
         image = "haproxy:2.5.1-alpine"
-        known = subprocess.run(["docker", "image", "inspect", image], capture_output=True)
-        if known.returncode:
+        if subprocess.run(["docker", "image", "inspect", image], capture_output=True).returncode:
             self.skipTest("cached harmless fixture image required")
-        common_refs = read_env("ramjet/go-common.env")
-        b1_refs = read_env("ramjet/go-b1.env")
+        values = {key: 'fixture $"quote" \\\\ # 尾\nnext' for key in refs()}
+        expected = {"RAMJET__" + key.upper(): resolved(value, values) for key, value in template().items()}
         for host in ("b1", "home"):
             with self.subTest(host=host), tempfile.TemporaryDirectory() as td:
                 temp = Path(td)
                 settings = {k: v for k, v in environment(service(host)).items() if k.startswith("RAMJET__")}
-                b1_key = "RAMJET__TASKS__POSTGRES__ENCRYPTED_DBS"
-                values = {k: 'fixture $"quote" \\\\ # 尾\nnext' for k in common_refs if "SECRET_" in k}
-                if host == "b1":
-                    values.update({k: 'fixture $"backup" \\\\ 尾\nnext' for k in b1_refs if "SECRET_" in k})
-                secret_ref = next(iter(values)).removeprefix(PREFIX)
-                expected = {key: {"nested": [1, True, None, {"credential": {"$ref": secret_ref}}]}
-                            for key in settings if key != b1_key}
-                values[PREFIX + "CONFIG_JSON"] = json.dumps(expected, ensure_ascii=False)
-                if host == "b1":
-                    expected_b1 = [{"password": "", "credential": {"$ref": secret_ref}}]
-                    values[PREFIX + "B1_CONFIG_JSON"] = json.dumps({b1_key: expected_b1})
-                    expected[b1_key] = expected_b1
-                model = {"services": {SERVICE: {"image": image, "environment": settings,
-                                                "network_mode": "none"}}}
-                (temp / "compose.json").write_text(json.dumps(model))
+                (temp / "compose.json").write_text(json.dumps({"services": {SERVICE: {
+                    "image": image, "environment": settings, "network_mode": "none"}}}))
                 project = "go-ramjet-env-" + uuid.uuid4().hex[:10]
                 base = ["docker", "compose", "-p", project, "-f", str(temp / "compose.json")]
                 env = {k: v for k, v in os.environ.items() if not k.startswith(("VPS_OP_", "VPS_RESOLVED_"))}
@@ -105,25 +123,20 @@ class GoRamjetVaultTests(unittest.TestCase):
                 direct = subprocess.run(base + ["config", "--quiet"], env=env, capture_output=True, timeout=30)
                 self.assertNotEqual(direct.returncode, 0)
                 wrapped = [sys.executable, str(ROOT / "scripts/vault-compose-env.py"), *base]
+                synthetic = {**env, **{OUTPUT+k: "fixture" for k in settings}}
                 try:
                     result = subprocess.run(wrapped + ["create", "--pull", "never"], env={**env, **values},
                                             capture_output=True, timeout=60)
                     self.assertEqual(result.returncode, 0, "synthetic create failed")
-                    out = subprocess.check_output(base[:4] + ["-f", str(temp / "compose.json"), "ps", "-aq"],
-                                                  env={**env, **{OUTPUT+k: "fixture" for k in settings}})
-                    container = out.decode().strip()
+                    container = subprocess.check_output(base + ["ps", "-aq"], env=synthetic).decode().strip()
                     self.assertTrue(container)
                     actual = json.loads(subprocess.check_output(["docker", "inspect", container]))[0]
                     self.assertEqual(actual["State"]["Status"], "created")
                     self.assertEqual(actual["HostConfig"]["NetworkMode"], "none")
                     actual_env = dict(s.split("=", 1) for s in actual["Config"]["Env"])
-                    for key in settings:
-                        raw = json.dumps(expected[key], ensure_ascii=False).replace(
-                            json.dumps({"$ref": secret_ref}), json.dumps(values[PREFIX + secret_ref], ensure_ascii=False))
-                        self.assertEqual(json.loads(actual_env[key]), json.loads(raw))
+                    self.assertEqual({k:json.loads(actual_env[k]) for k in settings}, expected)
                 finally:
-                    subprocess.run(base + ["down"], env={**env, **{OUTPUT+k: "fixture" for k in settings}},
-                                   capture_output=True, timeout=60, check=True)
+                    subprocess.run(base + ["down"], env=synthetic, capture_output=True, timeout=60, check=True)
 
 
 if __name__ == "__main__":

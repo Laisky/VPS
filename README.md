@@ -82,14 +82,17 @@ Go Ramjet must already support explicit environment-only configuration
 changes. The legacy file-based configuration remains supported in the
 application. Do not deploy this Compose version with an older image.
 
-The common and B1-only manifests contain only 1Password references. The
-shared Go Ramjet vault item holds the private, credential-free configuration
-structure; each credential is a reference to its existing vault field.
-The launcher resolves the explicitly declared references and serializes JSON
-values without text substitution, so quotes, dollars, newlines and structured
-values survive. The common template covers both hosts. The B1-only template
-adds its existing encrypted PostgreSQL backup configuration; Home does not
-receive that setting. The existing B1 private telemetry settings are unchanged.
+The full human-readable configuration template is tracked in
+[configs/common/go-ramjet/settings.json](configs/common/go-ramjet/settings.json). The accompanying
+[reference manifest](configs/common/go-ramjet/credentials.env) contains only 1Password references
+for individually named sensitive fields. A whole configuration blob is not
+stored in the vault. The launcher resolves only declared whole-leaf
+references and serializes typed JSON without text substitution, so quotes,
+dollars, newlines and structured values survive. The verified current B1 and
+Home configurations are identical,
+including the existing encrypted PostgreSQL backup configuration (preserving
+its explicit empty password). Both hosts use one template. The existing B1
+private telemetry settings are unchanged.
 
 Validate the full model with the normal vault-aware launcher using
 `config --quiet`. Do not print resolved values. Before recreation, validate the
