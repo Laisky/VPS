@@ -44,6 +44,11 @@
       "path": "pccs/ssl_key/private.pem",
       "reference": "op://configs/7docjfs75yw4krodqwi2tsxw2e/nuivwx5wzeh4jmfkntev3rmude",
       "mode": "0644"
+    },
+    {
+      "path": "observability/edge-token",
+      "reference": "op://configs/atssm4bh4xba3bej24w5fgjjde/fxjjnzc2h7le3w5i6fo334mzty",
+      "mode": "0600"
     }
   ]
 }
