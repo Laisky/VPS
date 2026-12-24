@@ -84,6 +84,7 @@ class VaultComposeEnvTests(unittest.TestCase):
             "{invalid" + marker,
             '{"openai":"one","openai":"two"}',
             json.dumps({"openai": {"$ref": "SECRET_MISSING"}}),
+            json.dumps({"$ref": "SECRET_TOKEN"}),
             json.dumps({"openai": {"$ref": "SECRET_TOKEN", "other": marker}}),
             json.dumps({"openai": "op://configs/fixture/" + marker}),
             json.dumps({"OUTSIDE_PREFIX": marker}),

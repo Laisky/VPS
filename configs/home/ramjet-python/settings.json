@@ -1,0 +1,72 @@
+{
+  "OPENAI_API": {
+    "$ref": "META_OPENAI_API"
+  },
+  "S3_BUCKET": {
+    "$ref": "META_S3_BUCKET"
+  },
+  "OPENAI_S3_CHUNK_CACHE_IMAGES": "create-images",
+  "OPENAI_EMBEDDING_REF_URL_PREFIX": {
+    "$ref": "META_OPENAI_EMBEDDING_REF_URL_PREFIX"
+  },
+  "TWITTER_IMAGE_DIR": {
+    "$ref": "META_TWITTER_IMAGE_DIR"
+  },
+  "HOST": "0.0.0.0",
+  "N_THREAD_WORKER": 100,
+  "TENCENT_CLOUD_REGION": "ap-shanghai",
+  "REDIS_HOST": {
+    "$ref": "META_REDIS_HOST"
+  },
+  "OPENAI_S3_CHUNK_CACHE_PREFIX": "chunk-cache-v2",
+  "OPENAI_AZURE_VERSION": "2023-05-15",
+  "OPENAI_S3_EMBEDDINGS_PREFIX": "chatbot",
+  "S3_REGION": "us-east-1",
+  "OPENAI_AZURE_DEPLOYMENTS": {
+    "embeddings": [
+      {
+        "$ref": "META_OPENAI_AZURE_DEPLOYMENTS_EMBEDDINGS_0"
+      },
+      "text-embedding-ada-002"
+    ],
+    "chat": [
+      {
+        "$ref": "META_OPENAI_AZURE_DEPLOYMENTS_CHAT_0"
+      },
+      "gpt-3.5-turbo"
+    ]
+  },
+  "OPENAI_S3_CHUNK_CACHE_BUCKET": {
+    "$ref": "META_OPENAI_S3_CHUNK_CACHE_BUCKET"
+  },
+  "REDIS_DB": 0,
+  "TENCENT_CLOUD_WATERMARK_BUCKET_URL": {
+    "$ref": "META_TENCENT_CLOUD_WATERMARK_BUCKET_URL"
+  },
+  "S3_MINIO_ADDR": {
+    "$ref": "META_S3_MINIO_ADDR"
+  },
+  "PORT": 37851,
+  "OPENAI_EMBEDDING_QA": {},
+  "REDIS_PORT": 6379,
+  "AZURE_SPEECH_REGION": {
+    "$ref": "META_AZURE_SPEECH_REGION"
+  },
+  "S3_SERVER": {
+    "$ref": "META_S3_SERVER"
+  },
+  "N_PROCESS_WORKER": 10,
+  "OPENAI_EMBEDDING_FILE_SIZE_LIMIT": 10485760,
+  "TWITTER_CALLBACK_URL": {
+    "$ref": "META_TWITTER_CALLBACK_URL"
+  },
+  "OPENAI_INDEX_DIR": "/var/lib/openai/index",
+  "USER_PERMISSION_DEFAULTS": {
+    "n_concurrent": 2,
+    "is_paid": false,
+    "chat_model": "gpt-3.5-turbo",
+    "api_base": {
+      "$ref": "META_USER_PERMISSION_DEFAULTS_API_BASE"
+    }
+  }
+}
