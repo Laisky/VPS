@@ -58,3 +58,10 @@ own code and acceptance before final source relocation; this PR preserves
 their paths and does not assume unresolved upstream functionality is fixed.
 After #56 and #47 reconcile their source paths with the canonical structure,
 revalidate all host models and native materialization before release.
+
+
+Offline sh: historical nonsecret Glider source is included; original
+listener/auth and port unchanged. Do not activate the offline service.
+Retain deployed legacy path until actual source/image/listener qualified
+after host return or retirement. #56 live role-specific worktrees and
+original observability source paths remain valid.

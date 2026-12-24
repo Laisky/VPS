@@ -260,6 +260,20 @@ class PublicLayoutTests(unittest.TestCase):
                                              'target': '/etc/nginx/conf.d', 'read_only': True,
                                              'bind': {'create_host_path': False}}])
 
+    def test_offline_sh_glider_public_source(self):
+        import urllib.parse
+        import yaml
+        p = ROOT / 'configs/sh/glider/glider.conf'
+        values = dict(tuple(v.strip() for v in line.split('=', 1)) for line in p.read_text().splitlines() if line.strip())
+        self.assertEqual(set(values), {'verbose', 'listen'})
+        self.assertIn(values['verbose'].lower(), ('true', 'false'))
+        url = urllib.parse.urlsplit(values['listen'])
+        self.assertEqual((url.scheme, url.port), ('http', 17777))
+        self.assertIn(url.hostname, (None, '0.0.0.0', '::'))
+        self.assertFalse(any((url.username, url.password, url.path, url.query, url.fragment)))
+        service = yaml.safe_load((ROOT / 'compose/sh.yml').read_text())['services']['glider']
+        self.assertEqual(service['volumes'], ['./configs/sh/glider/glider.conf:/app/glider.conf:ro'])
+
     def test_canonical_manifests_retain_legacy_aliases(self):
         specs = [('compose-env', '.txt', 'env-files.txt', ('b1', 'dev', 'fs', 'home')),
                  ('compose-files', '.json', 'files.json', ('b1', 'fs'))]

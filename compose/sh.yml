@@ -26,7 +26,7 @@ services:
     ports:
       - 100.115.40.85:17777:17777
     volumes:
-      - /opt/configs/glider/sh/glider.conf:/app/glider.conf:ro
+      - ./configs/sh/glider/glider.conf:/app/glider.conf:ro
 
   # glider-cb:
   #   image: ppcelery/glider:latest

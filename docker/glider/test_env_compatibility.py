@@ -35,10 +35,10 @@ def remove(name):
     docker("rm", "-f", name, check=False)
 
 
-def wait_request(proxy):
+def wait_request(proxy, port=18080):
     for _ in range(25):
         request = docker("run", "--rm", "--network", NETWORK, "--pull", "never",
-                         "--entrypoint", "/bin/sh", "-e", f"http_proxy=http://{proxy}:18080",
+                         "--entrypoint", "/bin/sh", "-e", f"http_proxy=http://{proxy}:{port}",
                          HELPER, "-c", f"wget -qO- -T 2 http://{BACKEND}:18081/", check=False)
         if request.returncode == 0 and request.stdout == EXPECTED:
             return
@@ -46,7 +46,7 @@ def wait_request(proxy):
     raise RuntimeError("synthetic HTTP proxy request did not succeed")
 
 
-def run_mode(image, mode, config_file):
+def run_mode(image, mode, config_file, port=18080):
     env = dict(os.environ)
     env.pop("GLIDER_CONFIG", None)
     args = ["run", "-d", "--name", PROXY, "--network", NETWORK, "--pull", "never"]
@@ -62,7 +62,7 @@ def run_mode(image, mode, config_file):
         args += ["-config", "/app/glider.conf"]
     try:
         docker(*args, env=env)
-        wait_request(PROXY)
+        wait_request(PROXY, port)
         logs = docker("logs", PROXY).stdout + docker("logs", PROXY).stderr
         assert MARKER.encode() not in logs
         if mode == "env":
@@ -107,6 +107,10 @@ try:
         for image, mode in ((LEGACY, "legacy-file"), (CANDIDATE, "new-file"),
                             (CANDIDATE, "env"), (CANDIDATE, "explicit-file")):
             run_mode(image, mode, config)
+        # Historical offline sh: unchanged unauthenticated public listener.
+        sh_config = Path(__file__).resolve().parents[2] / "configs/sh/glider/glider.conf"
+        run_mode(LEGACY, "legacy-file", sh_config, 17777)
+        run_mode(CANDIDATE, "new-file", sh_config, 17777)
         for payload, expected in ((CONFIG, b"requires a tmpfs mount"),
                                   ("", b"must not be empty")):
             env = dict(os.environ, GLIDER_CONFIG=payload)
