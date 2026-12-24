@@ -18,7 +18,7 @@ Never reset a live Compose file to work around validation.
 - `configs/<host>/env-files.txt`: explicit vault-reference env file list.
 - `configs/<host>/files.json`: explicit native file materialization manifest,
   where needed. App-specific templates belong below that host directory.
-- `docker/<app>/`: canonical pure image build contexts, with original context
+- `docker/<app>/`: canonical image build contexts, with original context
   directories retained as relative aliases.
 - `scripts/`, `tests/`, and `docs/`: deployment entrypoints and validation.
 
@@ -39,9 +39,16 @@ Use the vault-aware launcher for normal deployment. Pure image build contexts ha
 individual Dockerfile symlinks (which native BuildKit cannot reliably load
 from outside a context). Old context commands remain valid; files and
 build inputs are unchanged. Stable mixed PostgreSQL, PCCS and Tinyproxy contexts also retain their old
-paths while public app configuration has its own canonical source. Glider’s
-pending migration and Derper’s specialized root-context ignore rules stay in
-place until their own compatibility and live migration checks pass.
+paths while public app configuration has its own canonical source. The specialized Derper and Glider builds retain their root-context commands;
+COPY sources are now canonical and Derper's explicit ignore allowlist still
+excludes unrelated content. Glider's pending service migration is separate;
+its legacy config references remain available. One API overlays belong under
+`compose/overlays/b1/`, and tunnel JSON materialization points directly to
+canonical files, not their compatibility symlinks.
+
+See [live directory cutover plan](docs/canonical-layout-final-wave.md) before
+any future Nginx directory move. The current layout intentionally keeps both
+whole-directory live binds unchanged.
 
 ## Standard vault-aware Compose launcher
 

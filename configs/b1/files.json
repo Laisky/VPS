@@ -52,12 +52,12 @@
     },
     {
       "path": "trojan-go/server.json",
-      "json_source": "trojan-go/b1-server.json",
+      "json_source": "configs/b1/trojan-go/server.json",
       "mode": "0600"
     },
     {
       "path": "hysteria/server.yaml",
-      "json_source": "hysteria/b1-server.json",
+      "json_source": "configs/b1/hysteria/server.json",
       "mode": "0600"
     }
   ]

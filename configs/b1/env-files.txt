@@ -1,4 +1,4 @@
-one-api/b1.env
+configs/b1/one-api/credentials.env
 configs/b1/postgre/credentials.env
 configs/b1/tinyproxy/credentials.env
 configs/b1/haproxy/credentials.env
@@ -6,4 +6,4 @@ glider/b1.env
 configs/b1/pccs/credentials.env
 configs/common/go-ramjet/credentials.env
 configs/b1/graphql/credentials.env
-observability/b1-edge.env
+configs/b1/one-api/edge.env

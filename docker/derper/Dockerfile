@@ -7,9 +7,9 @@ RUN --mount=type=cache,id=vps-derper-mod-go127,target=/go/pkg/mod go mod downloa
     && cp -a /go/pkg/mod/tailscale.com@v1.102.5 /src \
     && chmod -R u+w /src
 WORKDIR /src
-COPY derper/patches/cert.go cmd/derper/cert.go
-COPY derper/patches/cert_reload_test.go cmd/derper/cert_reload_test.go
-COPY derper/patches/cert_cache_baseline_test.go cmd/derper/cert_cache_baseline_test.go
+COPY docker/derper/patches/cert.go cmd/derper/cert.go
+COPY docker/derper/patches/cert_reload_test.go cmd/derper/cert_reload_test.go
+COPY docker/derper/patches/cert_cache_baseline_test.go cmd/derper/cert_cache_baseline_test.go
 RUN --mount=type=cache,id=vps-derper-mod-go127,target=/go/pkg/mod \
     --mount=type=cache,id=vps-derper-build-go127,target=/root/.cache/go-build \
     go test -p 1 ./cmd/derper \
@@ -29,7 +29,7 @@ LABEL org.opencontainers.image.title="VPS DERPer" \
       io.laisky.derper.go-version="1.27.1"
 WORKDIR /app
 COPY --from=build /out/derper /app/derper
-COPY derper/patches/LICENSE /usr/share/doc/derper/LICENSE
+COPY docker/derper/patches/LICENSE /usr/share/doc/derper/LICENSE
 ENV ADDR=b1.laisky.com PORT=443
 WORKDIR /root
 ENTRYPOINT ["sh", "-c", "exec /app/derper -c=$HOME/derper.conf --hostname=$ADDR -a :$PORT -stun"]

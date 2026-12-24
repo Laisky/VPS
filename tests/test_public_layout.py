@@ -40,7 +40,7 @@ class PublicLayoutTests(unittest.TestCase):
 
     def test_canonical_docker_build_context_aliases(self):
         apps = ('arweave', 'ci', 'ego', 'gargantua', 'puppeteer', 'ramjet',
-                'shadowsocks-rss', 'shadowsocks', 'tengine', 'trojan-go', 'pccs', 'postgre', 'tinyproxy')
+                'shadowsocks-rss', 'shadowsocks', 'tengine', 'trojan-go', 'pccs', 'postgre', 'tinyproxy', 'derper', 'glider')
         for app in apps:
             with self.subTest(app=app):
                 old = ROOT / app
@@ -70,6 +70,15 @@ class PublicLayoutTests(unittest.TestCase):
             'redis/b1.conf': 'configs/b1/redis/redis.conf',
             'haproxy/b1.cfg': 'configs/b1/haproxy/haproxy.cfg',
         }
+        paths.update({
+            'trojan-go/b1-server.json': 'configs/b1/trojan-go/server.json',
+            'hysteria/b1-server.json': 'configs/b1/hysteria/server.json',
+            'one-api/b1.env': 'configs/b1/one-api/credentials.env',
+            'observability/b1-edge.env': 'configs/b1/one-api/edge.env',
+            'observability/b1-edge-server.env': 'configs/b1/observability/edge-server.env',
+            'observability/one-api.override.yml': 'compose/overlays/b1/one-api.yml',
+            'observability/one-api.image.yml': 'compose/overlays/b1/one-api-image.yml',
+        })
         for legacy, canonical in paths.items():
             with self.subTest(path=legacy):
                 old, new = ROOT / legacy, ROOT / canonical
@@ -131,6 +140,70 @@ class PublicLayoutTests(unittest.TestCase):
                 for tag in tags:
                     docker('image', 'rm', tag, check=False)
 
+    @unittest.skipUnless(os.environ.get('VPS_DOCKER_LAYOUT_TEST') == '1',
+                         'opt-in isolated native root-context build proof')
+    def test_specialized_root_context_alias_preserves_real_copy_inputs(self):
+        # Exercise the actual COPY source paths and restrictive DERPer
+        # Dockerfile-specific ignore with scratch and public source bytes only.
+        # The original app-root names and canonical -f path must both work.
+        for app in ('derper', 'glider'):
+            with self.subTest(app=app), tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                source = ROOT / 'docker' / app
+                paths = []
+                for line in (source / 'Dockerfile').read_text().splitlines():
+                    words = line.split()
+                    if words and words[0] == 'COPY' and words[1].startswith(f'docker/{app}/'):
+                        paths.append(words[1])
+                self.assertTrue(paths)
+                prefix = 'vps-layout-root-' + uuid.uuid4().hex[:12]
+                tag = prefix + ':baseline'
+                tags = [tag, prefix+':alias', prefix+':canonical']
+
+                def build(path, name, inputs, ignore):
+                    d = root / path
+                    d.parent.mkdir(parents=True, exist_ok=True)
+                    d.write_text('FROM scratch\n' + ''.join(
+                        f'COPY {p} /fixture/{Path(p).name}\n' for p in inputs)
+                        + ('COPY . /context/\n' if ignore else ''))
+                    if ignore:
+                        d.with_name(d.name+'.dockerignore').write_text(ignore)
+                    r = subprocess.run(['docker','build','--network','none','-f',path,'-t',name,'.'],
+                                       cwd=root,capture_output=True,timeout=90)
+                    self.assertEqual(r.returncode,0,f'isolated {app} build failed')
+                    c = subprocess.check_output(['docker','create',name,'/unused'],text=True).strip()
+                    try:
+                        data=subprocess.check_output(['docker','export',c])
+                        with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+                            for p in inputs:
+                                self.assertEqual(archive.extractfile('fixture/'+Path(p).name).read(),
+                                                 (root/p).read_bytes())
+                            self.assertNotIn('context/sensitive-fixture.txt',archive.getnames())
+                    finally:
+                        subprocess.run(['docker','rm',c],capture_output=True,check=False)
+                    # COPY inputs must preserve content; only root-context
+                    # layer paths differ in the explicit exclusion proof.
+                    return [ (root/p).read_bytes() for p in inputs ]
+
+                try:
+                    original = [p.removeprefix('docker/') for p in paths]
+                    for old,new in zip(original,paths):
+                        dest=root/old;dest.parent.mkdir(parents=True,exist_ok=True)
+                        dest.write_bytes((ROOT/new).read_bytes())
+                    (root/'sensitive-fixture.txt').write_text('synthetic excluded')
+                    ignore_path=source/'Dockerfile.dockerignore'
+                    ignore=ignore_path.read_text() if ignore_path.exists() else ''
+                    old_ignore=ignore.replace('!docker/\n','').replace('!docker/derper/','!derper/')
+                    old=build(f'{app}/Dockerfile',tags[0],original,old_ignore)
+                    (root/'docker').mkdir()
+                    (root/app).rename(root/'docker'/app)
+                    (root/app).symlink_to('docker/'+app,target_is_directory=True)
+                    self.assertEqual(old,build(f'{app}/Dockerfile',tags[1],paths,ignore))
+                    self.assertEqual(old,build(f'docker/{app}/Dockerfile',tags[2],paths,ignore))
+                finally:
+                    for tag in tags:
+                        subprocess.run(['docker','image','rm',tag],capture_output=True,check=False)
+
     def test_postgre_build_script_uses_repository_root_for_one_context(self):
         # Stub Docker before its first side-effect: prove both script aliases
         # select the exact same absolute repository build context.
@@ -149,6 +222,14 @@ class PublicLayoutTests(unittest.TestCase):
                     self.assertEqual(args[0], 'build')
                     self.assertEqual(args[2], str(ROOT / 'postgre/Dockerfile'))
                     self.assertEqual(args[-1], str(ROOT))
+
+    def test_live_whole_directory_binds_remain_real_directories(self):
+        # Until the separately guarded directory-bind migration, a source-only
+        # FF must not empty an old mounted inode by replacing it with a symlink.
+        for host in ('b1', 'fs'):
+            d = ROOT / 'nginx' / host
+            self.assertTrue(d.is_dir() and not d.is_symlink())
+            self.assertTrue(any(d.glob('*.conf')))
 
     def test_canonical_manifests_retain_legacy_aliases(self):
         specs = [('compose-env', '.txt', 'env-files.txt', ('b1', 'dev', 'fs', 'home')),

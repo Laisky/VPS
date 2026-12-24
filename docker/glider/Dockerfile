@@ -15,7 +15,7 @@ WORKDIR /app
 
 COPY --from=builder /go/bin/glider /app/glider
 
-COPY glider/entrypoint.sh /app/entrypoint.sh
+COPY docker/glider/entrypoint.sh /app/entrypoint.sh
 RUN chmod 0755 /app/entrypoint.sh
 
 ENTRYPOINT ["/app/entrypoint.sh"]

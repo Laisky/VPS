@@ -3,10 +3,10 @@ name: Glider image compatibility
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['glider/**', '.github/workflows/glider-compatibility.yml']
+    paths: ['glider/**', 'docker/glider/**', '.github/workflows/glider-compatibility.yml']
   push:
     branches: [master]
-    paths: ['glider/**', '.github/workflows/glider-compatibility.yml']
+    paths: ['glider/**', 'docker/glider/**', '.github/workflows/glider-compatibility.yml']
 
 permissions:
   contents: read
