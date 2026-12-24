@@ -278,6 +278,7 @@ services:
       net.mptcp.enabled: "0"
     #image: ppcelery/one-api:82b2f2c
     image: ppcelery/one-api:latest
+    init: true # Reap orphaned subprocess descendants.
     restart: unless-stopped
     depends_on:
       postgre:
@@ -584,6 +585,14 @@ services:
       options:
         max-size: "50m"
     environment:
+      - RAMJET__SERVER=${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__SERVER:?Resolve Go Ramjet vault manifest first}
+      - RAMJET__LOGGER=${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__LOGGER:?Resolve Go Ramjet vault manifest first}
+      - RAMJET__EMAIL=${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__EMAIL:?Resolve Go Ramjet vault manifest first}
+      - RAMJET__OPENAI=${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__OPENAI:?Resolve Go Ramjet vault manifest first}
+      - RAMJET__REDIS=${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__REDIS:?Resolve Go Ramjet vault manifest first}
+      - RAMJET__DB=${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__DB:?Resolve Go Ramjet vault manifest first}
+      - RAMJET__TASKS=${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__TASKS:?Resolve Go Ramjet vault manifest first}
+      - RAMJET__WEB=${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__WEB:?Resolve Go Ramjet vault manifest first}
       - APP_LOG_OTLP_ENDPOINT=http://observability-edge:4319
       - APP_LOG_OTLP_TOKEN_FILE=/run/observability/edge-token
       - APP_LOG_OTLP_ALLOW_PRIVATE_HTTP=true
@@ -598,13 +607,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      - /opt/configs/go-ramjet/settings.yml:/etc/go-ramjet/settings.yml:ro
     dns:
       - 1.1.1.1
       - 8.8.8.8
     ports:
       - 100.122.41.16:24456:24456
-    command: -t heartbeat,gptchat,arweave,jav,telegram_notes,postgres,cv,pieverse_alert -c /etc/go-ramjet/settings.yml --debug
+    command: -t heartbeat,gptchat,arweave,jav,telegram_notes,postgres,cv,pieverse_alert --config= --debug
 
   wiki:
     sysctls:

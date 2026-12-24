@@ -1,0 +1,698 @@
+{
+  "server": {
+    "addr": "0.0.0.0:24456",
+    "jwt_secret": {
+      "$ref": "SECRET_SERVER_JWT_SECRET"
+    }
+  },
+  "logger": {
+    "push_api": {
+      "$ref": "META_LOGGER_PUSH_API"
+    },
+    "alert_type": "laisky",
+    "push_token": {
+      "$ref": "SECRET_LOGGER_PUSH_TOKEN"
+    }
+  },
+  "email": {
+    "host": {
+      "$ref": "META_EMAIL_HOST"
+    },
+    "port": 587,
+    "username": {
+      "$ref": "SECRET_EMAIL_USERNAME"
+    },
+    "password": {
+      "$ref": "SECRET_EMAIL_PASSWORD"
+    },
+    "sender": {
+      "$ref": "META_EMAIL_SENDER"
+    },
+    "senderName": {
+      "$ref": "META_EMAIL_SENDERNAME"
+    }
+  },
+  "openai": {
+    "token": {
+      "$ref": "SECRET_OPENAI_TOKEN"
+    },
+    "google_gemini_token": {
+      "$ref": "SECRET_OPENAI_GOOGLE_GEMINI_TOKEN"
+    },
+    "api": {
+      "$ref": "META_OPENAI_API"
+    },
+    "ga": {
+      "$ref": "META_OPENAI_GA"
+    },
+    "external_billing_api": {
+      "$ref": "META_OPENAI_EXTERNAL_BILLING_API"
+    },
+    "voice": {
+      "plugin": "realtime",
+      "realtime_model": "gpt-realtime-2.1-mini"
+    },
+    "external_billing_token": {
+      "$ref": "SECRET_OPENAI_EXTERNAL_BILLING_TOKEN"
+    },
+    "rate_limit_expensive_models_interval_secs": 1800,
+    "lcm_basic_auth_username": {
+      "$ref": "SECRET_OPENAI_LCM_BASIC_AUTH_USERNAME"
+    },
+    "lcm_basic_auth_password": {
+      "$ref": "SECRET_OPENAI_LCM_BASIC_AUTH_PASSWORD"
+    },
+    "nvidia_apikey": {
+      "$ref": "SECRET_OPENAI_NVIDIA_APIKEY"
+    },
+    "replicate_apikey": {
+      "$ref": "SECRET_OPENAI_REPLICATE_APIKEY"
+    },
+    "segmind_apikey": {
+      "$ref": "SECRET_OPENAI_SEGMIND_APIKEY"
+    },
+    "enable_memory": true,
+    "memory_storage_mcp_url": {
+      "$ref": "META_OPENAI_MEMORY_STORAGE_MCP_URL"
+    },
+    "memory_model": "openai/gpt-oss-120b",
+    "agent_loop": {
+      "enabled": true,
+      "max_iterations": 30,
+      "max_tool_calls": 60,
+      "max_parallel_tool_calls": 8,
+      "wall_clock_seconds": 480,
+      "circuit_breaker_repeats": 3,
+      "error_budget": 6,
+      "write_gate": "ask",
+      "mcp_server": "",
+      "web_fetch_max_tokens": 25000,
+      "default_file_project": {
+        "$ref": "META_OPENAI_AGENT_LOOP_DEFAULT_FILE_PROJECT"
+      },
+      "subagent": {
+        "enabled": false,
+        "max_depth": 2
+      }
+    },
+    "web_fetch": {
+      "jina": {
+        "enabled": true
+      },
+      "defuddle": {
+        "enabled": true
+      },
+      "scrapeless": {
+        "enabled": true,
+        "api_key": {
+          "$ref": "SECRET_OPENAI_WEB_FETCH_SCRAPELESS_API_KEY"
+        }
+      },
+      "firecrawl": {
+        "enabled": true,
+        "api_key": {
+          "$ref": "SECRET_OPENAI_WEB_FETCH_FIRECRAWL_API_KEY"
+        }
+      }
+    },
+    "azure": {
+      "tts_key": {
+        "$ref": "SECRET_OPENAI_AZURE_TTS_KEY"
+      },
+      "tts_region": {
+        "$ref": "META_OPENAI_AZURE_TTS_REGION"
+      }
+    },
+    "s3": {
+      "endpoint": {
+        "$ref": "META_OPENAI_S3_ENDPOINT"
+      },
+      "bucket": {
+        "$ref": "META_OPENAI_S3_BUCKET"
+      },
+      "access_id": {
+        "$ref": "SECRET_OPENAI_S3_ACCESS_ID"
+      },
+      "access_key": {
+        "$ref": "SECRET_OPENAI_S3_ACCESS_KEY"
+      }
+    },
+    "user_tokens": [
+      {
+        "token": {
+          "$ref": "SECRET_OPENAI_USER_TOKENS_0_TOKEN"
+        },
+        "username": {
+          "$ref": "SECRET_OPENAI_USER_TOKENS_0_USERNAME"
+        },
+        "api_base": {
+          "$ref": "META_OPENAI_USER_TOKENS_0_API_BASE"
+        },
+        "image_url": {
+          "$ref": "META_OPENAI_USER_TOKENS_0_IMAGE_URL"
+        },
+        "limit_prompt_token_length": 4500,
+        "allowed_models": [
+          "claude-3.5-haiku",
+          "claude-haiku-4-5",
+          "claude-3.5-sonnet",
+          "claude-3.7-sonnet",
+          "claude-3.7-sonnet-thinking",
+          "claude-4-sonnet",
+          "claude-sonnet-4-5",
+          "claude-sonnet-4-6",
+          "claude-sonnet-5-5",
+          "claude-sonnet-5",
+          "claude-opus-4-5",
+          "claude-opus-4-6",
+          "claude-opus-4-7",
+          "claude-opus-4-8",
+          "claude-opus-5",
+          "claude-opus-5.5",
+          "claude-fable-5.1",
+          "deepseek-chat",
+          "deepseek-reasoner",
+          "deepseek-v4-flash",
+          "deepseek-flash",
+          "deepseek-v4-pro",
+          "gemini-2.0-pro",
+          "gemini-2.0-flash",
+          "gemini-2.0-flash-thinking",
+          "gemini-2.0-flash-exp-image-generation",
+          "gemini-2.5-flash",
+          "gemini-3.5-flash",
+          "gemini-3.5-flash-lite",
+          "gemini-3.8-flash",
+          "gemini-3.1-flash-lite-preview",
+          "gemini-3.1-flash-image-preview",
+          "gemini-2.5-pro",
+          "gemini-3-pro-image",
+          "gemini-3-pro-preview",
+          "gemini-3.1-pro-preview",
+          "gemma2-9b-it",
+          "gemma-3-27b-it",
+          "gpt-4.1",
+          "gpt-4.1-mini",
+          "gpt-4.1-nano",
+          "gpt-5",
+          "gpt-5-codex",
+          "gpt-5-mini",
+          "gpt-5-nano",
+          "gpt-5.1",
+          "gpt-5.1-codex",
+          "gpt-5.2",
+          "gpt-5.3-codex",
+          "gpt-5.4",
+          "gpt-5.4-mini",
+          "gpt-5.4-nano",
+          "gpt-5.6",
+          "gpt-5.6-terra",
+          "gpt-5.6-luna",
+          "gpt-5.6-luna",
+          "gpt-6-sol",
+          "gpt-6.1-sol",
+          "gpt-6.1-terra",
+          "gpt-6-luna",
+          "gpt-4o",
+          "gpt-4o-mini",
+          "openai/gpt-oss-20b",
+          "openai/gpt-oss-120b",
+          {
+            "$ref": "META_OPENAI_USER_TOKENS_0_ALLOWED_MODELS_64"
+          },
+          "meta-llama/llama-prompt-guard-2-86m",
+          "qwen-qwq-32b",
+          "qwen/qwen3.6-27b",
+          "qwen/qwen3.8-27b",
+          "moonshotai/kimi-k2-instruct-0905",
+          "glm-5.3",
+          "kimi-k3",
+          "grok-4.7",
+          "o1",
+          "o3",
+          "o3-mini",
+          "o4-mini",
+          "gpt-image-1-mini",
+          "google/imagen-4",
+          "google/imagen-4-fast",
+          "black-forest-labs/flux-dev"
+        ]
+      }
+    ],
+    "qa_chat_models": [
+      {
+        "name": {
+          "$ref": "META_OPENAI_QA_CHAT_MODELS_0_NAME"
+        },
+        "project": {
+          "$ref": "META_OPENAI_QA_CHAT_MODELS_0_PROJECT"
+        },
+        "url": {
+          "$ref": "META_OPENAI_QA_CHAT_MODELS_0_URL"
+        }
+      },
+      {
+        "name": {
+          "$ref": "META_OPENAI_QA_CHAT_MODELS_1_NAME"
+        },
+        "project": {
+          "$ref": "META_OPENAI_QA_CHAT_MODELS_1_PROJECT"
+        },
+        "url": {
+          "$ref": "META_OPENAI_QA_CHAT_MODELS_1_URL"
+        }
+      }
+    ]
+  },
+  "redis": {
+    "addr": {
+      "$ref": "META_REDIS_ADDR"
+    },
+    "db": 0
+  },
+  "db": {
+    "crawler": {
+      "db": {
+        "$ref": "META_DB_CRAWLER_DB"
+      },
+      "addr": {
+        "$ref": "META_DB_CRAWLER_ADDR"
+      },
+      "user": {
+        "$ref": "SECRET_DB_BLOG_USER"
+      },
+      "passwd": {
+        "$ref": "SECRET_DB_CRAWLER_PASSWD"
+      },
+      "col_docu": {
+        "$ref": "META_DB_CRAWLER_COL_DOCU"
+      }
+    },
+    "blog": {
+      "db": {
+        "$ref": "META_DB_BLOG_DB"
+      },
+      "addr": {
+        "$ref": "META_DB_CRAWLER_ADDR"
+      },
+      "user": {
+        "$ref": "SECRET_DB_BLOG_USER"
+      },
+      "passwd": {
+        "$ref": "SECRET_DB_BLOG_PASSWD"
+      },
+      "collections": {
+        "posts": {
+          "$ref": "META_DB_BLOG_COLLECTIONS_POSTS"
+        },
+        "stats": {
+          "$ref": "META_DB_BLOG_COLLECTIONS_STATS"
+        }
+      }
+    },
+    "twitter": {
+      "db": {
+        "$ref": "META_DB_TWITTER_DB"
+      },
+      "addr": {
+        "$ref": "META_DB_CRAWLER_ADDR"
+      },
+      "user": {
+        "$ref": "SECRET_DB_BLOG_USER"
+      },
+      "passwd": {
+        "$ref": "SECRET_DB_CRAWLER_PASSWD"
+      }
+    },
+    "monitor": {
+      "db": {
+        "$ref": "META_DB_MONITOR_DB"
+      },
+      "addr": {
+        "$ref": "META_DB_CRAWLER_ADDR"
+      },
+      "user": {
+        "$ref": "SECRET_DB_BLOG_USER"
+      },
+      "passwd": {
+        "$ref": "SECRET_DB_MONITOR_PASSWD"
+      }
+    },
+    "openai": {
+      "db": {
+        "$ref": "META_DB_OPENAI_DB"
+      },
+      "addr": {
+        "$ref": "META_DB_CRAWLER_ADDR"
+      },
+      "user": {
+        "$ref": "SECRET_DB_BLOG_USER"
+      },
+      "passwd": {
+        "$ref": "SECRET_DB_OPENAI_PASSWD"
+      }
+    },
+    "jav": {
+      "db": {
+        "$ref": "META_DB_JAV_DB"
+      },
+      "addr": {
+        "$ref": "META_DB_CRAWLER_ADDR"
+      },
+      "user": {
+        "$ref": "SECRET_DB_BLOG_USER"
+      },
+      "passwd": {
+        "$ref": "SECRET_DB_JAV_PASSWD"
+      }
+    },
+    "telegram": {
+      "db": {
+        "$ref": "META_DB_TELEGRAM_DB"
+      },
+      "addr": {
+        "$ref": "META_DB_CRAWLER_ADDR"
+      },
+      "user": {
+        "$ref": "SECRET_DB_BLOG_USER"
+      },
+      "passwd": {
+        "$ref": "SECRET_DB_TELEGRAM_PASSWD"
+      }
+    }
+  },
+  "tasks": {
+    "heartbeat": {
+      "interval": 60
+    },
+    "blog": {
+      "interval": 86400,
+      "keyword": {
+        "nCNKeywords": 30,
+        "nENKeywords": 20
+      },
+      "rss": {
+        "upload_to_s3": {
+          "enable": true,
+          "endpoint": {
+            "$ref": "META_OPENAI_S3_ENDPOINT"
+          },
+          "bucket": {
+            "$ref": "META_TASKS_BLOG_RSS_UPLOAD_TO_S3_BUCKET"
+          },
+          "access_key": {
+            "$ref": "SECRET_OPENAI_S3_ACCESS_ID"
+          },
+          "access_secret": {
+            "$ref": "SECRET_OPENAI_S3_ACCESS_KEY"
+          },
+          "object_key": {
+            "$ref": "META_TASKS_BLOG_RSS_UPLOAD_TO_S3_OBJECT_KEY"
+          }
+        },
+        "title": {
+          "$ref": "META_TASKS_BLOG_RSS_TITLE"
+        },
+        "link": {
+          "$ref": "META_TASKS_BLOG_RSS_LINK"
+        },
+        "author": {
+          "name": {
+            "$ref": "META_TASKS_BLOG_RSS_AUTHOR_NAME"
+          },
+          "email": {
+            "$ref": "META_TASKS_BLOG_RSS_AUTHOR_EMAIL"
+          }
+        }
+      }
+    },
+    "crawler": {
+      "interval": 3600,
+      "sitemaps": [
+        {
+          "$ref": "META_TASKS_CRAWLER_SITEMAPS_0"
+        }
+      ]
+    },
+    "twitter": {
+      "clickhouse": {
+        "dsn": {
+          "$ref": "SECRET_TASKS_TWITTER_CLICKHOUSE_DSN"
+        }
+      },
+      "mongodb": {
+        "addr": {
+          "$ref": "META_DB_CRAWLER_ADDR"
+        },
+        "dbName": {
+          "$ref": "META_DB_TWITTER_DB"
+        },
+        "user": {
+          "$ref": "SECRET_DB_BLOG_USER"
+        },
+        "passwd": {
+          "$ref": "SECRET_DB_CRAWLER_PASSWD"
+        }
+      },
+      "elasticsearch": {
+        "addr": {
+          "$ref": "META_TASKS_TWITTER_ELASTICSEARCH_ADDR"
+        }
+      },
+      "search": {
+        "sync": {
+          "interval": 60
+        }
+      }
+    },
+    "auditlog": {
+      "root_ca_pem": {
+        "$ref": "META_TASKS_AUDITLOG_ROOT_CA_PEM"
+      },
+      "db": {
+        "db": {
+          "$ref": "META_TASKS_AUDITLOG_DB_DB"
+        },
+        "col_log": {
+          "$ref": "META_TASKS_AUDITLOG_DB_COL_LOG"
+        },
+        "col_normal_log": {
+          "$ref": "META_TASKS_AUDITLOG_DB_COL_NORMAL_LOG"
+        },
+        "col_task": {
+          "$ref": "META_TASKS_AUDITLOG_DB_COL_TASK"
+        },
+        "addr": {
+          "$ref": "META_TASKS_AUDITLOG_DB_ADDR"
+        },
+        "user": {
+          "$ref": "SECRET_TASKS_AUDITLOG_DB_USER"
+        },
+        "passwd": {
+          "$ref": "SECRET_TASKS_AUDITLOG_DB_PASSWD"
+        }
+      }
+    },
+    "sites": {
+      "addr": {
+        "$ref": "META_TASKS_SITES_ADDR"
+      },
+      "receiver": {
+        "$ref": "META_TASKS_SITES_RECEIVER"
+      },
+      "sslMonitor": {
+        "interval": 86400,
+        "duration": 1296000
+      }
+    },
+    "arweave": {
+      "s3": {
+        "endpoint": {
+          "$ref": "META_OPENAI_S3_ENDPOINT"
+        },
+        "bucket": {
+          "$ref": "META_TASKS_ARWEAVE_S3_BUCKET"
+        },
+        "access_id": {
+          "$ref": "SECRET_OPENAI_S3_ACCESS_ID"
+        },
+        "access_key": {
+          "$ref": "SECRET_OPENAI_S3_ACCESS_KEY"
+        }
+      }
+    },
+    "websearch": {
+      "bing": {
+        "api_key": {
+          "$ref": "SECRET_TASKS_WEBSEARCH_BING_API_KEY"
+        }
+      }
+    },
+    "postgres": {
+      "enable": true,
+      "interval": 86400,
+      "dbs": [
+        {
+          "host": {
+            "$ref": "META_TASKS_POSTGRES_DBS_0_HOST"
+          },
+          "port": 5432,
+          "user": {
+            "$ref": "SECRET_TASKS_POSTGRES_DBS_0_USER"
+          },
+          "password": {
+            "$ref": "SECRET_TASKS_POSTGRES_DBS_0_PASSWORD"
+          },
+          "database": {
+            "$ref": "META_TASKS_POSTGRES_DBS_0_DATABASE"
+          },
+          "backup_file_prefix": {
+            "$ref": "META_TASKS_POSTGRES_DBS_0_BACKUP_FILE_PREFIX"
+          }
+        }
+      ],
+      "encrypted_dbs": [
+        {
+          "host": {
+            "$ref": "META_TASKS_POSTGRES_DBS_0_HOST"
+          },
+          "port": 5432,
+          "user": {
+            "$ref": "SECRET_TASKS_POSTGRES_ENCRYPTED_DBS_0_USER"
+          },
+          "password": "",
+          "database": {
+            "$ref": "META_TASKS_POSTGRES_ENCRYPTED_DBS_0_DATABASE"
+          },
+          "backup_file_prefix": {
+            "$ref": "META_TASKS_POSTGRES_ENCRYPTED_DBS_0_BACKUP_FILE_PREFIX"
+          },
+          "backup_encryption_password": {
+            "$ref": "SECRET_TASKS_POSTGRES_ENCRYPTED_DBS_0_BACKUP_ENCRYPTION_PASSWORD"
+          }
+        }
+      ],
+      "s3": {
+        "enable": true,
+        "endpoint": {
+          "$ref": "META_OPENAI_S3_ENDPOINT"
+        },
+        "bucket": {
+          "$ref": "META_TASKS_POSTGRES_S3_BUCKET"
+        },
+        "access_key": {
+          "$ref": "SECRET_TASKS_CV_S3_ACCESS_KEY"
+        },
+        "access_secret": {
+          "$ref": "SECRET_TASKS_CV_S3_ACCESS_SECRET"
+        }
+      }
+    },
+    "cv": {
+      "s3": {
+        "enable": true,
+        "endpoint": {
+          "$ref": "META_OPENAI_S3_ENDPOINT"
+        },
+        "bucket": {
+          "$ref": "META_TASKS_CV_S3_BUCKET"
+        },
+        "access_key": {
+          "$ref": "SECRET_TASKS_CV_S3_ACCESS_KEY"
+        },
+        "access_secret": {
+          "$ref": "SECRET_TASKS_CV_S3_ACCESS_SECRET"
+        },
+        "prefix": {
+          "$ref": "META_TASKS_CV_S3_PREFIX"
+        },
+        "content_key": {
+          "$ref": "META_TASKS_CV_S3_CONTENT_KEY"
+        },
+        "pdf_key": {
+          "$ref": "META_TASKS_CV_S3_PDF_KEY"
+        }
+      },
+      "sso": {
+        "graphql_endpoint": {
+          "$ref": "META_TASKS_CV_SSO_GRAPHQL_ENDPOINT"
+        },
+        "owner_uids": [
+          {
+            "$ref": "META_TASKS_CV_SSO_OWNER_UIDS_0"
+          }
+        ],
+        "timeout": "5s"
+      }
+    }
+  },
+  "web": {
+    "sites": [
+      {
+        "id": {
+          "$ref": "META_WEB_SITES_0_ID"
+        },
+        "hosts": [
+          {
+            "$ref": "META_WEB_SITES_0_HOSTS_0"
+          },
+          {
+            "$ref": "META_WEB_SITES_0_HOSTS_1"
+          }
+        ],
+        "theme": "chat",
+        "title": {
+          "$ref": "META_WEB_SITES_0_TITLE"
+        },
+        "favicon": {
+          "$ref": "META_WEB_SITES_0_FAVICON"
+        },
+        "description": {
+          "$ref": "META_WEB_SITES_0_DESCRIPTION"
+        },
+        "og_image": {
+          "$ref": "META_WEB_SITES_0_OG_IMAGE"
+        },
+        "theme_color": "#0b1020"
+      },
+      {
+        "id": {
+          "$ref": "META_WEB_SITES_1_ID"
+        },
+        "hosts": [
+          {
+            "$ref": "META_WEB_SITES_1_HOSTS_0"
+          }
+        ],
+        "path_prefixes": [
+          {
+            "$ref": "META_WEB_SITES_1_PATH_PREFIXES_0"
+          }
+        ],
+        "theme": "cv",
+        "title": {
+          "$ref": "META_WEB_SITES_1_TITLE"
+        },
+        "favicon": {
+          "$ref": "META_WEB_SITES_1_FAVICON"
+        },
+        "description": {
+          "$ref": "META_WEB_SITES_1_DESCRIPTION"
+        },
+        "og_image": {
+          "$ref": "META_WEB_SITES_1_OG_IMAGE"
+        },
+        "theme_color": "#fdfbf6"
+      }
+    ],
+    "pieverse_alert": {
+      "url": {
+        "$ref": "META_WEB_PIEVERSE_ALERT_URL"
+      },
+      "interval": 60,
+      "receiver": {
+        "$ref": "META_WEB_PIEVERSE_ALERT_RECEIVER"
+      }
+    }
+  }
+}

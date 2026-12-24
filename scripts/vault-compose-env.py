@@ -1,11 +1,60 @@
 #!/usr/bin/env python3
 """Pass vault-resolved inputs to Compose without accepting unresolved references."""
+import json
+from pathlib import Path
 import os
 import re
 import sys
 
 INPUT = "VPS_OP_"
 RESOLVED = "VPS_RESOLVED_"
+
+
+def compose_ramjet_json(env):
+    """Compose explicit typed configuration from JSON and whole-leaf secret refs.
+
+    No interpolation of secret strings inside JSON. The JSON decoder and encoder
+    handle quoting, dollar signs, newlines, and structured values.
+    """
+    prefix = RESOLVED + "RAMJET_GO_"
+    if not any(key.startswith(prefix) for key in env):
+        return
+    source = Path(__file__).resolve().parents[1] / "configs/common/go-ramjet/settings.json"
+
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate JSON key")
+            result[key] = value
+        return result
+
+    def resolve(value):
+        if isinstance(value, list):
+            return [resolve(item) for item in value]
+        if isinstance(value, dict):
+            if "$ref" not in value:
+                return {key: resolve(item) for key, item in value.items()}
+            ref = value.get("$ref")
+            if (len(value) != 1 or not isinstance(ref, str)
+                    or not re.fullmatch(r"(?:SECRET|META)_[A-Z0-9_]+", ref)):
+                raise ValueError("invalid Ramjet credential reference")
+            return env[prefix + ref]
+        if isinstance(value, str) and value.startswith("op://"):
+            raise ValueError("unresolved Ramjet credential reference")
+        return value
+
+    document = json.loads(source.read_text(encoding="utf-8"), object_pairs_hook=unique)
+    if not isinstance(document, dict) or not document:
+        raise ValueError("invalid Ramjet configuration")
+    outputs = {}
+    for key, value in document.items():
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", key):
+            raise ValueError("invalid Ramjet configuration key")
+        outputs[key] = json.dumps(resolve(value), ensure_ascii=False,
+                                  allow_nan=False, separators=(",", ":"))
+    for key, value in outputs.items():
+        env[prefix + "VALUE_RAMJET__" + key.upper()] = value
 
 
 def main(args):
@@ -30,6 +79,12 @@ def main(args):
             print(f"Vault input {key} is empty or unresolved; use op run", file=sys.stderr)
             return 2
         env[RESOLVED + suffix] = value
+    try:
+        compose_ramjet_json(env)
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        # JSON parser errors can include input text or private settings.
+        print("Invalid Go Ramjet configuration or unavailable vault input", file=sys.stderr)
+        return 2
     os.execvpe(args[0], args, env)
 
 
