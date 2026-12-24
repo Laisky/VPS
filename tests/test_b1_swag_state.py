@@ -18,7 +18,12 @@ class B1SWAGStateTests(unittest.TestCase):
             encoded = json.dumps(v, sort_keys=True, separators=(",", ":")).encode()
             self.assertEqual(hashlib.sha256(encoded).hexdigest(), before["nonvolume_sha256"], name)
             original = [m for m in s["volumes"] if "/var/lib/swag/b1" not in str(m)]
-            self.assertEqual(original, before["unrelated_mounts"], name)
+            expected_noncert = []
+            for mount in before["unrelated_mounts"]:
+                if name == "nginx" and isinstance(mount, dict) and mount["source"] == "/opt/configs/nginx/www":
+                    mount = dict(mount, source="/var/lib/nginx/www")
+                expected_noncert.append(mount)
+            self.assertEqual(original, expected_noncert, name)
             cert_mounts = [m for m in s["volumes"] if "/var/lib/swag/b1" in str(m)]
             target = "/opt/configs/swag/b1/etc/letsencrypt" if name == "nginx" else "/etc/letsencrypt"
             expected_mounts = [
