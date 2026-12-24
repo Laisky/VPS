@@ -1,0 +1,46 @@
+"""Keep the B1 GraphQL application cutover isolated and refs-only."""
+from pathlib import Path
+import re
+import unittest
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def env_rows(name):
+    """Read only tracked literals or unresolved references, never the vault."""
+    contents = (ROOT / name).read_text()
+    return dict(line.split("=", 1) for line in contents.splitlines()
+                if line and not line.startswith("#"))
+
+
+class GraphQLB1EnvContract(unittest.TestCase):
+    def test_refs_and_runtime_paths(self):
+        known = env_rows("graphql/b1.env")
+        native = env_rows("graphql/b1-required.env")
+        self.assertEqual(len(native), 155)
+        self.assertTrue(all(k.startswith("LAISKY_BLOG_GRAPHQL_") for k in native))
+        self.assertTrue(all(re.fullmatch(r"op://configs/[A-Za-z0-9_/-]+", v) for v in known.values()))
+        linked = {}
+        for key, value in native.items():
+            checked = re.fullmatch(r"\${VPS_RESOLVED_([A-Z0-9_]+):\?Use scripts/vps-compose b1}", value)
+            if checked:
+                linked["VPS_OP_" + checked[1]] = key
+            else:
+                self.assertRegex(value, r"^(?:true|false|-?[0-9]+(?:\.[0-9]+)?|[A-Za-z][A-Za-z0-9_-]{0,40})$")
+                self.assertNotRegex(key, r"(?i)(?:SECRET|PASSW|__KEY|__TOKEN|__WALLET)")
+        self.assertEqual(set(linked), set(known))
+        manifest = (ROOT / "compose-env/b1.txt").read_text().splitlines()
+        self.assertEqual(manifest.count("graphql/b1.env"), 1)
+        model = yaml.safe_load((ROOT / "b1-docker-compose.yml").read_text())
+        app = model["services"]["graphql"]
+        self.assertEqual(app["env_file"], ["./graphql/b1-required.env"])
+        self.assertIn("--config=", app["command"].split())
+        self.assertNotIn("GOOGLE_APPLICATION_CREDENTIALS", app["environment"])
+        self.assertEqual(len(app["volumes"]), 1)
+        self.assertEqual(app["volumes"][0]["source"], "/var/lib/vps/credentials/observability/edge-token")
+        self.assertEqual(app["environment"]["APP_LOG_OTLP_TOKEN_FILE"], "/run/observability/edge-token")
+        home = yaml.safe_load((ROOT / "home-docker-compose.yml").read_text())
+        self.assertNotIn("graphql", home["services"])

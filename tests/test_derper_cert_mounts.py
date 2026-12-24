@@ -12,6 +12,8 @@ import tempfile
 import uuid
 import yaml
 
+from go_ramjet_fixture import add_go_ramjet_synthetic_env
+
 REPO = Path(__file__).resolve().parent.parent
 CERT_FILE_SUFFIXES = (".pem", ".crt", ".key")
 LIVE_LINEAGE = re.compile(r"^(?P<root>.*/letsencrypt)/live/(?P<lineage>[^/]+)$")
@@ -40,6 +42,7 @@ def rendered_derper(path):
         manifest.write_text(json.dumps(spec), encoding="utf-8")
         env = {"PATH": os.environ["PATH"], "HOME": tmp, "COMPOSE_DISABLE_ENV_FILE": "1",
                "SESSION_SECRET": "synthetic", "SQL_DSN": "synthetic", "LOG_PUSH_TOKEN": "synthetic"}
+        add_go_ramjet_synthetic_env(spec, env)
         result = subprocess.run(
             ["docker", "compose", "--project-directory", str(REPO), "--file", str(manifest),
              "config", "--no-env-resolution", "--format", "json", "derper"],
