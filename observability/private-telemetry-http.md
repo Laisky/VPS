@@ -60,3 +60,23 @@ TLS/HTTP requests and real shared persistent export pipeline; authenticates
 negative/positive requests and confirms both markers forwarded exactly once
 without production data. Actual port and guard acceptance are separate
 deployment gates.
+
+## One API final producer
+The dual-mode One API image has already been published and deployed; preserve
+the exact running immutable image, without pulling or rebuilding. Keep the
+original TLS override until the pending GraphQL guarded cutover and both
+prequalified B1/FS Nginx maintenance guards are accepted. This change adds
+exec-with-env to scripts/vps-compose, a file explicitly checked by those
+guards; do not change or bypass the guard. Revalidate current native selected
+models, images, and client/queue health before a future scoped cutover.
+The existing guarded workflow selects oneapi only and retains all source
+config and previous image for rollback. No automatic deployment is intended
+from this VPS source change.
+
+For the release, require exact protected Compose render and edge alias/auth
+preflight (401 without token, 415 empty authenticated POST), preserved SQL,
+usage, trace and queue policy, no accepted active request sockets, verified
+immutable old image/override rollback, and no concurrent service recreation.
+Use the existing guarded one-service deploy; never run a general Compose up.
+Verify health, exact image revision, log/span/metric acceptance and sibling
+container IDs; retain old HTTPS listener and old config/CA until acceptance.
