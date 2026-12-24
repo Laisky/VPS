@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native exact gateway image: additive HTTPS and private HTTP share persistent pipelines."""
+"""Native exact gateway image: only the authenticated private HTTP pipeline remains."""
 import base64
 import gzip
 import http.client
@@ -35,9 +35,7 @@ def main(config,backend_image):
     containers=[]
     try:
         with tempfile.TemporaryDirectory(prefix="home-gateway-dual-") as td:
-            root=Path(td);tls=root/"tls";tls.mkdir(mode=0o700);state=root/"state";state.mkdir(mode=0o700)
-            subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=fixture.local",
-                "-addext","subjectAltName=DNS:fixture.local","-keyout",str(tls/"home.key"),"-out",str(tls/"home.crt")],check=True,capture_output=True)
+            root=Path(td);state=root/"state";state.mkdir(mode=0o700)
             cfg=root/"gateway.yaml";cfg.write_bytes(config.read_bytes())
             backend=root/"backend.py"
             backend.write_text("""import gzip,http.server,threading,time
@@ -61,14 +59,12 @@ while True: time.sleep(1)
             containers.append(back)
             gw=name+"-gateway"
             args=["--user","1000:1000","--mount",f"type=bind,src={cfg},dst=/etc/otelcol/config.yaml,readonly",
-                "--mount",f"type=bind,src={tls},dst=/run/observability,readonly",
                 "--mount",f"type=bind,src={state},dst=/var/lib/otelcol","-e","HOME_TOKEN="+TOKEN]
             docker("run","--rm","--pull","never","--network","none",*args,IMAGE,"validate","--config=/etc/otelcol/config.yaml")
             docker("run","-d","--pull","never","--network",name,"--name",gw,*args,IMAGE,"--config=/etc/otelcol/config.yaml")
             containers.append(gw)
             ip=json.loads(docker("inspect",gw))[0]["NetworkSettings"]["Networks"][name]["IPAddress"]
-            ctx=ssl.create_default_context(cafile=str(tls/"home.crt"))
-            for port,context,marker in [(4318,ctx,"fixture-legacy-https-log"),(4319,None,"fixture-private-http-log")]:
+            for port,context,marker in [(4319,None,"fixture-private-http-log")]:
                 for _ in range(20):
                     try:
                         if request(ip,port,context,None)==401:break
@@ -77,12 +73,16 @@ while True: time.sleep(1)
                 else:raise AssertionError("listener readiness/auth failure")
                 assert request(ip,port,context,"wrong")==401
                 assert request(ip,port,context,TOKEN,marker)==200
+            try:
+                sock=socket.create_connection((ip,4318),1)
+            except OSError:pass
+            else:sock.close();raise AssertionError("retired receiver still listening")
             for _ in range(20):
                 logs=docker("logs",back)
-                if logs.count("fixture-legacy-https-log")==1 and logs.count("fixture-private-http-log")==1:break
+                if logs.count("fixture-private-http-log")==1 and "fixture-legacy-https-log" not in logs:break
                 time.sleep(0.5)
-            else:raise AssertionError("shared export pipeline did not deliver both log markers exactly once")
-            print("Native exact gateway: TLS and HTTP no/wrong auth401, authorized200; both unique logs exported through shared persistent pipeline exactly once.")
+            else:raise AssertionError("shared export pipeline did not deliver private log marker exactly once")
+            print("Native exact gateway: retired port closed, HTTP no/wrong auth401, authorized200; unique private log exported through persistent pipeline exactly once.")
     finally:
         for c in reversed(containers):subprocess.run(["docker","rm","-f",c],capture_output=True)
         subprocess.run(["docker","network","rm",name],capture_output=True)

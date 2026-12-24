@@ -15,18 +15,6 @@ extensions:
       rebound_trigger_threshold_mib: 10
 
 receivers:
-  otlp:
-    protocols:
-      http:
-        endpoint: 0.0.0.0:4318
-        max_request_body_size: 8388608
-        auth:
-          authenticator: bearertokenauth
-        tls:
-          cert_file: /run/observability/home.crt
-          key_file: /run/observability/home.key
-
-  # Private Tailnet-only listener; same authentication and persistent pipelines.
   otlp/private:
     protocols:
       http:
@@ -103,14 +91,14 @@ service:
                 port: 8888
   pipelines:
     logs:
-      receivers: [otlp, otlp/private]
+      receivers: [otlp/private]
       processors: [memory_limiter]
       exporters: [otlp_http/logs]
     traces:
-      receivers: [otlp, otlp/private]
+      receivers: [otlp/private]
       processors: [memory_limiter]
       exporters: [otlp_http/traces]
     metrics:
-      receivers: [otlp, otlp/private]
+      receivers: [otlp/private]
       processors: [memory_limiter, transform/metric_resource]
       exporters: [otlp_http/metrics]
