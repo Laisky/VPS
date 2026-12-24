@@ -1,7 +1,1 @@
-minio/home.env
-observability/home-grafana.env
-observability/home-legacy-collector.env
-observability/home-gateway.env
-configs/home/ramjet-python/credentials.env
-glider/home.env
-configs/common/go-ramjet/credentials.env
+../configs/home/env-files.txt

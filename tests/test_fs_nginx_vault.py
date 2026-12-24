@@ -31,7 +31,7 @@ class FSNginxVaultTests(unittest.TestCase):
             "/opt/configs/nginx:/opt/configs/nginx:ro",
         ])
         expected = [
-            ("./nginx/fs", "/etc/nginx/conf.d"),
+            ("./configs/fs/nginx", "/etc/nginx/conf.d"),
             ("/var/lib/vps/credentials/tls/cloudflare/laisky.com.crt", "/opt/configs/nginx/ssl/cloudflare/laisky.com.crt"),
             ("/var/lib/vps/credentials/tls/cloudflare/laisky.com.key", "/opt/configs/nginx/ssl/cloudflare/laisky.com.key"),
         ]

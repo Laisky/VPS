@@ -92,7 +92,7 @@ print(json.dumps({"docker": sys.argv[1:], "resolved": os.getenv("VPS_RESOLVED_FI
             self.assertNotEqual(bad.returncode, 0)
             self.assertEqual(bad.stdout, "")
             # Missing reference fails before calling op or Docker.
-            (root / "minio/home.env").unlink()
+            (root / "configs/home/minio/credentials.env").unlink()
             fail = subprocess.run([str(root / "scripts/vps-compose"), "home", "config"],
                                   env=env, capture_output=True, text=True)
             self.assertNotEqual(fail.returncode, 0)

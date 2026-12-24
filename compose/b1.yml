@@ -1,0 +1,841 @@
+services:
+  derper:
+    sysctls:
+      net.mptcp.enabled: "0"
+    image: ppcelery/derper:latest
+    restart: unless-stopped
+    environment:
+      ADDR: b1.laisky.com
+    logging:
+      driver: json-file
+      options:
+        max-size: 50m
+    dns:
+    - 1.1.1.1
+    - 8.8.8.8
+    volumes:
+    - type: bind
+      source: /var/lib/derper/derper.conf
+      target: /home/laisky/derper.conf
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: /var/lib/swag/b1/etc/letsencrypt/live/laisky.com
+      target: /etc/letsencrypt/live/laisky.com
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: /var/lib/swag/b1/etc/letsencrypt/archive/laisky.com
+      target: /etc/letsencrypt/archive/laisky.com
+      read_only: true
+      bind:
+        create_host_path: false
+    ports:
+    - 3478:3478/udp
+    - 12444:12444
+    entrypoint:
+    - /bin/sh
+    - -ec
+    - 'mkdir -p /run/derper-certs
+
+      ln -sfn /etc/letsencrypt/live/laisky.com/fullchain.pem /run/derper-certs/b1.laisky.com.crt
+
+      ln -sfn /etc/letsencrypt/live/laisky.com/privkey.pem /run/derper-certs/b1.laisky.com.key
+
+      exec /app/derper -c=/home/laisky/derper.conf --hostname=b1.laisky.com -a :12444
+      -stun -certdir=/run/derper-certs -certmode=manual
+
+      '
+
+  trojan-go:
+    sysctls:
+      net.mptcp.enabled: "0"
+    image: ppcelery/trojan-go:latest
+    restart: unless-stopped
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    # network_mode: host
+    ports:
+      - 23443:23443
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+    volumes:
+      - type: bind
+        source: /var/lib/swag/b1/etc/letsencrypt/live/laisky.com
+        target: /etc/letsencrypt/live/laisky.com
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/swag/b1/etc/letsencrypt/archive/laisky.com
+        target: /etc/letsencrypt/archive/laisky.com
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/trojan-go/server.json
+        target: /etc/torjan-go/config/server.json
+        read_only: true
+        bind:
+          create_host_path: false
+    command: /etc/torjan-go/config/server.json
+
+  glider:
+    sysctls:
+      net.mptcp.enabled: "0"
+    image: ppcelery/glider:0.16.3-vault.1
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    # network_mode: host
+    ports:
+      - "100.122.41.16:17776:17776"
+      - "100.122.41.16:17777:17777"
+    env_file:
+      - ./glider/b1-glider-required.env
+    tmpfs:
+      - /run/glider:rw,noexec,nosuid,mode=0700
+
+  glider-sg:
+    sysctls:
+      net.mptcp.enabled: "0"
+    image: ppcelery/glider:latest
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    # network_mode: host
+    ports:
+      - "100.122.41.16:17779:17777"
+    volumes:
+      - /opt/configs/glider/b1/glider-sg.conf:/app/glider.conf:ro
+
+  glider-isp:
+    sysctls:
+      net.mptcp.enabled: "0"
+    image: ppcelery/glider:latest
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    # network_mode: host
+    ports:
+      - "0.0.0.0:28447:28447"
+      - "100.122.41.16:17780:17777"
+    volumes:
+      - /opt/configs/glider/b1/glider-isp.conf:/app/glider.conf:ro
+
+  haproxy:
+    env_file:
+      - ./haproxy/required.env
+    image: haproxy:2.5.1-alpine
+    restart: always
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+    network_mode: host
+    volumes:
+      - type: bind
+        source: ./haproxy/b1.cfg
+        target: /etc/haproxy/b1.cfg
+        read_only: true
+        bind:
+          create_host_path: false
+    command: -f /etc/haproxy/b1.cfg
+
+  glider-warp:
+    image: ppcelery/glider:latest
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    network_mode: host
+    # ports:
+    #   - 100.122.41.16:17778:17778
+    volumes:
+      - /opt/configs/glider/b1/glider-warp.conf:/app/glider.conf:ro
+
+  # monitor:
+  #   image: prom/node-exporter:latest
+  #   container_name: node-exporter
+  #   restart: unless-stopped
+  #   volumes:
+  #     - /proc:/host/proc:ro
+  #     - /sys:/host/sys:ro
+  #     - /:/rootfs:ro
+  #   command:
+  #     - '--path.procfs=/host/proc'
+  #     - '--path.rootfs=/rootfs'
+  #     - '--path.sysfs=/host/sys'
+  #     - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+  #   ports:
+  #     - 100.122.41.16:9100:9100
+
+  mongodb6:
+    sysctls:
+      net.mptcp.enabled: "0"
+    image: mongo:6
+    restart: unless-stopped
+    # hard limits to prevent OOM kills
+    mem_limit: 1500m
+    memswap_limit: 1500m
+    # avoid "too many open files" errors
+    pids_limit: 1024
+    ulimits:
+      nproc: 1024
+      nofile: 65535
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+    ports:
+      - "100.122.41.16:27017:27017"
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    volumes:
+      - /var/lib/mongodb6:/data/db
+    command: >
+      mongod
+      --bind_ip 0.0.0.0
+      --auth
+      --storageEngine wiredTiger
+      --wiredTigerCacheSizeGB 0.5
+      --maxConns 100
+
+
+
+  dns:
+    sysctls:
+      net.mptcp.enabled: "0"
+    image: axeleroy/dnsproxy:latest
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+    environment:
+      - ARGS=-u 8.8.8.8:53 -u 1.1.1.1:53 --cache
+    ports:
+      - 100.122.41.16:53:53/udp
+
+  # https://github.com/satishweb/docker-doh
+  doh:
+    sysctls:
+      net.mptcp.enabled: "0"
+    image: satishweb/doh-server:v2.3.2-ubuntu
+    restart: unless-stopped
+    # network_mode: host
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    ports:
+      - 100.122.41.16:8053:8053
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+    environment:
+      DEBUG: "0"
+      # Upstream DNS server: proto:host:port
+      # We are using OpenDNS DNS servers as default,
+      # Here is the list of addresses: https://use.opendns.com/
+      UPSTREAM_DNS_SERVER: "udp:1.1.1.1:53"
+      DOH_HTTP_PREFIX: "/query"
+      DOH_SERVER_LISTEN: "0.0.0.0:8053"
+      DOH_SERVER_TIMEOUT: "10"
+      DOH_SERVER_TRIES: "3"
+      DOH_SERVER_VERBOSE: "true"
+
+  # ramjet:
+  #   image: ppcelery/ramjet:latest
+  #   restart: always
+  #   deploy:
+  #     replicas: 1
+  #   ports:
+  #     - 100.122.41.16:22280:37851
+  #   dns:
+  #     - 8.8.8.8
+  #     - 1.1.1.1
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "30m"
+  #   volumes:
+  #     - /opt/configs/ramjet/prd.py:/app/ramjet/settings/prd.py:ro
+  #     # - /home/laisky/data/langchain/index:/var/lib/openai/index
+  #     - /home/laisky/data/langchain/index-azure:/var/lib/openai/index
+  #   # environment:
+  #   #   - http_proxy=http://100.122.41.16:17777
+  #   #   - https_proxy=http://100.122.41.16:17777
+  #   #   - HTTP_PROXY=http://100.122.41.16:17777
+  #   #   - HTTPS_PROXY=http://100.122.41.16:17777
+  #   #   - NO_PROXY=localhost,127.0.0.1,100.64.0.0/10,192.168.0.0/16,10.0.0.0/8,127.0.0.0/8,snake-carp.ts.net,basebit.me
+  #   command: python -m ramjet -t gptchat --debug
+
+  # op run --env-file=./one-api/b1.env -- docker-compose -f b1-docker-compose.yml up -d --remove-orphans --force-recreate oneapi
+  oneapi:
+    sysctls:
+      net.mptcp.enabled: "0"
+    #image: ppcelery/one-api:82b2f2c
+    image: ppcelery/one-api:latest
+    init: true # Reap orphaned subprocess descendants.
+    restart: unless-stopped
+    depends_on:
+      postgre:
+        condition: service_healthy
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+    # env_file:
+    #   - /opt/configs/env/b1/oneapi.env
+    environment:
+      # secrets
+      # -------------------------------------
+      SESSION_SECRET: ${SESSION_SECRET}
+      SQL_DSN: ${SQL_DSN}
+      LOG_PUSH_TOKEN: ${LOG_PUSH_TOKEN}
+      # non sensitive environment variables
+      # -------------------------------------
+      THEME: "modern"
+      IDLE_TIMEOUT: 30
+      DEBUG: "true"
+      DEBUG_SQL: "false"
+      ENFORCE_INCLUDE_USAGE: "true"
+      FORCE_EMAIL_TLS_VERIFY: "true"
+      ENABLE_COOKIE_SECURE: "true"
+      LOG_RETENTION_DAYS: "7"
+      SYNC_FREQUENCY: 30
+      GLOBAL_API_RATE_LIMIT: 1000
+      GLOBAL_WEB_RATE_LIMIT: 1000
+      LOW_BALANCE_RELAY_RATE_LIMIT: 100
+      FRONTEND_BASE_URL: https://oneapi.laisky.com
+      LLM_CONSERVATION_AUDIT: https://chat.laisky.com/audit/conservation
+      OPENROUTER_PROVIDER_SORT: throughput
+      LOG_PUSH_API: "https://gq.laisky.com/query/"
+      LOG_PUSH_TYPE: "oneapi"
+      # passkey
+      WEBAUTHN_RP_ID: "oneapi.laisky.com"
+      WEBAUTHN_RP_ORIGINS: "https://oneapi.laisky.com"
+      # tracing
+      OTEL_ENABLED: "true"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://100.69.166.78:4318"
+      OTEL_SERVICE_NAME: "one-api"
+      OTEL_ENVIRONMENT: "production"
+      # Redis
+      REDIS_CONN_STRING: redis://100.122.41.16:6379/2
+      # Pprof
+      ENABLE_PPROF: "true"
+      PPROF_LISTEN: "0.0.0.0:6060"
+    volumes:
+      - /var/lib/oneapi:/data
+    ports:
+      - 100.122.41.16:33000:3000
+      - 100.122.41.16:36060:6060
+
+  # chatgpt:
+  #   image: yidadaa/chatgpt-next-web:latest
+  #   restart: unless-stopped
+  #   dns:
+  #     - 8.8.8.8
+  #     - 1.1.1.1
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "50m"
+  #   environment:
+  #     - BASE_URL=https://chatgpt.laisky.com
+  #   ports:
+  #     - 100.122.41.16:33001:3000
+
+  swag:
+    sysctls:
+      net.mptcp.enabled: "0"
+    image: lscr.io/linuxserver/swag:latest
+    container_name: swag
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=UTC
+      - URL=laisky.com
+      - VALIDATION=dns
+      - SUBDOMAINS=wildcard
+      - DNSPLUGIN=cloudflare
+    volumes:
+      # - /var/log/nginx:/var/log/nginx
+      - type: bind
+        source: /var/lib/swag/b1
+        target: /config
+        read_only: false
+        bind:
+          create_host_path: false
+      # - /opt/configs/nginx/conf.d/b1:/config/nginx/site-confs
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    # ports:
+    #   - 443:443
+    #   - 80:80
+
+  graphql:
+    sysctls:
+      net.mptcp.enabled: "0"
+    stop_grace_period: 30s
+    image: ppcelery/laisky-blog-graphql:latest
+    restart: unless-stopped
+    depends_on:
+      postgre:
+        condition: service_healthy
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    volumes:
+      - type: bind
+        source: /var/lib/vps/credentials/observability/edge-token
+        target: /run/observability/edge-token
+        read_only: true
+        bind:
+          create_host_path: false
+    env_file:
+      - ./graphql/b1-required.env
+    environment:
+      APP_LOG_OTLP_ENDPOINT: http://observability-edge:4319
+      APP_LOG_OTLP_TOKEN_FILE: /run/observability/edge-token
+      APP_LOG_OTLP_ALLOW_PRIVATE_HTTP: "true"
+      APP_LOG_OTLP_HOST: b1
+      APP_LOG_OTLP_ENV: production
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+    ports:
+      - 100.122.41.16:17800:17800
+    command: api --listen=0.0.0.0:17800
+      --config=
+      --log-level=debug
+      -t telegram
+
+  nginx:
+    image: nginx:1.30.8
+    restart: unless-stopped
+    network_mode: host
+    # ports:
+    #   # - 100.122.41.16:443:443
+    #   - 443:443
+    #   # - 80:80
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "30m"
+    volumes:
+      - /var/www:/var/www
+      - /var/log:/var/log
+      - /var/lib/nginx/cache/s3:/var/lib/nginx/cache/s3
+      - type: bind
+        source: ./configs/b1/nginx
+        target: /etc/nginx/conf.d
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/nginx/www
+        target: /opt/configs/nginx/www
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/tls/cloudflare/laisky.com.crt
+        target: /opt/configs/nginx/ssl/cloudflare/laisky.com.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/tls/cloudflare/laisky.com.key
+        target: /opt/configs/nginx/ssl/cloudflare/laisky.com.key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/tls/cloudflare/nut.beauty.crt
+        target: /opt/configs/nginx/ssl/cloudflare/nut.beauty.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/tls/cloudflare/nut.beauty.key
+        target: /opt/configs/nginx/ssl/cloudflare/nut.beauty.key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/nginx/auth/draw
+        target: /opt/configs/nginx/passwd/draw
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/nginx/auth/stablediffusion
+        target: /opt/configs/nginx/passwd/stablediffusion
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/nginx/auth/logs.htpasswd
+        target: /opt/configs/nginx/secrets/logs.htpasswd
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/swag/b1/etc/letsencrypt/live/laisky.com
+        target: /opt/configs/swag/b1/etc/letsencrypt/live/laisky.com
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/swag/b1/etc/letsencrypt/archive/laisky.com
+        target: /opt/configs/swag/b1/etc/letsencrypt/archive/laisky.com
+        read_only: true
+        bind:
+          create_host_path: false
+
+  pccs:
+    sysctls:
+      net.mptcp.enabled: "0"
+    image: ppcelery/pccs:v2.2
+    # build:
+    #   context: ./pccs
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+    ports:
+      - 100.122.41.16:8081:8081
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    env_file:
+      - ./pccs/b1-required.env
+    volumes:
+      - type: bind
+        source: ./pccs/default.json
+        target: /opt/intel/pccs/config/default.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./pccs/custom-environment-variables.json
+        target: /opt/intel/pccs/config/custom-environment-variables.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/pccs/ssl_key/file.crt
+        target: /opt/intel/pccs/ssl_key/file.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/pccs/ssl_key/private.pem
+        target: /opt/intel/pccs/ssl_key/private.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/pccs/data
+        target: /opt/intel/pccs/data
+        bind:
+          create_host_path: false
+
+  # blog:
+  #   image: ppcelery/laisky-blog:latest
+  #   restart: unless-stopped
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "50m"
+  #   ports:
+  #     - "100.122.41.16:27850:27850"
+  #   dns:
+  #     - 1.1.1.1
+  #     - 8.8.8.8
+  #   volumes:
+  #     - /opt/configs/laisky-blog/settings.py:/www/gargantua/gargantua/settings/settings.py:ro
+  #   command: /usr/local/bin/run_gargantua
+
+  blog-v2:
+    sysctls:
+      net.mptcp.enabled: "0"
+    image: ppcelery/laisky-blog-v2:latest
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+    ports:
+      - "100.122.41.16:27080:80"
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+
+  go-ramjet:
+    sysctls:
+      net.mptcp.enabled: "0"
+    stop_grace_period: 30s
+    # image: ppcelery/go-ramjet:89601e7
+    image: ppcelery/go-ramjet:latest
+    restart: "always"
+    init: true # to prevent zombie processes of Chrome
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+    environment:
+      - RAMJET__SERVER=${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__SERVER:?Resolve Go Ramjet vault manifest first}
+      - RAMJET__LOGGER=${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__LOGGER:?Resolve Go Ramjet vault manifest first}
+      - RAMJET__EMAIL=${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__EMAIL:?Resolve Go Ramjet vault manifest first}
+      - RAMJET__OPENAI=${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__OPENAI:?Resolve Go Ramjet vault manifest first}
+      - RAMJET__REDIS=${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__REDIS:?Resolve Go Ramjet vault manifest first}
+      - RAMJET__DB=${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__DB:?Resolve Go Ramjet vault manifest first}
+      - RAMJET__TASKS=${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__TASKS:?Resolve Go Ramjet vault manifest first}
+      - RAMJET__WEB=${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__WEB:?Resolve Go Ramjet vault manifest first}
+      - APP_LOG_OTLP_ENDPOINT=http://observability-edge:4319
+      - APP_LOG_OTLP_TOKEN_FILE=/run/observability/edge-token
+      - APP_LOG_OTLP_ALLOW_PRIVATE_HTTP=true
+      - APP_LOG_OTLP_HOST=b1
+      - APP_LOG_OTLP_ENV=production
+      # - DISABLE_LLM_CONSERVATION_AUDIT=true
+      - CHROMEDP_SEMA_LIMIT=2
+    volumes:
+      - type: bind
+        source: /var/lib/vps/credentials/observability/edge-token
+        target: /run/observability/edge-token
+        read_only: true
+        bind:
+          create_host_path: false
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    ports:
+      - 100.122.41.16:24456:24456
+    command: -t heartbeat,gptchat,arweave,jav,telegram_notes,postgres,cv,pieverse_alert --config= --debug
+
+  wiki:
+    sysctls:
+      net.mptcp.enabled: "0"
+    image: ppcelery/wiki:latest
+    restart: "always"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    ports:
+      - 100.122.41.16:21313:1313
+
+  hysteria:
+    image: tobyxdd/hysteria
+    restart: "always"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    network_mode: host
+    # ports:
+    #   - 28998:8998/udp
+    volumes:
+      - type: bind
+        source: /var/lib/vps/credentials/hysteria/server.yaml
+        target: /etc/hysteria/server.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/swag/b1/etc/letsencrypt/live/laisky.com
+        target: /etc/letsencrypt/live/laisky.com
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/swag/b1/etc/letsencrypt/archive/laisky.com
+        target: /etc/letsencrypt/archive/laisky.com
+        read_only: true
+        bind:
+          create_host_path: false
+    command: ["server", "-c", "/etc/hysteria/server.yaml"]
+
+  # pki:
+  #   image: ppcelery/pki
+  #   restart: "always"
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "50m"
+  #   dns:
+  #     - 1.1.1.1
+  #     - 8.8.8.8
+  #   ports:
+  #     - 23333:23333
+  #     - 23334:23334
+  #     - 23335:23335
+  #   volumes:
+  #     - /opt/configs/basebit/pki-server.json:/etc/pki/server.json
+  #   command: ["-c", "/etc/pki/server.json", "--debug"]
+
+  # stirling-pdf:
+  #   image: frooodle/s-pdf:latest
+  #   restart: "always"
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "50m"
+  #   dns:
+  #     - 1.1.1.1
+  #     - 8.8.8.8
+  #   ports:
+  #     - '100.122.41.16:22080:8080'
+  #   volumes:
+  #     - /var/lib/stirling-pdf/trainingData:/usr/share/tessdata #Required for extra OCR languages
+  #     - /opt/configs/stirling-pdf:/configs
+  #     - /var/lib/stirling-pdf/customFiles:/customFiles/
+  #     - /var/lib/stirling-pdf/logs:/logs/
+  #   environment:
+  #     - DOCKER_ENABLE_SECURITY=false
+  #     - INSTALL_BOOK_AND_ADVANCED_HTML_OPS=false
+
+  proxy_bbt:
+    sysctls:
+      net.mptcp.enabled: "0"
+    image: ppcelery/tinyproxy:latest
+    restart: unless-stopped
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+    environment:
+      - 'ALLOWED_NETWORKS=0.0.0.0/0'
+      - TIMEOUT=600
+    env_file:
+      - ./tinyproxy/required.env
+    ports:
+      - 23491:8888
+
+  channel_boardcast:
+    sysctls:
+      net.mptcp.enabled: "0"
+    image: ghcr.io/miantiao-me/broadcastchannel:main
+    restart: unless-stopped
+    env_file:
+      - ./broadcastchannel/b1.env
+    ports:
+      - 100.122.41.16:14321:4321
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+
+  postgre:
+    sysctls:
+      net.mptcp.enabled: "0"
+    image: ppcelery/postgres:17.11-bookworm
+    restart: unless-stopped
+    stop_grace_period: 90s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
+    env_file:
+      - ./postgre/required.env
+    volumes:
+      - /var/lib/postgresql/data:/var/lib/postgresql/data
+    ports:
+      - 100.122.41.16:5432:5432
+    healthcheck:
+      # The image's temporary init server can accept Unix sockets before TCP is ready.
+      test:
+        - CMD-SHELL
+        - >-
+          pg_isready --host=127.0.0.1 --timeout=2
+          --username "$${POSTGRES_USER:-postgres}"
+          --dbname "$${POSTGRES_DB:-$${POSTGRES_USER:-postgres}}"
+      interval: 5s
+      timeout: 3s
+      start_period: 30s
+      retries: 12
+
+  redis:
+      sysctls:
+        net.mptcp.enabled: "0"
+      # Pin the exact Redis version to avoid surprise upgrades from the floating redis:8 tag.
+      image: redis:8.6.10
+      restart: unless-stopped
+      stop_grace_period: 90s
+      ulimits:
+        nofile: 65535
+      logging:
+        driver: "json-file"
+        options:
+          max-size: "50m"
+          max-file: "3"
+      volumes:
+        # Keep the existing Redis data path; migrate it deliberately before changing this mount.
+        - /var/lib/redis:/data
+        - type: bind
+          source: ./redis/b1.conf
+          target: /usr/local/etc/redis/redis.conf
+          read_only: true
+          bind:
+            create_host_path: false
+      ports:
+        - "100.122.41.16:6379:6379"
+      healthcheck:
+        test: ["CMD", "redis-cli", "ping"]
+        interval: 10s
+        timeout: 3s
+        retries: 6
+        start_period: 20s
+      command: ["redis-server", "/usr/local/etc/redis/redis.conf"]

@@ -54,8 +54,8 @@ class TunnelConfigTests(unittest.TestCase):
             ])
         files = json.loads((ROOT / "compose-files/b1.json").read_text())["files"]
         self.assertEqual([x for x in files if "json_source" in x], [
-            {"path": "trojan-go/server.json", "json_source": "trojan-go/b1-server.json", "mode": "0600"},
-            {"path": "hysteria/server.yaml", "json_source": "hysteria/b1-server.json", "mode": "0600"},
+            {"path": "trojan-go/server.json", "json_source": "configs/b1/trojan-go/server.json", "mode": "0600"},
+            {"path": "hysteria/server.yaml", "json_source": "configs/b1/hysteria/server.json", "mode": "0600"},
         ])
         self.assertFalse(any("derper" in x["path"] for x in files), "DERP key is generated state, not a vault duplicate")
 
@@ -66,12 +66,15 @@ class TunnelConfigTests(unittest.TestCase):
         self.assertTrue(all(s.startswith("op://configs/") for s in trojan["password"]))
         self.assertTrue(hysteria["auth"]["password"].startswith("op://configs/"))
         self.assertEqual(hysteria["auth"]["type"], "password")
-        for src, refs in [("trojan-go/b1-server.json", trojan["password"]),
-                          ("hysteria/b1-server.json", [hysteria["auth"]["password"]])]:
+        for src, refs, legacy in [("configs/b1/trojan-go/server.json", trojan["password"], "trojan-go/b1-server.json"),
+                          ("configs/b1/hysteria/server.json", [hysteria["auth"]["password"]], "hysteria/b1-server.json")]:
             secrets = {r: ('quote" $ ' + chr(92) + chr(10) + "尾").encode() for r in refs}
+            self.assertEqual((ROOT / src).read_bytes(), (ROOT / legacy).read_bytes())
+            with self.assertRaisesRegex(materializer.MaterializeError, "must not be a symlink"):
+                materializer.render_json_source(ROOT, legacy, secrets.__getitem__)
             rendered = materializer.render_json_source(ROOT, src, secrets.__getitem__)
             actual = json.loads(rendered)
-            if src.startswith("trojan"):
+            if "/trojan-go/" in src:
                 trojan["password"] = [secrets[r].decode() for r in refs]
                 self.assertEqual(trojan, actual)
             else:
