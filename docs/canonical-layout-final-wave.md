@@ -65,3 +65,17 @@ listener/auth and port unchanged. Do not activate the offline service.
 Retain deployed legacy path until actual source/image/listener qualified
 after host return or retirement. #56 live role-specific worktrees and
 original observability source paths remain valid.
+
+
+Final cleanup stage is source-only after both actual canonical runtime
+binds were accepted. Before deploying cleanup, independently inventory
+all running and stopped container mount sources with no old consumers;
+copy each actual old directory to an owner-only independent rollback
+directory outside the checkout, preserving file bytes, mode and metadata.
+Compare the rollback copy digest/mode inventory to canonical, retain it
+through acceptance, and do not recreate any service for this source-only
+fast-forward. The legacy compatibility path becomes a relative symlink
+to the canonical directory. Verify canonical mounted inode/content,
+all container identities and native/public routes remain unchanged.
+If source convergence fails, restore the prior Git source and the
+independent rollback copy without touching running service mounts.

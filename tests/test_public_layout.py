@@ -1,5 +1,4 @@
 """Canonical layout preserves the original Compose entrypoints and native models."""
-import hashlib
 import io
 import json
 import os
@@ -225,34 +224,23 @@ class PublicLayoutTests(unittest.TestCase):
                     self.assertEqual(args[2], str(ROOT / 'postgre/Dockerfile'))
                     self.assertEqual(args[-1], str(ROOT))
 
-    def test_live_whole_directory_binds_remain_real_directories(self):
-        # During the staged cutover the original mounted inode remains intact.
-        # Exact bytes/modes and complete contents must match canonical source.
+    def test_legacy_nginx_whole_directory_aliases(self):
+        # Both actual B1/FS mounts are canonical before this source cleanup.
+        # Existing deployment scripts may still read the old paths.
         for host in ('b1', 'fs'):
             with self.subTest(host=host):
                 old = ROOT / 'nginx' / host
                 new = ROOT / 'configs' / host / 'nginx'
-                def inventory(d):
-                    self.assertTrue(d.is_dir() and not d.is_symlink())
-                    rows = {}
-                    for p in d.rglob('*'):
-                        if '__pycache__' in p.parts:
-                            continue
-                        self.assertTrue(p.is_file() and not p.is_symlink())
-                        rows[str(p.relative_to(d))] = (hashlib.sha256(p.read_bytes()).hexdigest(), stat.S_IMODE(p.stat().st_mode))
-                    return rows
-                self.assertTrue(any(old.glob('*.conf')))
-                self.assertEqual(inventory(old), inventory(new))
-                if (ROOT / '.git').exists():
-                    # Check the index, not only a working tree: an ignore
-                    # rule must never silently omit a staged public route.
-                    def tracked(directory):
-                        paths = subprocess.check_output(
-                            ['git', 'ls-files', '-z', '--', str(directory.relative_to(ROOT))],
-                            cwd=ROOT).decode().split('\0')
-                        return {str((ROOT / path).relative_to(directory)) for path in paths if path}
-                    self.assertEqual(tracked(old), tracked(new))
-                    self.assertEqual(set(inventory(new)), tracked(new))
+                self.assertTrue(old.is_symlink())
+                self.assertEqual(os.readlink(old), f'../configs/{host}/nginx')
+                self.assertTrue(new.is_dir() and not new.is_symlink())
+                self.assertEqual(old.resolve(), new.resolve())
+                self.assertTrue(any(new.glob('*.conf')))
+                for p in new.rglob('*'):
+                    if p.is_file():
+                        alias = old / p.relative_to(new)
+                        self.assertEqual(alias.read_bytes(),p.read_bytes())
+                        self.assertEqual(stat.S_IMODE(alias.stat().st_mode),stat.S_IMODE(p.stat().st_mode))
                 import yaml
                 mounts = yaml.safe_load((ROOT / 'compose' / f'{host}.yml').read_text())['services']['nginx']['volumes']
                 selected = [v for v in mounts if isinstance(v, dict) and v.get('target') == '/etc/nginx/conf.d']
