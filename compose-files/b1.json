@@ -49,6 +49,16 @@
       "path": "observability/edge-token",
       "reference": "op://configs/atssm4bh4xba3bej24w5fgjjde/fxjjnzc2h7le3w5i6fo334mzty",
       "mode": "0600"
+    },
+    {
+      "path": "trojan-go/server.json",
+      "json_source": "trojan-go/b1-server.json",
+      "mode": "0600"
+    },
+    {
+      "path": "hysteria/server.yaml",
+      "json_source": "hysteria/b1-server.json",
+      "mode": "0600"
     }
   ]
 }

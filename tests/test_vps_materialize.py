@@ -1,5 +1,6 @@
 """Native file credential materializer behavior; synthetic bytes only."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 import stat
@@ -83,6 +84,93 @@ class MaterializeTests(unittest.TestCase):
             os.link(f, root / "tls/alias")
             with self.assertRaises(materializer.MaterializeError):
                 materializer.materialize(m, root, lambda _: b"public fixture")
+
+
+class NativeJSONTests(unittest.TestCase):
+    def test_typed_leaf_resolution_and_exact_no_clobber(self):
+        with tempfile.TemporaryDirectory() as td:
+            public = Path(td) / "source"
+            public.mkdir()
+            root = Path(td) / "credentials"
+            secret = ('synthetic "quote" $dollar ' + chr(92) + ' slash' + chr(10) + 'Unicode 尾' + chr(10)).encode()
+            (public / "native.json").write_text(json.dumps({
+                "auth": {"password": "op://configs/component/password"},
+                "other": ["op://configs/component/password", True, 7, None],
+                "literal": "unchanged", "empty": "",
+            }))
+            m = {"files": [{"path": "native/server.json", "json_source": "native.json", "mode": "0600"}]}
+            self.assertEqual(materializer.materialize(m, root, lambda _: secret, public), 1)
+            file = root / "native/server.json"
+            result = json.loads(file.read_bytes())
+            self.assertEqual(result, {"auth": {"password": secret.decode()},
+                                      "other": [secret.decode(), True, 7, None],
+                                      "literal": "unchanged", "empty": ""})
+            self.assertEqual(stat.S_IMODE(file.stat().st_mode), 0o600)
+            inode = file.stat().st_ino
+            self.assertEqual(materializer.materialize(m, root, lambda _: secret, public), 0)
+            self.assertEqual(file.stat().st_ino, inode)
+            with self.assertRaises(materializer.MaterializeError):
+                materializer.materialize(m, root, lambda _: b"different", public)
+            self.assertEqual(json.loads(file.read_bytes()), result)
+
+    def test_invalid_source_reference_and_utf8_fail_before_writing(self):
+        with tempfile.TemporaryDirectory() as td:
+            public = Path(td) / "source"
+            public.mkdir()
+            root = Path(td) / "credentials"
+            file = public / "native.json"
+            base = {"path": "native/server.json", "json_source": "native.json", "mode": "0600"}
+            bad = [
+                '{"password":"prefix op://configs/item/field"}',
+                '{"password":"op://pieverse/item/field"}',
+                '{"password":"op://configs/item/field","password":"different"}',
+                '{"op://configs/item/field":"value"}',
+                '{"password":42}', '{"password":"plaintext-no-reference"}',
+                '["op://configs/item/field"]',
+            ]
+            for text in bad:
+                file.write_text(text)
+                with self.subTest(text=text), self.assertRaises(materializer.MaterializeError):
+                    materializer.materialize({"files": [base]}, root, lambda _: b"secret", public)
+                self.assertFalse(root.exists())
+            file.write_text('{"password":"op://configs/item/field"}')
+            for value in (b"", bytes([255]), "not-bytes"):
+                with self.assertRaises(materializer.MaterializeError):
+                    materializer.materialize({"files": [base]}, root, lambda _: value, public)
+                self.assertFalse(root.exists())
+            for change in ({"json_source": "../native.json"}, {"json_source": 42},
+                           {"mode": "0644"}, {"path": "../outside"}):
+                with self.assertRaises(materializer.MaterializeError):
+                    materializer.materialize({"files": [{**base, **change}]}, root,
+                                             lambda _: b"secret", public)
+                self.assertFalse(root.exists())
+            (public / "alias.json").symlink_to(file)
+            with self.assertRaises(materializer.MaterializeError):
+                materializer.materialize({"files": [{**base, "json_source": "alias.json"}]},
+                                         root, lambda _: b"secret", public)
+            self.assertFalse(root.exists())
+
+    def test_bounded_total_and_redacted_lookup_failure(self):
+        with tempfile.TemporaryDirectory() as td:
+            public = Path(td) / "source"
+            public.mkdir()
+            root = Path(td) / "credentials"
+            (public / "native.json").write_text(
+                '{"a":"op://configs/item/one","b":"op://configs/item/two"}')
+            m = {"files": [{"path": "native/server.json", "json_source": "native.json", "mode": "0600"}]}
+            with self.assertRaises(materializer.MaterializeError):
+                materializer.materialize(m, root,
+                    lambda _: b"x" * (materializer.MAX_FILE_BYTES // 2 + 1), public)
+            self.assertFalse(root.exists())
+            def fail(_):
+                raise ValueError("private-fixture-sentinel")
+            with self.assertRaises(materializer.MaterializeError) as failure:
+                materializer.materialize(m, root, fail, public)
+            self.assertNotIn("private-fixture-sentinel", str(failure.exception))
+            self.assertFalse(root.exists())
+            with self.assertRaises(materializer.MaterializeError):
+                materializer.materialize(manifest(reference=42), root, lambda _: b"fixture")
+            self.assertFalse(root.exists())
 
 
 if __name__ == "__main__":
