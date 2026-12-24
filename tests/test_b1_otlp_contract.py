@@ -74,6 +74,8 @@ class B1ContractTests(unittest.TestCase):
         # historical baseline commits have none.
         glider_present = set(paths) & set(GLIDER_ENV_PATHS)
         allowed_paths = {**ENV_PATHS, **{key: GLIDER_ENV_PATHS[key] for key in glider_present}}
+        if 'graphql' in paths:
+            allowed_paths['graphql'] = ('./graphql/b1-required.env',)
         if 'pccs' in paths:
             allowed_paths['pccs'] = ('./pccs/b1-required.env',)
         if set(paths) != set(allowed_paths):
@@ -134,6 +136,13 @@ class B1ContractTests(unittest.TestCase):
                 previous['environment'].pop(k, None)
             service.pop('extra_hosts', None)
             previous.pop('extra_hosts', None)
+            if name == 'graphql':
+                for candidate in (service, previous):
+                    for key in tuple(candidate['environment']):
+                        if key.startswith('LAISKY_BLOG_GRAPHQL_') or key == 'GOOGLE_APPLICATION_CREDENTIALS':
+                            candidate['environment'].pop(key)
+                    candidate['command'] = ['--config=' if arg.startswith('--config=') else arg for arg in candidate['command']]
+                    candidate['volumes'] = [m for m in candidate['volumes'] if m.get('target') not in ('/etc/laisky-blog-graphql', '/opt/configs/arweave')]
             for candidate in (service, previous):
                 candidate['volumes'] = [m for m in candidate['volumes'] if m.get('target') not in ('/run/observability/edge-token', '/run/observability/ca.crt')]
             if name == 'go-ramjet':
