@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+repo_root="$(cd -- "$script_dir/../.." && pwd -P)"
+if [[ ! -f "$repo_root/b1-docker-compose.yml" ]]; then
+  repo_root="$(cd -- "$script_dir/.." && pwd -P)"
+fi
+[[ -f "$repo_root/postgre/Dockerfile" ]] || { echo "Cannot locate repository build context" >&2; exit 2; }
 image="${POSTGRES_TEST_IMAGE:-vps-postgres:observability-test}"
 container="vps-postgres-observability-test-$$"
 

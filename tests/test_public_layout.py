@@ -40,7 +40,7 @@ class PublicLayoutTests(unittest.TestCase):
 
     def test_canonical_docker_build_context_aliases(self):
         apps = ('arweave', 'ci', 'ego', 'gargantua', 'puppeteer', 'ramjet',
-                'shadowsocks-rss', 'shadowsocks', 'tengine', 'trojan-go')
+                'shadowsocks-rss', 'shadowsocks', 'tengine', 'trojan-go', 'pccs', 'postgre', 'tinyproxy')
         for app in apps:
             with self.subTest(app=app):
                 old = ROOT / app
@@ -126,6 +126,25 @@ class PublicLayoutTests(unittest.TestCase):
             finally:
                 for tag in tags:
                     docker('image', 'rm', tag, check=False)
+
+    def test_postgre_build_script_uses_repository_root_for_one_context(self):
+        # Stub Docker before its first side-effect: prove both script aliases
+        # select the exact same absolute repository build context.
+        with tempfile.TemporaryDirectory() as td:
+            bin_dir = Path(td)
+            docker = bin_dir / 'docker'
+            docker.write_text('#!/usr/bin/env python3\nimport json,sys\nif sys.argv[1] == "build": print(json.dumps(sys.argv[1:])); sys.exit(42)\n')
+            docker.chmod(0o700)
+            env = dict(os.environ, PATH=str(bin_dir)+os.pathsep+os.environ['PATH'])
+            for entry in ('postgre/test-image.sh', 'docker/postgre/test-image.sh'):
+                with self.subTest(entry=entry):
+                    result = subprocess.run(['bash', str(ROOT / entry)], cwd=bin_dir,
+                                            env=env, capture_output=True, text=True, timeout=10)
+                    self.assertEqual(result.returncode, 42)
+                    args = json.loads(result.stdout.strip())
+                    self.assertEqual(args[0], 'build')
+                    self.assertEqual(args[2], str(ROOT / 'postgre/Dockerfile'))
+                    self.assertEqual(args[-1], str(ROOT))
 
     def test_canonical_manifests_retain_legacy_aliases(self):
         specs = [('compose-env', '.txt', 'env-files.txt', ('b1', 'dev', 'fs', 'home')),

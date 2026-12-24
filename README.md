@@ -38,9 +38,10 @@ docker compose -p vps --project-directory "$PWD" -f compose/b1.yml \
 Use the vault-aware launcher for normal deployment. Pure image build contexts have moved as complete directories, rather than
 individual Dockerfile symlinks (which native BuildKit cannot reliably load
 from outside a context). Old context commands remain valid; files and
-build inputs are unchanged. Build contexts mixed with runtime configs and
-Derper’s specialized root-context ignore rules stay in place until their
-own compatibility and live migration checks pass.
+build inputs are unchanged. Stable mixed PostgreSQL, PCCS and Tinyproxy contexts also retain their old
+paths while public app configuration has its own canonical source. Glider’s
+pending migration and Derper’s specialized root-context ignore rules stay in
+place until their own compatibility and live migration checks pass.
 
 ## Standard vault-aware Compose launcher
 
