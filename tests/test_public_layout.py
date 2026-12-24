@@ -1,4 +1,5 @@
 """Canonical layout preserves the original Compose entrypoints and native models."""
+import hashlib
 import io
 import json
 import os
@@ -238,7 +239,7 @@ class PublicLayoutTests(unittest.TestCase):
                         if '__pycache__' in p.parts:
                             continue
                         self.assertTrue(p.is_file() and not p.is_symlink())
-                        rows[str(p.relative_to(d))] = (p.read_bytes(), stat.S_IMODE(p.stat().st_mode))
+                        rows[str(p.relative_to(d))] = (hashlib.sha256(p.read_bytes()).hexdigest(), stat.S_IMODE(p.stat().st_mode))
                     return rows
                 self.assertTrue(any(old.glob('*.conf')))
                 self.assertEqual(inventory(old), inventory(new))
