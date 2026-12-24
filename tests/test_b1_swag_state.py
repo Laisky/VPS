@@ -18,10 +18,22 @@ class B1SWAGStateTests(unittest.TestCase):
             encoded = json.dumps(v, sort_keys=True, separators=(",", ":")).encode()
             self.assertEqual(hashlib.sha256(encoded).hexdigest(), before["nonvolume_sha256"], name)
             original = [m for m in s["volumes"] if "/var/lib/swag/b1" not in str(m)]
+            # In the combined candidate the other narrowly qualified mount
+            # moves are explicit, not ignored when checking this contract.
             expected_noncert = []
             for mount in before["unrelated_mounts"]:
                 if name == "nginx" and isinstance(mount, dict) and mount["source"] == "/opt/configs/nginx/www":
                     mount = dict(mount, source="/var/lib/nginx/www")
+                elif name == "derper" and isinstance(mount, dict) and mount["source"] == "/opt/configs/derper/b1/derper.conf":
+                    mount = dict(mount, source="/var/lib/derper/derper.conf")
+                elif name == "trojan-go" and mount == "/opt/configs/trojan-go/b1:/etc/torjan-go/config:ro":
+                    mount = {"type": "bind", "source": "/var/lib/vps/credentials/trojan-go/server.json",
+                             "target": "/etc/torjan-go/config/server.json", "read_only": True,
+                             "bind": {"create_host_path": False}}
+                elif name == "hysteria" and mount == "/opt/configs/hysteria/b1/server.yaml:/etc/hysteria/server.yaml:ro":
+                    mount = {"type": "bind", "source": "/var/lib/vps/credentials/hysteria/server.yaml",
+                             "target": "/etc/hysteria/server.yaml", "read_only": True,
+                             "bind": {"create_host_path": False}}
                 expected_noncert.append(mount)
             self.assertEqual(original, expected_noncert, name)
             cert_mounts = [m for m in s["volumes"] if "/var/lib/swag/b1" in str(m)]

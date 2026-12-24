@@ -47,7 +47,7 @@ class B1NginxVaultTests(unittest.TestCase):
         manifest = json.loads((ROOT / "compose-files/b1.json").read_text())
         self.assertEqual([(x["path"], x["mode"]) for x in manifest["files"] if x["path"].startswith(("tls/cloudflare/", "nginx/auth/"))],
                          [('tls/cloudflare/laisky.com.crt', '0644'), ('tls/cloudflare/laisky.com.key', '0600'), ('tls/cloudflare/nut.beauty.crt', '0644'), ('tls/cloudflare/nut.beauty.key', '0600'), ('nginx/auth/draw', '0644'), ('nginx/auth/stablediffusion', '0644'), ('nginx/auth/logs.htpasswd', '0644')])
-        self.assertTrue(all(x["reference"].startswith("op://configs/") for x in manifest["files"]))
+        self.assertTrue(all(x["reference"].startswith("op://configs/") for x in manifest["files"] if x["path"].startswith(("tls/", "nginx/"))))
 
 
 if __name__ == "__main__":
