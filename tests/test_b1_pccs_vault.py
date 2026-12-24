@@ -98,7 +98,7 @@ class PCCSVaultTests(unittest.TestCase):
         self.assertEqual([(v["path"], v["mode"]) for v in files if v["path"].startswith("pccs/")], [
             ("pccs/ssl_key/file.crt", "0644"), ("pccs/ssl_key/private.pem", "0644"),
         ])
-        self.assertTrue(all(v["reference"].startswith("op://configs/") for v in files))
+        self.assertTrue(all(v["reference"].startswith("op://configs/") for v in files if v["path"].startswith("pccs/")))
 
     @unittest.skipUnless(shutil.which("docker"), "Docker Compose required")
     def test_resolved_environment_and_unresolved_refusal(self):

@@ -52,6 +52,22 @@ def _root_fd(root):
         raise
 
 
+def _relative_path(value):
+    if not isinstance(value, str) or not all(
+            re.fullmatch(r"[A-Za-z0-9._-]+", part) and part not in (".", "..")
+            for part in value.split("/")):
+        raise MaterializeError("invalid credential file path")
+    return value.split("/")
+
+
+def _reference(value):
+    if (not isinstance(value, str)
+            or not re.fullmatch(r"op://configs/[^/\r\n]+/.+", value)
+            or "\n" in value or "\r" in value):
+        raise MaterializeError("invalid configs vault reference")
+    return value
+
+
 def _validate_manifest(manifest):
     if not isinstance(manifest, dict) or set(manifest) != {"files"}:
         raise MaterializeError("invalid file manifest")
@@ -60,18 +76,88 @@ def _validate_manifest(manifest):
         raise MaterializeError("empty file manifest")
     seen = set()
     for row in files:
-        if not isinstance(row, dict) or set(row) != {"path", "reference", "mode"}:
+        if not isinstance(row, dict) or set(row) not in (
+                {"path", "reference", "mode"}, {"path", "json_source", "mode"}):
             raise MaterializeError("invalid file entry")
-        rel, ref, mode = row["path"], row["reference"], row["mode"]
-        if not isinstance(rel, str) or not all(re.fullmatch(r"[A-Za-z0-9._-]+", part)
-                and part not in (".", "..") for part in rel.split("/")) or rel in seen:
-            raise MaterializeError("invalid or duplicate credential file path")
-        if not isinstance(ref, str) or not re.fullmatch(r"op://configs/[^/\r\n]+/.+", ref) or "\n" in ref or "\r" in ref:
-            raise MaterializeError("invalid configs vault reference")
+        rel, mode = row["path"], row["mode"]
+        parts = _relative_path(rel)
+        if rel in seen:
+            raise MaterializeError("duplicate credential file path")
         if mode not in ("0600", "0644"):
             raise MaterializeError("invalid credential file mode")
+        if "reference" in row:
+            source = ("reference", _reference(row["reference"]))
+        else:
+            path = row["json_source"]
+            _relative_path(path)
+            if not path.endswith(".json") or mode != "0600":
+                raise MaterializeError("JSON credential source requires private mode 0600")
+            source = ("json", path)
         seen.add(rel)
-        yield rel.split("/"), ref, int(mode, 8)
+        yield parts, source, int(mode, 8)
+
+
+def _secret_bytes(read_secret, reference):
+    value = read_secret(_reference(reference))
+    if not isinstance(value, bytes) or not value or len(value) > MAX_FILE_BYTES:
+        raise MaterializeError("vault file value missing or invalid size")
+    return value
+
+
+def render_json_source(source_root, relative, read_secret):
+    """Resolve only complete JSON string leaves, using JSON encoding, never raw interpolation."""
+    if source_root is None:
+        raise MaterializeError("JSON credential source root is required")
+    root = source_root.resolve()
+    path = root.joinpath(*_relative_path(relative))
+    if path.resolve(strict=True) != path:
+        raise MaterializeError("JSON credential source must not be a symlink")
+    with os.fdopen(os.open(path, FILE_FLAGS), "rb") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise MaterializeError("JSON credential source must be a regular file")
+        raw = stream.read(MAX_FILE_BYTES + 1)
+    if len(raw) > MAX_FILE_BYTES:
+        raise MaterializeError("JSON credential source exceeds size limit")
+
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result or "op://" in key:
+                raise MaterializeError("invalid or duplicate JSON credential key")
+            result[key] = value
+        return result
+
+    resolved = 0
+    resolved_bytes = 0
+
+    def resolve(value):
+        nonlocal resolved, resolved_bytes
+        if isinstance(value, dict):
+            return {key: resolve(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [resolve(item) for item in value]
+        if isinstance(value, str) and "op://" in value:
+            resolved += 1
+            secret = _secret_bytes(read_secret, value)
+            resolved_bytes += len(secret)
+            if resolved_bytes > MAX_FILE_BYTES:
+                raise MaterializeError("JSON credential values exceed size limit")
+            return secret.decode("utf-8")
+        return value
+
+    try:
+        document = json.loads(raw, object_pairs_hook=unique)
+        if not isinstance(document, dict):
+            raise MaterializeError("JSON credential source must be an object")
+        result = (json.dumps(resolve(document), ensure_ascii=False, indent=2,
+                             allow_nan=False) + "\n").encode("utf-8")
+    except (ValueError, UnicodeError, RecursionError):
+        raise MaterializeError("invalid JSON credential source or UTF-8 value") from None
+    if not resolved:
+        raise MaterializeError("JSON credential source has no vault references")
+    if len(result) > MAX_FILE_BYTES:
+        raise MaterializeError("rendered JSON credential file exceeds size limit")
+    return result
 
 
 def _existing(parent, name, value, mode):
@@ -113,14 +199,13 @@ def _install(parent, name, value, mode):
         os.fsync(parent)
 
 
-def materialize(manifest, root, read_secret):
+def materialize(manifest, root, read_secret, source_root=None):
     entries = list(_validate_manifest(manifest))
     # Validate every source before creating any destination.
     values = []
-    for parts, ref, mode in entries:
-        value = read_secret(ref)
-        if not isinstance(value, bytes) or not value or len(value) > MAX_FILE_BYTES:
-            raise MaterializeError("vault file value missing or invalid size")
+    for parts, (kind, source), mode in entries:
+        value = (_secret_bytes(read_secret, source) if kind == "reference"
+                 else render_json_source(source_root, source, read_secret))
         values.append((parts, value, mode))
     rootfd = _root_fd(root)
     count = 0
@@ -157,7 +242,7 @@ def main(args):
         return 2
     path = Path(__file__).resolve().parents[1] / "compose-files" / (args[0] + ".json")
     try:
-        count = materialize(json.loads(path.read_text()), ROOT, read_vault)
+        count = materialize(json.loads(path.read_text()), ROOT, read_vault, path.parents[1])
     except MaterializeError as error:
         print(str(error), file=sys.stderr)
         return 2
