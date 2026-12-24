@@ -243,6 +243,16 @@ class PublicLayoutTests(unittest.TestCase):
                     return rows
                 self.assertTrue(any(old.glob('*.conf')))
                 self.assertEqual(inventory(old), inventory(new))
+                if (ROOT / '.git').exists():
+                    # Check the index, not only a working tree: an ignore
+                    # rule must never silently omit a staged public route.
+                    def tracked(directory):
+                        paths = subprocess.check_output(
+                            ['git', 'ls-files', '-z', '--', str(directory.relative_to(ROOT))],
+                            cwd=ROOT).decode().split('\0')
+                        return {str((ROOT / path).relative_to(directory)) for path in paths if path}
+                    self.assertEqual(tracked(old), tracked(new))
+                    self.assertEqual(set(inventory(new)), tracked(new))
                 import yaml
                 mounts = yaml.safe_load((ROOT / 'compose' / f'{host}.yml').read_text())['services']['nginx']['volumes']
                 selected = [v for v in mounts if isinstance(v, dict) and v.get('target') == '/etc/nginx/conf.d']
