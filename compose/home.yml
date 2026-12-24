@@ -570,19 +570,12 @@ services:
     command:
     - --config=/etc/otelcol/config.yaml
     ports:
-    - 100.69.166.78:14318:4318
     - 100.69.166.78:14328:4319
     - 100.69.166.78:18888:8888
     volumes:
     - type: bind
       source: ./observability/gateway.yaml
       target: /etc/otelcol/config.yaml
-      read_only: true
-      bind:
-        create_host_path: false
-    - type: bind
-      source: /opt/configs/observability/secrets
-      target: /run/observability
       read_only: true
       bind:
         create_host_path: false

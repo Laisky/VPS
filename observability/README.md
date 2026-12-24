@@ -1,3 +1,5 @@
+> For the final TLS retirement, see [telemetry TLS retirement](telemetry-tls-retirement.md). The additive procedures below describe the earlier transition and rollback only.
+
 # Non-home release and isolated qualification compatibility inputs
 
 Production home uses only `../home-docker-compose.yml`, with every service defined

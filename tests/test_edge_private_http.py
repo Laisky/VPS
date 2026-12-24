@@ -18,6 +18,9 @@ class EdgePrivateTest(unittest.TestCase):
         expected = copy.deepcopy(old)
         otlp = expected["settings"]["otlp"]
         otlp["private_http_listen_addr"] = "172.19.255.250:4319"
+        otlp["listen_addr"] = "127.0.0.1:0"
+        del otlp["tls_cert_file"]
+        del otlp["tls_key_file"]
         dest = otlp["destinations"][0]
         self.assertEqual(dest["id"], "home-observability-v1")
         for signal in ("logs", "metrics", "traces"):
@@ -38,10 +41,10 @@ class EdgePrivateTest(unittest.TestCase):
             "GO_FLUENTD_HOME_TOKEN": "$"+"{VPS_RESOLVED_GO_FLUENTD_HOME_TOKEN:?Resolve existing Home gateway token using op run}",
             "NO_PROXY": "100.69.166.78",
         })
-        edge["ports"] = ["100.122.41.16:14319:4318", "100.122.41.16:18088:8080"]
+        edge["ports"] = ["100.122.41.16:18088:8080"]
+        edge.pop("extra_hosts",None)
         edge["volumes"] = [
             {"type": "bind", "source": "./edge-private.json", "target": "/etc/edge.json", "read_only": True, "bind": {"create_host_path": False}},
-            {"type": "bind", "source": "/opt/configs/observability/secrets", "target": "/run/observability", "read_only": True, "bind": {"create_host_path": False}},
             {"type": "bind", "source": "/home/laisky/observability-state/task20261017-07-active/edge-live", "target": "/state", "bind": {"create_host_path": False}},
         ]
         edge["networks"] = {"default": {}, "vps": {"aliases": ["observability-edge"], "ipv4_address": "172.19.255.250"}}

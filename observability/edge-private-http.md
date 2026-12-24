@@ -1,3 +1,5 @@
+> **Historical additive transition:** final TLS retirement and backward-compatible rollback are specified in [telemetry TLS retirement](telemetry-tls-retirement.md). Do not use this historical procedure to recreate the final configuration.
+
 # B1 edge transition
 
 Home has both authenticated listeners during migration; B1 switches outbound only after Home private TCP14328 is verified end-to-end. The existing edge stays in its original observability-qualification project and original durable WAL. Old HTTPS ingress and metrics remain published on the same B1 Tailnet address. A second **unpublished** HTTP listener joins the existing application-only vps_default bridge, a fixed private address 172.19.255.250 and alias observability-edge. The same native receiver, bearer, queue, destination identity and resource limits serve both. No new host port, external listener, or public Nginx change.
