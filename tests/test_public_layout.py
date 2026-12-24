@@ -1,8 +1,12 @@
 """Canonical layout preserves the original Compose entrypoints and native models."""
+import io
 import json
 import os
 from pathlib import Path
 import subprocess
+import tarfile
+import tempfile
+import uuid
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,6 +37,65 @@ class PublicLayoutTests(unittest.TestCase):
                 new = render(['--project-directory', str(ROOT), '-f', str(canonical)])
                 # Avoid emitting complete Compose models in a failed assertion.
                 self.assertTrue(old == new, f'Compose path/model mismatch: {host}')
+
+    def test_canonical_docker_build_context_aliases(self):
+        apps = ('arweave', 'ci', 'ego', 'gargantua', 'puppeteer', 'ramjet',
+                'shadowsocks-rss', 'shadowsocks', 'tengine', 'trojan-go')
+        for app in apps:
+            with self.subTest(app=app):
+                old = ROOT / app
+                new = ROOT / 'docker' / app
+                self.assertTrue(old.is_symlink(), 'legacy context must remain a relative directory alias')
+                self.assertEqual(os.readlink(old), f'docker/{app}')
+                self.assertTrue(new.is_dir() and not new.is_symlink())
+                self.assertTrue(any('Dockerfile' in f.name for f in new.rglob('*') if f.is_file()))
+
+    @unittest.skipUnless(os.environ.get('VPS_DOCKER_LAYOUT_TEST') == '1',
+                         'opt-in isolated native Docker build-context proof')
+    def test_directory_alias_preserves_native_build_and_ignore(self):
+        # Do not use a real app image or external base: scratch isolates this
+        # compatibility test from registries and application dependencies.
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            original = root / 'app'
+            original.mkdir()
+            (original / 'payload.txt').write_text('fixture\n')
+            (original / 'excluded.txt').write_text('private fixture\n')
+            (original / 'Dockerfile').write_text('FROM scratch\nCOPY . /fixture/\n')
+            (original / 'Dockerfile.dockerignore').write_text('excluded.txt\n')
+            prefix = 'vps-layout-contract-' + uuid.uuid4().hex[:12]
+            tags = [f'{prefix}:{name}' for name in ('baseline', 'alias', 'canonical')]
+
+            def docker(*args, check=True):
+                result = subprocess.run(['docker', *args], cwd=root,
+                                        capture_output=True, timeout=90)
+                if check:
+                    self.assertEqual(result.returncode, 0, f'isolated docker {args[0]} failed')
+                return result.stdout
+
+            def render(tag, context):
+                docker('build', '--network', 'none', '-t', tag, context)
+                image = json.loads(docker('image', 'inspect', tag))[0]
+                container = docker('create', tag, '/not-executed').decode().strip()
+                try:
+                    with tarfile.open(fileobj=io.BytesIO(docker('export', container))) as archive:
+                        paths = set(archive.getnames())
+                    self.assertIn('fixture/payload.txt', paths)
+                    self.assertNotIn('fixture/excluded.txt', paths)
+                finally:
+                    docker('rm', container, check=False)
+                return image['RootFS']['Layers']
+
+            try:
+                old = render(tags[0], 'app')
+                (root / 'docker').mkdir()
+                original.rename(root / 'docker/app')
+                original.symlink_to('docker/app', target_is_directory=True)
+                self.assertEqual(old, render(tags[1], 'app'))
+                self.assertEqual(old, render(tags[2], 'docker/app'))
+            finally:
+                for tag in tags:
+                    docker('image', 'rm', tag, check=False)
 
     def test_canonical_manifests_retain_legacy_aliases(self):
         specs = [('compose-env', '.txt', 'env-files.txt', ('b1', 'dev', 'fs', 'home')),

@@ -18,6 +18,8 @@ Never reset a live Compose file to work around validation.
 - `configs/<host>/env-files.txt`: explicit vault-reference env file list.
 - `configs/<host>/files.json`: explicit native file materialization manifest,
   where needed. App-specific templates belong below that host directory.
+- `docker/<app>/`: canonical pure image build contexts, with original context
+  directories retained as relative aliases.
 - `scripts/`, `tests/`, and `docs/`: deployment entrypoints and validation.
 
 The previous root `<host>-docker-compose.yml`, `compose-env/<host>.txt`, and
@@ -33,9 +35,12 @@ docker compose -p vps --project-directory "$PWD" -f compose/b1.yml \
   config --no-interpolate --no-env-resolution --quiet
 ```
 
-Use the vault-aware launcher for normal deployment. Existing application
-Dockerfile build contexts and remaining legacy config references stay in
-place until their own compatibility and live migration checks pass.
+Use the vault-aware launcher for normal deployment. Pure image build contexts have moved as complete directories, rather than
+individual Dockerfile symlinks (which native BuildKit cannot reliably load
+from outside a context). Old context commands remain valid; files and
+build inputs are unchanged. Build contexts mixed with runtime configs and
+Derper’s specialized root-context ignore rules stay in place until their
+own compatibility and live migration checks pass.
 
 ## Standard vault-aware Compose launcher
 
