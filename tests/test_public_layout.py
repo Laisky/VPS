@@ -65,6 +65,10 @@ class PublicLayoutTests(unittest.TestCase):
             'minio/home.env': 'configs/home/minio/credentials.env',
             'minio/required.env': 'configs/common/minio/required.env',
             'broadcastchannel/b1.env': 'configs/b1/broadcastchannel/runtime.env',
+            'graphql/b1.env': 'configs/b1/graphql/credentials.env',
+            'graphql/b1-required.env': 'configs/b1/graphql/runtime.env',
+            'redis/b1.conf': 'configs/b1/redis/redis.conf',
+            'haproxy/b1.cfg': 'configs/b1/haproxy/haproxy.cfg',
         }
         for legacy, canonical in paths.items():
             with self.subTest(path=legacy):

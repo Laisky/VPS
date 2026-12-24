@@ -5,4 +5,4 @@ configs/b1/haproxy/credentials.env
 glider/b1.env
 configs/b1/pccs/credentials.env
 configs/common/go-ramjet/credentials.env
-graphql/b1.env
+configs/b1/graphql/credentials.env
