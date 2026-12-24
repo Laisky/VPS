@@ -6,14 +6,41 @@ existing host configuration, including `bind.create_host_path: false`.
 Do not remove that safeguard or convert its mount to short syntax: a missing
 config file must fail rather than silently become an empty directory.
 
-Existing configuration belongs under `/opt/configs`. Preserve host-local
-changes and inspect `git status` before updating either checkout. Never reset a
-live Compose file to the repository version to work around validation.
+New public configuration templates belong in `configs/<host>/<app>/` (or
+`configs/common/<app>/` for identical shared settings). The legacy private
+`/opt/configs` paths remain only for services not yet migrated. Preserve
+host-local changes and inspect `git status` before updating either checkout.
+Never reset a live Compose file to work around validation.
+
+## Repository layout
+
+- `compose/<host>.yml`: canonical host Compose definitions.
+- `configs/<host>/env-files.txt`: explicit vault-reference env file list.
+- `configs/<host>/files.json`: explicit native file materialization manifest,
+  where needed. App-specific templates belong below that host directory.
+- `scripts/`, `tests/`, and `docs/`: deployment entrypoints and validation.
+
+The previous root `<host>-docker-compose.yml`, `compose-env/<host>.txt`, and
+`compose-files/<host>.json` names are relative compatibility symlinks, not
+independent copies. Existing callers and the vault-aware launcher keep their
+current entrypoints while deployment scripts are migrated. Never remove or
+recreate containers just because these tracked files moved. Preserve the
+repository root as Compose's project directory. A read-only diagnostic using
+the canonical path, without resolving credentials, is:
+
+```sh
+docker compose -p vps --project-directory "$PWD" -f compose/b1.yml \
+  config --no-interpolate --no-env-resolution --quiet
+```
+
+Use the vault-aware launcher for normal deployment. Existing application
+Dockerfile build contexts and remaining legacy config references stay in
+place until their own compatibility and live migration checks pass.
 
 ## Standard vault-aware Compose launcher
 
 `./scripts/vps-compose <host> <compose args>` is the standard for dev, b1,
-home and fs. It uses the explicit tracked `compose-env/<host>.txt` manifest,
+home and fs. It uses the canonical `configs/<host>/env-files.txt` manifest through its stable legacy alias,
 the host's individual 1Password service account and the shared fail-closed
 preflight. Add new service reference files to that host manifest; commands
 do not change. It preserves the project name `vps` and host Compose path.
@@ -24,7 +51,7 @@ underscore-named service. Never pass unresolved op references to Docker.
 
 For native file-only consumers, run `./scripts/vps-compose <host> prepare-files`
 explicitly before the initial migration. It reads the host's
-`compose-files/<host>.json` manifest and creates exact, owner-controlled
+`configs/<host>/files.json` manifest through its stable legacy alias and creates exact, owner-controlled
 durable files under `/var/lib/vps/credentials` so Docker restarts also work
 without Git or a live vault session. Existing files are never silently
 replaced; ordinary Compose commands do not write secret files. See
@@ -156,22 +183,22 @@ Ports 8787 and 8788 bind only to this host's Tailscale IPv4, `100.75.198.70`.
 Run from this directory:
 
 ```sh
-docker compose -p vps -f dev-docker-compose.yml up -d postgres artex
-docker compose -p vps -f dev-docker-compose.yml ps
-docker compose -p vps -f dev-docker-compose.yml logs --tail=100 artex
+./scripts/vps-compose dev up -d postgres artex
+./scripts/vps-compose dev ps
+./scripts/vps-compose dev logs --tail=100 artex
 ```
 
 After editing `/opt/configs/env/dev/artex.env`:
 
 ```sh
-docker compose -p vps -f dev-docker-compose.yml up -d --no-deps --force-recreate artex
+./scripts/vps-compose dev up -d --no-deps --force-recreate artex
 ```
 
 After editing source code:
 
 ```sh
-docker compose -p vps -f dev-docker-compose.yml build artex
-docker compose -p vps -f dev-docker-compose.yml up -d --no-deps artex
+./scripts/vps-compose dev build artex
+./scripts/vps-compose dev up -d --no-deps artex
 ```
 
 Use this unified project for the dev host. Do not start the standalone ARTEX

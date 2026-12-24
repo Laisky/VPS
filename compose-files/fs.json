@@ -1,14 +1,1 @@
-{
-  "files": [
-    {
-      "path": "tls/cloudflare/laisky.com.crt",
-      "reference": "op://configs/v4tzhkyd54gg4i4bhouvt45c4i/s5ncl75nrkafvt2ma7lt4rpe6i",
-      "mode": "0644"
-    },
-    {
-      "path": "tls/cloudflare/laisky.com.key",
-      "reference": "op://configs/v4tzhkyd54gg4i4bhouvt45c4i/u4g4jnvdofco32iyhihkq4sod4",
-      "mode": "0600"
-    }
-  ]
-}
+../configs/fs/files.json
