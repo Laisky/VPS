@@ -1,0 +1,93 @@
+{
+  "derper": {
+    "sysctls": {
+      "net.mptcp.enabled": "0"
+    },
+    "image": "ppcelery/derper:latest",
+    "restart": "unless-stopped",
+    "environment": {
+      "ADDR": "b1.laisky.com"
+    },
+    "logging": {
+      "driver": "json-file",
+      "options": {
+        "max-size": "50m"
+      }
+    },
+    "dns": [
+      "1.1.1.1",
+      "8.8.8.8"
+    ],
+    "volumes": [
+      {
+        "type": "bind",
+        "source": "/opt/configs/derper/b1/derper.conf",
+        "target": "/home/laisky/derper.conf",
+        "read_only": true,
+        "bind": {
+          "create_host_path": false
+        }
+      },
+      "/opt/configs/swag/b1/etc/letsencrypt/live/laisky.com:/etc/letsencrypt/live/laisky.com:ro",
+      "/opt/configs/swag/b1/etc/letsencrypt/archive/laisky.com:/etc/letsencrypt/archive/laisky.com:ro"
+    ],
+    "ports": [
+      "3478:3478/udp",
+      "12444:12444"
+    ],
+    "entrypoint": [
+      "/bin/sh",
+      "-ec",
+      "mkdir -p /run/derper-certs\nln -sfn /etc/letsencrypt/live/laisky.com/fullchain.pem /run/derper-certs/b1.laisky.com.crt\nln -sfn /etc/letsencrypt/live/laisky.com/privkey.pem /run/derper-certs/b1.laisky.com.key\nexec /app/derper -c=/home/laisky/derper.conf --hostname=b1.laisky.com -a :12444 -stun -certdir=/run/derper-certs -certmode=manual\n"
+    ]
+  },
+  "trojan-go": {
+    "sysctls": {
+      "net.mptcp.enabled": "0"
+    },
+    "image": "ppcelery/trojan-go:latest",
+    "restart": "unless-stopped",
+    "dns": [
+      "1.1.1.1",
+      "8.8.8.8"
+    ],
+    "ports": [
+      "23443:23443"
+    ],
+    "logging": {
+      "driver": "json-file",
+      "options": {
+        "max-size": "50m"
+      }
+    },
+    "volumes": [
+      "/opt/configs/swag/b1/etc/letsencrypt:/etc/letsencrypt:ro",
+      "/opt/configs/trojan-go/b1:/etc/torjan-go/config:ro"
+    ],
+    "command": "/etc/torjan-go/config/server.json"
+  },
+  "hysteria": {
+    "image": "tobyxdd/hysteria",
+    "restart": "always",
+    "logging": {
+      "driver": "json-file",
+      "options": {
+        "max-size": "50m"
+      }
+    },
+    "dns": [
+      "1.1.1.1",
+      "8.8.8.8"
+    ],
+    "network_mode": "host",
+    "volumes": [
+      "/opt/configs/hysteria/b1/server.yaml:/etc/hysteria/server.yaml:ro",
+      "/opt/configs/swag/b1/etc/letsencrypt:/etc/letsencrypt:ro"
+    ],
+    "command": [
+      "server",
+      "-c",
+      "/etc/hysteria/server.yaml"
+    ]
+  }
+}

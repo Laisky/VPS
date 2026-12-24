@@ -74,6 +74,23 @@ print(json.dumps({"docker": sys.argv[1:], "resolved": os.getenv("VPS_RESOLVED_FI
                 self.assertEqual(first["cwd"], str(root))
                 self.assertEqual(last["resolved"], "synthetic")
                 self.assertIsNone(last["raw"])
+            # The compound mode preserves arbitrary literal arguments and
+            # resolves the same manifest exactly once before running argv.
+            result = subprocess.run([str(root / "scripts/vps-compose"), "b1",
+                                     "exec-with-env", "docker", "fixture", "$literal", "space here"],
+                                    cwd=home, env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0)
+            first, last = [json.loads(line) for line in result.stdout.splitlines()]
+            paths = (root / "compose-env/b1.txt").read_text().splitlines()
+            self.assertEqual(first["op"], ["run", *["--env-file=./" + x for x in paths], "--",
+                                           "./scripts/vault-compose-env.py", "docker", "fixture", "$literal", "space here"])
+            self.assertEqual(last["docker"], ["fixture", "$literal", "space here"])
+            self.assertEqual(last["resolved"], "synthetic")
+            self.assertIsNone(last["raw"])
+            bad = subprocess.run([str(root / "scripts/vps-compose"), "b1", "exec-with-env"],
+                                 env=env, capture_output=True, text=True)
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertEqual(bad.stdout, "")
             # Missing reference fails before calling op or Docker.
             (root / "configs/home/minio/credentials.env").unlink()
             fail = subprocess.run([str(root / "scripts/vps-compose"), "home", "config"],

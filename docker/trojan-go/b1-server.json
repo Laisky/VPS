@@ -1,0 +1,21 @@
+{
+  "run_type": "server",
+  "local_addr": "0.0.0.0",
+  "local_port": 23443,
+  "remote_addr": "example.com",
+  "remote_port": 80,
+  "password": [
+    "op://configs/b2qclca6n3trj7sjd5zsfbecvm/7itety7ru3exqsdxzkteorxh7i",
+    "op://configs/chyp7ilgmyaxshb3jiedgojpni/pheiapuyqrxwnvfeelivhvryfe"
+  ],
+  "mux": {
+    "enabled": true,
+    "concurrency": 8,
+    "idle_timeout": 60
+  },
+  "ssl": {
+    "cert": "/etc/letsencrypt/live/laisky.com/fullchain.pem",
+    "key": "/etc/letsencrypt/live/laisky.com/privkey.pem",
+    "sni": "b1.laisky.com"
+  }
+}

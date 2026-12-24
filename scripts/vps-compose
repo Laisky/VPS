@@ -3,7 +3,7 @@
 set -euo pipefail
 
 if [[ $# -lt 2 ]]; then
-  echo "Usage: scripts/vps-compose {dev|b1|home|fs} <compose arguments>" >&2
+  echo "Usage: scripts/vps-compose {dev|b1|home|fs} <compose arguments|exec-with-env command ...>" >&2
   exit 2
 fi
 host="$1"
@@ -20,6 +20,19 @@ if [[ "${1:-}" == prepare-files ]]; then
   [[ $# -eq 1 ]] || { echo "prepare-files takes no additional arguments" >&2; exit 2; }
   exec ./scripts/vps-materialize.py "$host"
 fi
+# A guarded compound deployment may need one resolved environment for both
+# preflight and recreate. Preserve argv; never evaluate a shell expression here.
+if [[ "${1:-}" == exec-with-env ]]; then
+  shift
+  if [[ $# -eq 0 ]]; then
+    echo "exec-with-env requires a command" >&2
+    exit 2
+  fi
+  command=("$@")
+else
+  command=(docker compose -p vps -f "$host-docker-compose.yml" "$@")
+fi
+
 manifest="compose-env/$host.txt"
 if [[ ! -f "$manifest" ]]; then
   echo "Missing host credential reference manifest: $manifest" >&2
@@ -47,4 +60,4 @@ else
   op="$(command -v op)" || { echo "1Password CLI is required" >&2; exit 2; }
 fi
 exec "$op" run "${refs[@]}" -- ./scripts/vault-compose-env.py \
-  docker compose -p vps -f "$host-docker-compose.yml" "$@"
+  "${command[@]}"

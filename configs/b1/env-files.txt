@@ -6,3 +6,4 @@ glider/b1.env
 configs/b1/pccs/credentials.env
 configs/common/go-ramjet/credentials.env
 configs/b1/graphql/credentials.env
+observability/b1-edge.env
