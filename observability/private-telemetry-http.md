@@ -1,3 +1,5 @@
+> **Historical additive transition:** final TLS retirement and backward-compatible rollback are specified in [telemetry TLS retirement](telemetry-tls-retirement.md). Do not use this historical procedure to recreate the final configuration.
+
 # Private telemetry HTTP transition (Home receiver phase)
 
 The Tailnet is the transport security boundary. The existing Home gateway

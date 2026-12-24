@@ -1,1 +1,1 @@
-postgre/dev.env
+../configs/dev/env-files.txt

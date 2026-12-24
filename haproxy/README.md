@@ -6,8 +6,8 @@ in the `configs` vault and HAProxy expands them natively. The required
 envfile stops selected creation if any backend input is missing.
 
 ```sh
-op run --env-file=./haproxy/b1.env -- ./scripts/vault-compose-env.py docker compose -p vps -f b1-docker-compose.yml --dry-run create haproxy
-op run --env-file=./haproxy/b1.env -- ./scripts/vault-compose-env.py docker compose -p vps -f b1-docker-compose.yml up -d --no-deps haproxy
+./scripts/vps-compose b1 --dry-run create haproxy
+./scripts/vps-compose b1 up -d --no-deps haproxy
 ```
 
 Resolve op references only through `op run`, then the shared

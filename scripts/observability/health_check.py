@@ -95,7 +95,7 @@ def edge_recovery_ready():
 
 
 
-def checks():
+def checks(retired_tls=()):
     """Collect fixed reason codes only; never echo caught endpoint responses."""
     out = {"checked_at_unix": time.time(), "checks": {}, "failures": []}
     probes = {
@@ -125,6 +125,12 @@ def checks():
             "max(otelcol_exporter_queue_size/otelcol_exporter_queue_capacity)"
         ),
     }
+    # Explicit host-role readiness is an operator-declared post-cutover state.
+    # Continue checking all remaining TLS listeners and both private receivers.
+    for role in retired_tls:
+        if role not in ("edge", "home"):
+            raise ValueError("Unexpected retired TLS role")
+        probes.pop(role + "_tls_remaining_days", None)
     for name, fn in probes.items():
         try:
             value = fn()
@@ -196,11 +202,12 @@ def persist(result):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--persist", action="store_true")
+    p.add_argument("--retired-tls", action="append", choices=("edge", "home"), default=[], help="Skip only a TLS listener independently verified retired")
     a = p.parse_args()
     try:
         if os.getuid() != 1000 or socket.gethostname().split(".")[0] != "b1":
             raise ValueError("Health checker must run on b1 as existing account")
-        result = checks()
+        result = checks(retired_tls=a.retired_tls)
         if a.persist:
             persist(result)
         print(json.dumps(result, sort_keys=True))

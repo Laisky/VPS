@@ -77,7 +77,7 @@ class PCCSVaultTests(unittest.TestCase):
             for src, dst, ro in expected
         ])
         self.assertEqual(old, new)
-        self.assertEqual((ROOT / "compose-env/b1.txt").read_text().splitlines().count("pccs/b1.env"), 1)
+        self.assertEqual((ROOT / "compose-env/b1.txt").read_text().splitlines().count("configs/b1/pccs/credentials.env"), 1)
 
     def test_native_mapping_and_reference_contract(self):
         config = json.loads((ROOT / "pccs/default.json").read_text())

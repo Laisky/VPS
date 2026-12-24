@@ -3,10 +3,10 @@ name: Glider image compatibility
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['glider/**', 'configs/*/glider/**', 'scripts/vault-compose-env.py', '.github/workflows/glider-compatibility.yml']
+    paths: ['glider/**', 'docker/glider/**', 'configs/*/glider/**', 'scripts/vault-compose-env.py', '.github/workflows/glider-compatibility.yml']
   push:
     branches: [master]
-    paths: ['glider/**', 'configs/*/glider/**', 'scripts/vault-compose-env.py', '.github/workflows/glider-compatibility.yml']
+    paths: ['glider/**', 'docker/glider/**', 'configs/*/glider/**', 'scripts/vault-compose-env.py', '.github/workflows/glider-compatibility.yml']
 
 permissions:
   contents: read
@@ -27,8 +27,8 @@ jobs:
         run: |
           docker pull postgres:15-alpine
           docker pull ppcelery/glider@sha256:f2e1588dc733cb6b3ad1f933057bc9c44c7b64ca102a17fe2de5ddd6b270d97a
-          docker build -f glider/Dockerfile -t glider:env-acceptance .
+          docker build -f docker/glider/Dockerfile -t glider:env-acceptance .
       - name: Verify file and env configuration behavior
-        run: python3 glider/test_env_compatibility.py glider:env-acceptance ppcelery/glider@sha256:f2e1588dc733cb6b3ad1f933057bc9c44c7b64ca102a17fe2de5ddd6b270d97a
-      - name: Verify public native template forwarding behavior
-        run: python3 glider/test_public_template_native.py glider:env-acceptance
+        run: python3 docker/glider/test_env_compatibility.py glider:env-acceptance ppcelery/glider@sha256:f2e1588dc733cb6b3ad1f933057bc9c44c7b64ca102a17fe2de5ddd6b270d97a
+      - name: Verify public template native forwarding
+        run: python3 docker/glider/test_public_template_native.py glider:env-acceptance

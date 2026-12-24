@@ -24,6 +24,8 @@ class B1SWAGStateTests(unittest.TestCase):
             for mount in before["unrelated_mounts"]:
                 if name == "nginx" and isinstance(mount, dict) and mount["source"] == "/opt/configs/nginx/www":
                     mount = dict(mount, source="/var/lib/nginx/www")
+                elif name == "nginx" and isinstance(mount, dict) and mount["source"] == "./nginx/b1":
+                    mount = dict(mount, source="./configs/b1/nginx")
                 elif name == "derper" and isinstance(mount, dict) and mount["source"] == "/opt/configs/derper/b1/derper.conf":
                     mount = dict(mount, source="/var/lib/derper/derper.conf")
                 elif name == "trojan-go" and mount == "/opt/configs/trojan-go/b1:/etc/torjan-go/config:ro":

@@ -175,7 +175,7 @@ class B1ContractTests(unittest.TestCase):
         manifest = json.loads((ROOT / 'compose-files/b1.json').read_text())['files']
         self.assertEqual([m for m in manifest if m['path'] == 'observability/edge-token'], [{'path':'observability/edge-token', 'reference':ref, 'mode':'0600'}])
         self.assertEqual((ROOT / 'observability/b1-edge.env').read_text(), f'EDGE_TOKEN={ref}\n')
-        self.assertEqual((ROOT / 'compose-env/b1.txt').read_text().splitlines().count('observability/b1-edge.env'), 1)
+        self.assertEqual((ROOT / 'compose-env/b1.txt').read_text().splitlines().count('configs/b1/one-api/edge.env'), 1)
         rendered = self.render(self.raw, 'oneapi-current', (ROOT / 'observability/one-api.override.yml').read_text())
         service = rendered['services']['oneapi']
         actual = service['environment']

@@ -1,1 +1,1 @@
-minio/fs.env
+../configs/fs/env-files.txt

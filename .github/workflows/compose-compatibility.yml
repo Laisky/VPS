@@ -47,4 +47,6 @@ jobs:
           print(f"YAML syntax OK: {checked} files")
           PY
       - name: Validate Compose behavior contracts
+        env:
+          VPS_DOCKER_LAYOUT_TEST: "1"
         run: python3 -m unittest discover -s tests

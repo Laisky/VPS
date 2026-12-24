@@ -94,3 +94,26 @@ class HealthTests(unittest.TestCase):
         with patch.object(health, "read", return_value={"success": True, "database": "ok"}), patch.object(health, "metric", side_effect=[10, 0]), patch.object(health, "tls", return_value=80), patch.object(health, "private_auth_refused", side_effect=[False, True]), patch.object(health, "edge_recovery_ready", return_value=False):
             result = health.checks()
         self.assertEqual(result["failures"], ["edge_private_auth", "edge_recovery_ready"])
+
+    def test_independent_retirement_preserves_private_health_and_remaining_tls_probe(self):
+        for retired, expected_port in ((["edge"], 14318), (["home"], 14319), (["edge","home"], None)):
+            with self.subTest(retired=retired), patch.object(
+                health, "read", return_value={"success": True, "database": "ok"}
+            ), patch.object(health, "metric", side_effect=[10, 0]), patch.object(
+                health, "tls", return_value=80
+            ) as tls_probe, patch.object(health, "private_auth_refused", return_value=True) as auth:
+                result=health.checks(retired_tls=retired)
+                self.assertTrue(result["passed"])
+                self.assertEqual(auth.call_count,2)
+                self.assertEqual([c.args[1] for c in tls_probe.call_args_list], [] if expected_port is None else [expected_port])
+                for role in retired:
+                    self.assertNotIn(role+"_tls_remaining_days",result["checks"])
+    def test_retired_tls_does_not_skip_private_failure(self):
+        with patch.object(health, "read", return_value={"success": True, "database": "ok"}), patch.object(
+            health, "metric", side_effect=[10, 0]), patch.object(health, "tls") as tls_probe, patch.object(
+            health,"private_auth_refused",side_effect=[False,True]
+        ):
+            result=health.checks(retired_tls=["edge","home"])
+        self.assertFalse(result["passed"])
+        self.assertIn("edge_private_auth",result["failures"])
+        tls_probe.assert_not_called()

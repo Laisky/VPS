@@ -33,7 +33,7 @@ class GraphQLB1EnvContract(unittest.TestCase):
                 self.assertNotRegex(key, r"(?i)(?:SECRET|PASSW|__KEY|__TOKEN|__WALLET)")
         self.assertEqual(set(linked), set(known))
         manifest = (ROOT / "compose-env/b1.txt").read_text().splitlines()
-        self.assertEqual(manifest.count("graphql/b1.env"), 1)
+        self.assertEqual(manifest.count("configs/b1/graphql/credentials.env"), 1)
         model = yaml.safe_load((ROOT / "b1-docker-compose.yml").read_text())
         app = model["services"]["graphql"]
         self.assertEqual(app["env_file"], ["./graphql/b1-required.env"])
