@@ -62,13 +62,16 @@ without production data. Actual port and guard acceptance are separate
 deployment gates.
 
 ## One API final producer
-Keep the original One API TLS override until #652's dual-mode image is ready.
-Only then adopt the private override and canonical edge-token reference,
-after GraphQL/Ramjet's independent cutovers have been accepted. The existing
-One API main-branch workflow automatically builds and recreates only oneapi;
-coordinate the VPS checkout and #652 merge so one planned restart adopts the
-new image and exact private override. Do not recreate with an old image or
-change the running checkout independently of the release plan.
+The dual-mode One API image has already been published and deployed; preserve
+the exact running immutable image, without pulling or rebuilding. Keep the
+original TLS override until the pending GraphQL guarded cutover and both
+prequalified B1/FS Nginx maintenance guards are accepted. This change adds
+exec-with-env to scripts/vps-compose, a file explicitly checked by those
+guards; do not change or bypass the guard. Revalidate current native selected
+models, images, and client/queue health before a future scoped cutover.
+The existing guarded workflow selects oneapi only and retains all source
+config and previous image for rollback. No automatic deployment is intended
+from this VPS source change.
 
 For the release, require exact protected Compose render and edge alias/auth
 preflight (401 without token, 415 empty authenticated POST), preserved SQL,

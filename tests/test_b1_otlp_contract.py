@@ -10,6 +10,8 @@ import unittest
 
 import yaml
 
+from go_ramjet_fixture import add_go_ramjet_synthetic_env
+
 ROOT = Path(__file__).resolve().parents[1]
 ENV_PATHS = {
     'proxy_bbt': ('/opt/configs/tinyproxy/auth.env', './tinyproxy/required.env'),
@@ -72,6 +74,8 @@ class B1ContractTests(unittest.TestCase):
         # historical baseline commits have none.
         glider_present = set(paths) & set(GLIDER_ENV_PATHS)
         allowed_paths = {**ENV_PATHS, **{key: GLIDER_ENV_PATHS[key] for key in glider_present}}
+        if 'graphql' in paths:
+            allowed_paths['graphql'] = ('./graphql/b1-required.env',)
         if 'pccs' in paths:
             allowed_paths['pccs'] = ('./pccs/b1-required.env',)
         if set(paths) != set(allowed_paths):
@@ -90,6 +94,7 @@ class B1ContractTests(unittest.TestCase):
         env = {'PATH': os.environ['PATH'], 'HOME': str(cls.path),
                'COMPOSE_DISABLE_ENV_FILE': '1', 'SESSION_SECRET': 'synthetic-session',
                'SQL_DSN': 'synthetic-dsn', 'LOG_PUSH_TOKEN': 'synthetic-token', 'EDGE_TOKEN': 'synthetic-edge-token'}
+        add_go_ramjet_synthetic_env(model, env)
         args = ['docker', 'compose', '-p', 'b1-contract', '-f', str(compose)]
         if override is not None:
             override_file = cls.path / f'{name}-override.yml'
@@ -131,8 +136,28 @@ class B1ContractTests(unittest.TestCase):
                 previous['environment'].pop(k, None)
             service.pop('extra_hosts', None)
             previous.pop('extra_hosts', None)
+            if name == 'graphql':
+                for candidate in (service, previous):
+                    for key in tuple(candidate['environment']):
+                        if key.startswith('LAISKY_BLOG_GRAPHQL_') or key == 'GOOGLE_APPLICATION_CREDENTIALS':
+                            candidate['environment'].pop(key)
+                    candidate['command'] = ['--config=' if arg.startswith('--config=') else arg for arg in candidate['command']]
+                    candidate['volumes'] = [m for m in candidate['volumes'] if m.get('target') not in ('/etc/laisky-blog-graphql', '/opt/configs/arweave')]
             for candidate in (service, previous):
                 candidate['volumes'] = [m for m in candidate['volumes'] if m.get('target') not in ('/run/observability/edge-token', '/run/observability/ca.crt')]
+            if name == 'go-ramjet':
+                # Normalize only the independently frozen settings migration,
+                # whether the historical comparison is before or after it.
+                for candidate in (service, previous):
+                    candidate['environment'] = {key: value for key, value in candidate['environment'].items()
+                                                if not key.startswith('RAMJET__')}
+                    candidate['volumes'] = [m for m in candidate['volumes']
+                                            if m.get('target') != '/etc/go-ramjet/settings.yml']
+                    command = candidate.get('command', [])
+                    if '-c' in command:
+                        ix = command.index('-c')
+                        if command[ix+1] == '/etc/go-ramjet/settings.yml':
+                            command[ix:ix+2] = ['--config=']
         self.assertEqual(current, base)
 
     def test_oneapi_private_transport_and_token_canonical(self):
