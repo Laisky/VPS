@@ -23,6 +23,14 @@ class GatewayVaultTests(unittest.TestCase):
             self.assertEqual(extra[0]["target"], 4319)
             self.assertEqual(extra[0]["protocol"], "tcp")
             current["ports"].remove(extra[0])
+            old_tls=[p for p in legacy["ports"] if str(p["published"])=="14318"]
+            self.assertEqual(len(old_tls),1)
+            self.assertNotIn(old_tls[0],current["ports"])
+            current["ports"].insert(0,old_tls[0])
+            old_mount=[v for v in legacy["volumes"] if v["target"]=="/run/observability"]
+            self.assertEqual(len(old_mount),1)
+            self.assertFalse(any(v["target"]=="/run/observability" for v in current["volumes"]))
+            current["volumes"].insert(1,old_mount[0])
             config = [v for v in current["volumes"] if v["target"] == "/etc/otelcol/config.yaml"]
             old = [v for v in legacy["volumes"] if v["target"] == "/etc/otelcol/config.yaml"]
             self.assertEqual(len(config), 1)

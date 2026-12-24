@@ -38,7 +38,6 @@
         "--log-level=info"
       ],
       "ports": [
-        "100.122.41.16:14319:4318",
         "100.122.41.16:18088:8080"
       ],
       "volumes": [
@@ -46,15 +45,6 @@
           "type": "bind",
           "source": "./edge-private.json",
           "target": "/etc/edge.json",
-          "read_only": true,
-          "bind": {
-            "create_host_path": false
-          }
-        },
-        {
-          "type": "bind",
-          "source": "/opt/configs/observability/secrets",
-          "target": "/run/observability",
           "read_only": true,
           "bind": {
             "create_host_path": false
@@ -73,9 +63,6 @@
         "/tmp:size=16m,mode=1777"
       ],
       "stop_grace_period": "45s",
-      "extra_hosts": [
-        "home2.snake-carp.ts.net:100.69.166.78"
-      ],
       "networks": {
         "default": {},
         "vps": {
