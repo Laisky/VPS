@@ -153,6 +153,7 @@ services:
 
   go-ramjet:
     image: ppcelery/go-ramjet:latest
+    init: true # Reap orphaned Chromium descendants.
     restart: "always"
     # dns:
     #   - 100.122.41.16
@@ -161,11 +162,17 @@ services:
       options:
         max-size: "10m"
     environment:
+      RAMJET__SERVER: "${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__SERVER:?Resolve Go Ramjet vault manifest first}"
+      RAMJET__LOGGER: "${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__LOGGER:?Resolve Go Ramjet vault manifest first}"
+      RAMJET__EMAIL: "${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__EMAIL:?Resolve Go Ramjet vault manifest first}"
+      RAMJET__OPENAI: "${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__OPENAI:?Resolve Go Ramjet vault manifest first}"
+      RAMJET__REDIS: "${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__REDIS:?Resolve Go Ramjet vault manifest first}"
+      RAMJET__DB: "${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__DB:?Resolve Go Ramjet vault manifest first}"
+      RAMJET__TASKS: "${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__TASKS:?Resolve Go Ramjet vault manifest first}"
+      RAMJET__WEB: "${VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__WEB:?Resolve Go Ramjet vault manifest first}"
       CHROMEDP_SEMA_LIMIT: 6
       # CRAWLER_HTTP_PROXY: http://100.97.189.32:17777
-    volumes:
-      - /opt/configs/go-ramjet/settings.yml:/etc/go-ramjet/settings.yml:ro
-    command: -t heartbeat,ssl-monitor,rss,keyword,gptchat -c /etc/go-ramjet/settings.yml --debug
+    command: -t heartbeat,ssl-monitor,rss,keyword,gptchat --config= --debug
 
   ramjet:
     image: ppcelery/ramjet:latest
@@ -190,7 +197,7 @@ services:
     #   - HTTPS_PROXY=http://100.97.189.32:17777
     #   - NO_PROXY=localhost,127.0.0.1,100.64.0.0/10,192.168.0.0/16,10.0.0.0/8,127.0.0.0/8,snake-carp.ts.net,basebit.me
     env_file:
-      - ./ramjet/home-python-required.env
+      - ./configs/home/ramjet-python/runtime.env
     command: python -m ramjet -t gptchat --debug
 
   # elasticsearch:
