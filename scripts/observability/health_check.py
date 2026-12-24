@@ -18,13 +18,15 @@ from renew_tls import served_address
 
 STATE = Path("/home/laisky/observability-health")
 HOME = "100.69.166.78"
+EDGE = "100.122.41.16"
+EDGE_PRIVATE = "172.19.255.250"
 CA = Path("/opt/configs/observability/secrets/ca.crt")
 SCOPE = 'service_name="one-api",host_name="b1",deployment_environment_name="production"'
 
 
 def read(host, port, path):
     """Fixed metadata-only HTTP paths, no proxy/redirect/auth/body transmission."""
-    if host not in (HOME, "100.122.41.16") or port not in (18428, 23000, 33000):
+    if not ((host, port) in ((HOME, 18428), (HOME, 23000), (EDGE, 33000)) or (host, port, path) == (EDGE, 18088, "/monitor")):
         raise ValueError("Unexpected check endpoint")
     c = http.client.HTTPConnection(host, port, timeout=5)
     try:
@@ -71,6 +73,28 @@ def tls(host, port, dns):
             return round(days, 2)
 
 
+def private_auth_refused(host, port):
+    """Check only the two exact private receivers, sending no credentials or payload."""
+    if (host, port) not in ((EDGE_PRIVATE, 4319), (HOME, 14328)):
+        raise ValueError("Unexpected private receiver")
+    c = http.client.HTTPConnection(host, port, timeout=5)
+    try:
+        c.request("POST", "/v1/logs", body=b"", headers={"Content-Type": "application/json"})
+        return c.getresponse().status == 401
+    finally:
+        c.close()
+
+
+def edge_recovery_ready():
+    """Fail closed on absent or unhealthy journal state."""
+    m = read(EDGE, 18088, "/monitor")
+    capacity = m["otlpStorage"]["capacity"]
+    return (capacity["recovery_ready"] is True
+            and capacity["filesystem_available"] is True
+            and m["otlp"]["quarantinedEnvelopes"] == 0)
+
+
+
 def checks():
     """Collect fixed reason codes only; never echo caught endpoint responses."""
     out = {"checked_at_unix": time.time(), "checks": {}, "failures": []}
@@ -83,6 +107,9 @@ def checks():
             "database"
         )
         == "ok",
+        "edge_private_auth": lambda: private_auth_refused(EDGE_PRIVATE, 4319),
+        "home_private_auth": lambda: private_auth_refused(HOME, 14328),
+        "edge_recovery_ready": edge_recovery_ready,
         "edge_tls_remaining_days": lambda: tls(
             served_address("edge", "observability-qualification"),
             14319,
@@ -103,7 +130,7 @@ def checks():
             value = fn()
             good = (
                 value is True
-                if name in ("business_health", "home_grafana_database")
+                if name in ("business_health", "home_grafana_database", "edge_private_auth", "home_private_auth", "edge_recovery_ready")
                 else (
                     value <= 180
                     if name == "app_metric_age_seconds"

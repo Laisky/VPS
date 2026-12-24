@@ -42,7 +42,12 @@ class TunnelConfigTests(unittest.TestCase):
                 # Cert moves may be independently scheduled; compare the full
                 # currently selected lineage mounts, not credential files.
                 return [m for m in mounts if "/etc/letsencrypt" in str(m)]
-            self.assertEqual(cert_mounts(old_mounts), cert_mounts(new_mounts))
+            self.assertEqual(cert_mounts(new_mounts), [
+                {"type": "bind", "source": f"/var/lib/swag/b1/etc/letsencrypt/{directory}/laisky.com",
+                 "target": f"/etc/letsencrypt/{directory}/laisky.com", "read_only": True,
+                 "bind": {"create_host_path": False}}
+                for directory in ("live", "archive")
+            ])
             self.assertEqual([m for m in new_mounts if m not in cert_mounts(new_mounts)], [
                 {"type": "bind", "source": src, "target": dst, "read_only": True,
                  "bind": {"create_host_path": False}}
