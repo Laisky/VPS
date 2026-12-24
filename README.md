@@ -75,6 +75,39 @@ is authorized. Do not replace those controls with the generic example.
 Database and infrastructure version pins are intentional and are not candidates
 for a blanket `latest` upgrade.
 
+## Go Ramjet configuration migration (B1 and Home)
+
+Go Ramjet must already support explicit environment-only configuration
+(go-config v2.1.0, Go Ramjet PR #132 or later) before adopting these Compose
+changes. The legacy file-based configuration remains supported in the
+application. Do not deploy this Compose version with an older image.
+
+The full human-readable configuration template is tracked in
+[configs/common/go-ramjet/settings.json](configs/common/go-ramjet/settings.json). The accompanying
+[reference manifest](configs/common/go-ramjet/credentials.env) contains only 1Password references
+for individually named sensitive fields. A whole configuration blob is not
+stored in the vault. The launcher resolves only declared whole-leaf
+references and serializes typed JSON without text substitution, so quotes,
+dollars, newlines and structured values survive. The verified current B1 and
+Home configurations are identical,
+including the existing encrypted PostgreSQL backup configuration (preserving
+its explicit empty password). Both hosts use one template. The existing B1
+private telemetry settings are unchanged.
+
+Validate the full model with the normal vault-aware launcher using
+`config --quiet`. Do not print resolved values. Before recreation, validate the
+exact already-qualified immutable application image with its native
+`--check-config` path in a disposable no-network container, including the
+effective environment only. Preserve the existing task flags, mounts, image,
+network and logging configuration. Recreate only Go Ramjet on one host at a
+time after confirming the correct image supports environment-only mode; check
+health and task initialization before moving to the other host. Do not pull
+an unrelated moving image tag during this configuration-only cutover.
+Retain the original protected YAML and immutable previous image until the
+migration has been accepted. If native preflight, health or parity fails,
+keep or restore the previous file-based service. Do not delete configuration
+files or old vault references as part of this change.
+
 ## Home machine
 
 Home MinIO and Grafana now read credentials from 1Password through the tracked
