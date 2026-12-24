@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import stat
 from pathlib import Path
 import subprocess
 import tarfile
@@ -224,12 +225,29 @@ class PublicLayoutTests(unittest.TestCase):
                     self.assertEqual(args[-1], str(ROOT))
 
     def test_live_whole_directory_binds_remain_real_directories(self):
-        # Until the separately guarded directory-bind migration, a source-only
-        # FF must not empty an old mounted inode by replacing it with a symlink.
+        # During the staged cutover the original mounted inode remains intact.
+        # Exact bytes/modes and complete contents must match canonical source.
         for host in ('b1', 'fs'):
-            d = ROOT / 'nginx' / host
-            self.assertTrue(d.is_dir() and not d.is_symlink())
-            self.assertTrue(any(d.glob('*.conf')))
+            with self.subTest(host=host):
+                old = ROOT / 'nginx' / host
+                new = ROOT / 'configs' / host / 'nginx'
+                def inventory(d):
+                    self.assertTrue(d.is_dir() and not d.is_symlink())
+                    rows = {}
+                    for p in d.rglob('*'):
+                        if '__pycache__' in p.parts:
+                            continue
+                        self.assertTrue(p.is_file() and not p.is_symlink())
+                        rows[str(p.relative_to(d))] = (p.read_bytes(), stat.S_IMODE(p.stat().st_mode))
+                    return rows
+                self.assertTrue(any(old.glob('*.conf')))
+                self.assertEqual(inventory(old), inventory(new))
+                import yaml
+                mounts = yaml.safe_load((ROOT / 'compose' / f'{host}.yml').read_text())['services']['nginx']['volumes']
+                selected = [v for v in mounts if isinstance(v, dict) and v.get('target') == '/etc/nginx/conf.d']
+                self.assertEqual(selected, [{'type': 'bind', 'source': f'./configs/{host}/nginx',
+                                             'target': '/etc/nginx/conf.d', 'read_only': True,
+                                             'bind': {'create_host_path': False}}])
 
     def test_canonical_manifests_retain_legacy_aliases(self):
         specs = [('compose-env', '.txt', 'env-files.txt', ('b1', 'dev', 'fs', 'home')),

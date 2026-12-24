@@ -58,7 +58,7 @@ services:
       - /var/log:/var/log
       - /var/lib/nginx/cache/s3:/var/lib/nginx/cache/s3
       - type: bind
-        source: ./nginx/fs
+        source: ./configs/fs/nginx
         target: /etc/nginx/conf.d
         read_only: true
         bind:
