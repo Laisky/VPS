@@ -1,1 +1,1 @@
-postgre/dev.env
+configs/dev/postgre/credentials.env

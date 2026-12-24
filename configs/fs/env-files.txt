@@ -1,1 +1,1 @@
-minio/fs.env
+configs/fs/minio/credentials.env

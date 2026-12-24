@@ -50,6 +50,36 @@ class PublicLayoutTests(unittest.TestCase):
                 self.assertTrue(new.is_dir() and not new.is_symlink())
                 self.assertTrue(any('Dockerfile' in f.name for f in new.rglob('*') if f.is_file()))
 
+    def test_stable_app_configs_have_one_canonical_source(self):
+        paths = {
+            'postgre/b1.env': 'configs/b1/postgre/credentials.env',
+            'postgre/dev.env': 'configs/dev/postgre/credentials.env',
+            'postgre/required.env': 'configs/common/postgre/required.env',
+            'tinyproxy/b1.env': 'configs/b1/tinyproxy/credentials.env',
+            'tinyproxy/required.env': 'configs/b1/tinyproxy/required.env',
+            'haproxy/b1.env': 'configs/b1/haproxy/credentials.env',
+            'haproxy/required.env': 'configs/b1/haproxy/required.env',
+            'pccs/b1.env': 'configs/b1/pccs/credentials.env',
+            'pccs/b1-required.env': 'configs/b1/pccs/required.env',
+            'minio/fs.env': 'configs/fs/minio/credentials.env',
+            'minio/home.env': 'configs/home/minio/credentials.env',
+            'minio/required.env': 'configs/common/minio/required.env',
+            'broadcastchannel/b1.env': 'configs/b1/broadcastchannel/runtime.env',
+        }
+        for legacy, canonical in paths.items():
+            with self.subTest(path=legacy):
+                old, new = ROOT / legacy, ROOT / canonical
+                self.assertTrue(old.is_symlink())
+                self.assertEqual(old.resolve(), new.resolve())
+                self.assertTrue(new.is_file() and not new.is_symlink())
+                self.assertTrue(old.read_bytes() == new.read_bytes())
+        for host in ('b1', 'dev', 'fs', 'home'):
+            entries = (ROOT / 'configs' / host / 'env-files.txt').read_text().splitlines()
+            for legacy, canonical in paths.items():
+                if canonical.startswith(f'configs/{host}/') and canonical.endswith('/credentials.env'):
+                    self.assertIn(canonical, entries)
+                    self.assertNotIn(legacy, entries)
+
     @unittest.skipUnless(os.environ.get('VPS_DOCKER_LAYOUT_TEST') == '1',
                          'opt-in isolated native Docker build-context proof')
     def test_directory_alias_preserves_native_build_and_ignore(self):

@@ -1,4 +1,4 @@
-minio/home.env
+configs/home/minio/credentials.env
 observability/home-grafana.env
 observability/home-legacy-collector.env
 observability/home-gateway.env
