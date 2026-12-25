@@ -5,6 +5,7 @@ import gzip
 import http.client
 import http.server
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -13,7 +14,7 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-NGINX = "nginx:1.30.8"
+NGINX = os.environ.get("VPS_INGRESS_TEST_NGINX", "nginx:1.30.8")
 COLLECTOR = "otel/opentelemetry-collector-contrib:0.161.0"
 TOKEN = "synthetic-ingress-token"
 SECRETS = ["query-secret", "agent-secret", "auth-secret", "referrer-secret", "path-secret"]
