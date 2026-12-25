@@ -44,6 +44,8 @@ class HomePrivateHTTPTests(unittest.TestCase):
         after["volumes"].insert(1,before["volumes"][1])
         self.assertEqual(after["volumes"][0]["source"],"./configs/home/observability/gateway.yaml")
         after["volumes"][0]["source"]=before["volumes"][0]["source"]
+        self.assertEqual(after["env_file"], ["./configs/home/observability/gateway-required.env"])
+        after["env_file"] = before["env_file"]
         self.assertEqual(before,after)
 
 
