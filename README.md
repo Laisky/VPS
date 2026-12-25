@@ -6,14 +6,54 @@ existing host configuration, including `bind.create_host_path: false`.
 Do not remove that safeguard or convert its mount to short syntax: a missing
 config file must fail rather than silently become an empty directory.
 
-Existing configuration belongs under `/opt/configs`. Preserve host-local
-changes and inspect `git status` before updating either checkout. Never reset a
-live Compose file to the repository version to work around validation.
+New public configuration templates belong in `configs/<host>/<app>/` (or
+`configs/common/<app>/` for identical shared settings). The legacy private
+`/opt/configs` paths remain only for services not yet migrated. Preserve
+host-local changes and inspect `git status` before updating either checkout.
+Never reset a live Compose file to work around validation.
+
+## Repository layout
+
+- `compose/<host>.yml`: canonical host Compose definitions.
+- `configs/<host>/env-files.txt`: explicit vault-reference env file list.
+- `configs/<host>/files.json`: explicit native file materialization manifest,
+  where needed. App-specific templates belong below that host directory.
+- `docker/<app>/`: canonical image build contexts, with original context
+  directories retained as relative aliases.
+- `scripts/`, `tests/`, and `docs/`: deployment entrypoints and validation.
+
+The previous root `<host>-docker-compose.yml`, `compose-env/<host>.txt`, and
+`compose-files/<host>.json` names are relative compatibility symlinks, not
+independent copies. Existing callers and the vault-aware launcher keep their
+current entrypoints while deployment scripts are migrated. Never remove or
+recreate containers just because these tracked files moved. Preserve the
+repository root as Compose's project directory. A read-only diagnostic using
+the canonical path, without resolving credentials, is:
+
+```sh
+docker compose -p vps --project-directory "$PWD" -f compose/b1.yml \
+  config --no-interpolate --no-env-resolution --quiet
+```
+
+Use the vault-aware launcher for normal deployment. Pure image build contexts have moved as complete directories, rather than
+individual Dockerfile symlinks (which native BuildKit cannot reliably load
+from outside a context). Old context commands remain valid; files and
+build inputs are unchanged. Stable mixed PostgreSQL, PCCS and Tinyproxy contexts also retain their old
+paths while public app configuration has its own canonical source. The specialized Derper and Glider builds retain their root-context commands;
+COPY sources are now canonical and Derper's explicit ignore allowlist still
+excludes unrelated content. Glider's pending service migration is separate;
+its legacy config references remain available. One API overlays belong under
+`compose/overlays/b1/`, and tunnel JSON materialization points directly to
+canonical files, not their compatibility symlinks.
+
+See [live directory cutover plan](docs/canonical-layout-final-wave.md) before
+any future Nginx directory move. The current layout intentionally keeps both
+whole-directory live binds unchanged.
 
 ## Standard vault-aware Compose launcher
 
 `./scripts/vps-compose <host> <compose args>` is the standard for dev, b1,
-home and fs. It uses the explicit tracked `compose-env/<host>.txt` manifest,
+home and fs. It uses the canonical `configs/<host>/env-files.txt` manifest through its stable legacy alias,
 the host's individual 1Password service account and the shared fail-closed
 preflight. Add new service reference files to that host manifest; commands
 do not change. It preserves the project name `vps` and host Compose path.
@@ -24,7 +64,7 @@ underscore-named service. Never pass unresolved op references to Docker.
 
 For native file-only consumers, run `./scripts/vps-compose <host> prepare-files`
 explicitly before the initial migration. It reads the host's
-`compose-files/<host>.json` manifest and creates exact, owner-controlled
+`configs/<host>/files.json` manifest through its stable legacy alias and creates exact, owner-controlled
 durable files under `/var/lib/vps/credentials` so Docker restarts also work
 without Git or a live vault session. Existing files are never silently
 replaced; ordinary Compose commands do not write secret files. See
@@ -75,6 +115,39 @@ is authorized. Do not replace those controls with the generic example.
 Database and infrastructure version pins are intentional and are not candidates
 for a blanket `latest` upgrade.
 
+## Go Ramjet configuration migration (B1 and Home)
+
+Go Ramjet must already support explicit environment-only configuration
+(go-config v2.1.0, Go Ramjet PR #132 or later) before adopting these Compose
+changes. The legacy file-based configuration remains supported in the
+application. Do not deploy this Compose version with an older image.
+
+The full human-readable configuration template is tracked in
+[configs/common/go-ramjet/settings.json](configs/common/go-ramjet/settings.json). The accompanying
+[reference manifest](configs/common/go-ramjet/credentials.env) contains only 1Password references
+for individually named sensitive fields. A whole configuration blob is not
+stored in the vault. The launcher resolves only declared whole-leaf
+references and serializes typed JSON without text substitution, so quotes,
+dollars, newlines and structured values survive. The verified current B1 and
+Home configurations are identical,
+including the existing encrypted PostgreSQL backup configuration (preserving
+its explicit empty password). Both hosts use one template. The existing B1
+private telemetry settings are unchanged.
+
+Validate the full model with the normal vault-aware launcher using
+`config --quiet`. Do not print resolved values. Before recreation, validate the
+exact already-qualified immutable application image with its native
+`--check-config` path in a disposable no-network container, including the
+effective environment only. Preserve the existing task flags, mounts, image,
+network and logging configuration. Recreate only Go Ramjet on one host at a
+time after confirming the correct image supports environment-only mode; check
+health and task initialization before moving to the other host. Do not pull
+an unrelated moving image tag during this configuration-only cutover.
+Retain the original protected YAML and immutable previous image until the
+migration has been accepted. If native preflight, health or parity fails,
+keep or restore the previous file-based service. Do not delete configuration
+files or old vault references as part of this change.
+
 ## Home machine
 
 Home MinIO and Grafana now read credentials from 1Password through the tracked
@@ -123,22 +196,22 @@ Ports 8787 and 8788 bind only to this host's Tailscale IPv4, `100.75.198.70`.
 Run from this directory:
 
 ```sh
-docker compose -p vps -f dev-docker-compose.yml up -d postgres artex
-docker compose -p vps -f dev-docker-compose.yml ps
-docker compose -p vps -f dev-docker-compose.yml logs --tail=100 artex
+./scripts/vps-compose dev up -d postgres artex
+./scripts/vps-compose dev ps
+./scripts/vps-compose dev logs --tail=100 artex
 ```
 
 After editing `/opt/configs/env/dev/artex.env`:
 
 ```sh
-docker compose -p vps -f dev-docker-compose.yml up -d --no-deps --force-recreate artex
+./scripts/vps-compose dev up -d --no-deps --force-recreate artex
 ```
 
 After editing source code:
 
 ```sh
-docker compose -p vps -f dev-docker-compose.yml build artex
-docker compose -p vps -f dev-docker-compose.yml up -d --no-deps artex
+./scripts/vps-compose dev build artex
+./scripts/vps-compose dev up -d --no-deps artex
 ```
 
 Use this unified project for the dev host. Do not start the standalone ARTEX
@@ -201,3 +274,14 @@ If the local latest tag is not the image currently running, use a temporary
 local tag of the running image via a one-time Compose override. Do not pull
 or apply an image upgrade during the state relocation. A later normal image
 upgrade is a separate operation.
+
+### Home Python Ramjet configuration
+
+The complete typed configuration structure is in
+[configs/home/ramjet-python/settings.json](configs/home/ramjet-python/settings.json).
+The [credentials manifest](configs/home/ramjet-python/credentials.env) contains
+individual canonical 1Password references, not a stored complete settings blob.
+The [runtime env file](configs/home/ramjet-python/runtime.env) retains the
+application's existing native environment contract; the shared typed resolver
+serializes only explicit whole-leaf references. Start it through the existing
+vps-compose launcher after the guarded migration checks.

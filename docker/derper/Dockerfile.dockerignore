@@ -1,0 +1,8 @@
+**
+!docker/
+!docker/derper/
+!docker/derper/patches/
+!docker/derper/patches/cert.go
+!docker/derper/patches/cert_reload_test.go
+!docker/derper/patches/LICENSE
+!docker/derper/patches/cert_cache_baseline_test.go

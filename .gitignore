@@ -104,6 +104,8 @@ venv.bak/
 .mypy_cache/
 .vscode
 derper.conf
+# Public Nginx route, not DERPer runtime private config.
+!/configs/b1/nginx/derper.conf
 
 /liteseed/edge
 

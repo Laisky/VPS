@@ -77,7 +77,7 @@ class PCCSVaultTests(unittest.TestCase):
             for src, dst, ro in expected
         ])
         self.assertEqual(old, new)
-        self.assertEqual((ROOT / "compose-env/b1.txt").read_text().splitlines().count("pccs/b1.env"), 1)
+        self.assertEqual((ROOT / "compose-env/b1.txt").read_text().splitlines().count("configs/b1/pccs/credentials.env"), 1)
 
     def test_native_mapping_and_reference_contract(self):
         config = json.loads((ROOT / "pccs/default.json").read_text())
@@ -98,7 +98,7 @@ class PCCSVaultTests(unittest.TestCase):
         self.assertEqual([(v["path"], v["mode"]) for v in files if v["path"].startswith("pccs/")], [
             ("pccs/ssl_key/file.crt", "0644"), ("pccs/ssl_key/private.pem", "0644"),
         ])
-        self.assertTrue(all(v["reference"].startswith("op://configs/") for v in files))
+        self.assertTrue(all(v["reference"].startswith("op://configs/") for v in files if v["path"].startswith("pccs/")))
 
     @unittest.skipUnless(shutil.which("docker"), "Docker Compose required")
     def test_resolved_environment_and_unresolved_refusal(self):

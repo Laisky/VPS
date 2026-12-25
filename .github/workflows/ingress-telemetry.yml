@@ -1,10 +1,10 @@
 name: Native ingress telemetry
 on:
   pull_request:
-    paths: ['nginx/b1/**', 'observability/b1-ingress*', 'observability/test_b1_ingress_native.py', '.github/workflows/ingress-telemetry.yml']
+    paths: ['configs/b1/nginx/**', 'observability/b1-ingress*', 'observability/test_b1_ingress_native.py', '.github/workflows/ingress-telemetry.yml']
   push:
     branches: [master]
-    paths: ['nginx/b1/**', 'observability/b1-ingress*', 'observability/test_b1_ingress_native.py', '.github/workflows/ingress-telemetry.yml']
+    paths: ['configs/b1/nginx/**', 'observability/b1-ingress*', 'observability/test_b1_ingress_native.py', '.github/workflows/ingress-telemetry.yml']
   workflow_dispatch:
 permissions:
   contents: read

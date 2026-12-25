@@ -1,3 +1,1 @@
-services:
-  oneapi:
-    image: ${ONEAPI_IMAGE:?Set the verified immutable one-api image reference}
+../compose/overlays/b1/one-api-image.yml

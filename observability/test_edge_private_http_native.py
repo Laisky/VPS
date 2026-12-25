@@ -36,10 +36,8 @@ try:
  threading.Thread(target=server.serve_forever,daemon=True).start()
  a=json.loads((repo/'observability/edge-private.json').read_text());o=a['settings']['otlp'];z=o['destinations'][0]
  for signal in ('logs','metrics','traces'):z[signal+'_endpoint']='http://'+gateway+':'+str(server.server_port)+'/v1/'+signal
- o['tls_cert_file']='/fixture/tls.crt';o['tls_key_file']='/fixture/tls.key';o['private_http_listen_addr']=private_ip+':4319'
+ assert o['listen_addr']=='127.0.0.1:0' and not any(k.startswith('tls_') for k in o);o['private_http_listen_addr']=private_ip+':4319'
  (p/'edge.json').write_text(json.dumps(a));(p/'edge.json').chmod(0o644)
- check(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-keyout',str(p/'tls.key'),'-out',str(p/'tls.crt'),'-days','1','-subj','/CN=fixture-edge'])
- (p/'tls.key').chmod(0o644);(p/'tls.crt').chmod(0o644)
  state=p/'state';state.mkdir();state.chmod(0o700)
  for sub in ('otlp','legacy'):
   d=state/sub;d.mkdir();d.chmod(0o700)
@@ -48,7 +46,7 @@ try:
  e=c['services']['edge'];e['image']=image;e['restart']='no';e['ports']=[];e['extra_hosts']=[];e['networks']['vps']['ipv4_address']=private_ip
  e['environment']['GO_FLUENTD_OTLP_TOKEN']='synthetic-edge-token';e['environment']['GO_FLUENTD_HOME_TOKEN']='synthetic-home-token'
  e['environment']['NO_PROXY']=gateway
- e['volumes']=[{'type':'bind','source':str(p/'edge.json'),'target':'/etc/edge.json','read_only':True},{'type':'bind','source':str(p),'target':'/fixture','read_only':True},{'type':'bind','source':str(state),'target':'/state'}]
+ e['volumes']=[{'type':'bind','source':str(p/'edge.json'),'target':'/etc/edge.json','read_only':True},{'type':'bind','source':str(state),'target':'/state'}]
  f=p/'compose.json';f.write_text(json.dumps(c))
  compose=['docker','compose','-p',project,'-f',str(f),'--profile','edge']
  check(compose+['up','-d','--pull','never','edge'])
@@ -82,12 +80,12 @@ try:
  for n,host in [(networks[0],ips[networks[0]]),(networks[2],ips[networks[1]])]:
   x=probe(n,host,'synthetic-edge-token','metrics')
   assert 'HTTP/1.' not in x.stdout,'private interface reachable from wrong bridge'
- # old TLS remains available on its original network
- ctx=ssl.create_default_context(cafile=str(p/'tls.crt'))
- ctx.check_hostname=False # synthetic cert lacks live host DNS; chain is exact fixture cert
- c=http.client.HTTPSConnection(ips[networks[0]],4318,context=ctx,timeout=5)
- c.request('POST','/v1/metrics',metric_body,{'Content-Type':'application/json','Authorization':'Bearer synthetic-edge-token'})
- q=c.getresponse();q.read();assert q.status==200;c.close()
+ # Old published TLS receiver is retired; neither network sees port 4318.
+ for ip in (ips[networks[0]],ips[networks[1]]):
+  try:
+   sock=socket.create_connection((ip,4318),1)
+  except OSError:pass
+  else:sock.close();raise AssertionError('retired receiver still listening')
  now=str(time.time_ns())
  payloads={
   'logs':{'resourceLogs':[{'scopeLogs':[{'logRecords':[{'timeUnixNano':now,'body':{'stringValue':'fixture-edge-log'}}]}]}]},
@@ -102,7 +100,7 @@ try:
   if all(sum(q[0]=='/v1/'+s for q in seen)>baseline_count[s] for s in payloads):break
   time.sleep(0.25)
  else:raise AssertionError('fixture peer missing forwarded signal: '+str([q[0] for q in seen]))
- print('native exact-image dual bridge: app alias auth 401/401/200, all 3 authenticated forwarded signals, old TLS200, wrong legacy interface and unrelated bridge denied, no host publish. Image',image)
+ print('native exact-image private-only bridge: app alias auth 401/401/200, all 3 authenticated forwarded signals, retired TLS port unavailable, wrong legacy interface and unrelated bridge denied, no host publish. Image',image)
 finally:
  if compose:
   if node:

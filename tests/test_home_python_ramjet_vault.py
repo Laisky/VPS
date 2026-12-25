@@ -13,11 +13,11 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVICE = "ramjet"
-REFS = "ramjet/home-python.env"
-REQUIRED = "ramjet/home-python-required.env"
+REFS = "configs/home/ramjet-python/credentials.env"
+REQUIRED = "configs/home/ramjet-python/runtime.env"
 PREFIX = "RAMJET_PYTHON_"
+CONFIG = "configs/home/ramjet-python/settings.json"
 EXPECTED_KEYS = {
-    "SETTINGS_JSON",
     "AWS_ACCESS_KEY", "AWS_SECRET_KEY", "MONGO_ADMIN_PASSWD", "MONGO_PASSWD",
     "OPENAI_TOKEN", "S3_SECRET", "SECRET_KEY", "TENCENT_CLOUD_SECRET_KEY",
     "TWITTER_ACCESS_TOKEN", "TWITTER_ACCESS_TOKEN_SECRET", "TWITTER_BEARER_TOKEN",
@@ -49,33 +49,63 @@ class HomePythonRamjetTests(unittest.TestCase):
 
     def test_reference_and_required_names(self):
         refs = read_env(ROOT / REFS)
-        self.assertEqual(set(refs), {"VPS_OP_" + PREFIX + key for key in EXPECTED_KEYS})
+        template = json.loads((ROOT / CONFIG).read_text())
+        def references(v):
+            if isinstance(v, dict):
+                if "$ref" in v:
+                    self.assertEqual(set(v), {"$ref"})
+                    yield v["$ref"]
+                else:
+                    for child in v.values(): yield from references(child)
+            elif isinstance(v, list):
+                for child in v: yield from references(child)
+        keys = set(references(template))
+        self.assertTrue(keys and all(k.startswith("META_") for k in keys))
+        self.assertEqual(set(refs), {"VPS_OP_" + PREFIX + key for key in EXPECTED_KEYS | keys})
         self.assertTrue(all(value.startswith("op://configs/") for value in refs.values()))
         required = read_env(ROOT / REQUIRED)
         self.assertEqual(required.pop("RAMJET_CONFIG_MODE"), "env")
-        self.assertEqual(set(required), {
-            "RAMJET_SETTINGS_JSON" if key == "SETTINGS_JSON" else "RAMJET_VALUE_" + key
-            for key in EXPECTED_KEYS
-        })
-        for key in EXPECTED_KEYS:
+        self.assertEqual(set(required), {"RAMJET_SETTINGS_JSON"} |
+                         {"RAMJET_VALUE_" + key for key in EXPECTED_KEYS})
+        for key in EXPECTED_KEYS | {"SETTINGS_JSON"}:
             name = "RAMJET_SETTINGS_JSON" if key == "SETTINGS_JSON" else "RAMJET_VALUE_" + key
             self.assertTrue(required[name].startswith(chr(36) + "{VPS_RESOLVED_" + PREFIX + key + ":?"))
+
+    def test_missing_metadata_or_opaque_settings_never_executes(self):
+        script = ROOT / "scripts/vault-compose-env.py"
+        env = {k:v for k,v in os.environ.items() if not k.startswith(("VPS_OP_","VPS_RESOLVED_"))}
+        for key in ("VPS_OP_RAMJET_PYTHON_MONGO_USER", "VPS_OP_RAMJET_PYTHON_SETTINGS_JSON"):
+            result = subprocess.run([sys.executable, str(script), sys.executable, "-c", "print('EXECUTED')"],
+                                    env={**env,key:"PRIVATE_SYNTHETIC_MARKER"}, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode,0)
+            self.assertNotIn("EXECUTED",result.stdout)
+            self.assertNotIn("PRIVATE_SYNTHETIC_MARKER",result.stdout+result.stderr)
 
     @unittest.skipUnless(shutil.which("docker"), "Docker Compose required")
     def test_resolved_environment_and_direct_op_refusal(self):
         # Only synthetic values; no real credentials or actual data mounts
         # are involved. Create but never run a disposable no-network container.
         values = {key: 'fixture-$"quote" # hash 尾\n' for key in EXPECTED_KEYS}
-        values["SETTINGS_JSON"] = '{"user":"$literal","items":["尾","line\\nnext"]}'
+        template = json.loads((ROOT / CONFIG).read_text())
+        def resolve(v):
+            if isinstance(v, dict):
+                if "$ref" in v:
+                    key = v["$ref"]
+                    values[key] = 'fixture-$"quote" # hash 尾\\n'
+                    return values[key]
+                return {k:resolve(w) for k,w in v.items()}
+            if isinstance(v,list):return [resolve(w) for w in v]
+            return v
+        resolved = resolve(template)
         values["MONGO_PORT"] = "27017"
         values["AKORD_APIKEYS"] = '["a","b"]'
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("VPS_OP_", "VPS_RESOLVED_"))}
         env["COMPOSE_DISABLE_ENV_FILE"] = "1"
-        expected = {"RAMJET_CONFIG_MODE": "env", **{
-            "RAMJET_SETTINGS_JSON" if key == "SETTINGS_JSON" else "RAMJET_VALUE_" + key: value
-            for key, value in values.items()
-        }}
+        expected = {"RAMJET_CONFIG_MODE": "env",
+                    "RAMJET_SETTINGS_JSON": json.dumps(resolved, ensure_ascii=False,
+                                                        separators=(",", ":")),
+                    **{"RAMJET_VALUE_" + k: values[k] for k in EXPECTED_KEYS}}
         with tempfile.TemporaryDirectory() as td:
             temp = Path(td)
             for relative in [REFS, REQUIRED]:

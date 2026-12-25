@@ -5,9 +5,12 @@ settings. It now lives in VPS, mounted read-only at the same container path.
 Data bind mount, Redis image, command, ports and all active settings are
 unchanged. No 1Password item is required for nonsecret configuration.
 
+The host-wide Compose interpolation requires the B1 credential launcher even
+for this nonsecret service. Run from the VPS root:
+
 ```sh
-docker compose -p vps -f b1-docker-compose.yml --dry-run create redis
-docker compose -p vps -f b1-docker-compose.yml up -d --no-deps redis
+./scripts/vps-compose b1 --dry-run create redis
+./scripts/vps-compose b1 up -d --no-deps redis
 ```
 
 The required bind deliberately does not auto-create a missing file. The old

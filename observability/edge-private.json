@@ -2,11 +2,9 @@
   "settings": {
     "otlp": {
       "enabled": true,
-      "listen_addr": "0.0.0.0:4318",
+      "listen_addr": "127.0.0.1:0",
       "storage_dir": "/state/otlp",
       "bearer_token_env": "GO_FLUENTD_OTLP_TOKEN",
-      "tls_cert_file": "/run/observability/edge.crt",
-      "tls_key_file": "/run/observability/edge.key",
       "max_connections": 64,
       "max_concurrent": 4,
       "max_wire_bytes": 1048576,

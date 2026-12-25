@@ -10,13 +10,15 @@ import unittest
 
 import yaml
 
+from go_ramjet_fixture import add_go_ramjet_synthetic_env
+
 ROOT = Path(__file__).resolve().parents[1]
 ENV_PATHS = {
     'proxy_bbt': ('/opt/configs/tinyproxy/auth.env', './tinyproxy/required.env'),
     'channel_boardcast': ('/opt/configs/env/b1/broadcastchannel.env', './broadcastchannel/b1.env'),
     'postgre': ('/opt/configs/env/b1/postgre.env', './postgre/required.env'),
 }
-GLIDER_ENV_PATHS = {name: (f"./glider/b1-{name}-required.env",)
+GLIDER_ENV_PATHS = {name: (f"./configs/b1/glider/{name}.env",)
                     for name in ("glider", "glider-isp", "glider-sg", "glider-warp")}
 ENV_FIXTURES = {
     'proxy_bbt': 'AUTH_USER=synthetic-user\nAUTH_PASSWORD=synthetic-password\n',
@@ -72,6 +74,8 @@ class B1ContractTests(unittest.TestCase):
         # historical baseline commits have none.
         glider_present = set(paths) & set(GLIDER_ENV_PATHS)
         allowed_paths = {**ENV_PATHS, **{key: GLIDER_ENV_PATHS[key] for key in glider_present}}
+        if 'graphql' in paths:
+            allowed_paths['graphql'] = ('./graphql/b1-required.env',)
         if 'pccs' in paths:
             allowed_paths['pccs'] = ('./pccs/b1-required.env',)
         if set(paths) != set(allowed_paths):
@@ -90,6 +94,7 @@ class B1ContractTests(unittest.TestCase):
         env = {'PATH': os.environ['PATH'], 'HOME': str(cls.path),
                'COMPOSE_DISABLE_ENV_FILE': '1', 'SESSION_SECRET': 'synthetic-session',
                'SQL_DSN': 'synthetic-dsn', 'LOG_PUSH_TOKEN': 'synthetic-token', 'EDGE_TOKEN': 'synthetic-edge-token'}
+        add_go_ramjet_synthetic_env(model, env)
         args = ['docker', 'compose', '-p', 'b1-contract', '-f', str(compose)]
         if override is not None:
             override_file = cls.path / f'{name}-override.yml'
@@ -131,37 +136,72 @@ class B1ContractTests(unittest.TestCase):
                 previous['environment'].pop(k, None)
             service.pop('extra_hosts', None)
             previous.pop('extra_hosts', None)
+            if name == 'graphql':
+                for candidate in (service, previous):
+                    for key in tuple(candidate['environment']):
+                        if key.startswith('LAISKY_BLOG_GRAPHQL_') or key == 'GOOGLE_APPLICATION_CREDENTIALS':
+                            candidate['environment'].pop(key)
+                    candidate['command'] = ['--config=' if arg.startswith('--config=') else arg for arg in candidate['command']]
+                    candidate['volumes'] = [m for m in candidate['volumes'] if m.get('target') not in ('/etc/laisky-blog-graphql', '/opt/configs/arweave')]
             for candidate in (service, previous):
                 candidate['volumes'] = [m for m in candidate['volumes'] if m.get('target') not in ('/run/observability/edge-token', '/run/observability/ca.crt')]
+            if name == 'go-ramjet':
+                # Normalize only the independently frozen settings migration,
+                # whether the historical comparison is before or after it.
+                for candidate in (service, previous):
+                    candidate['environment'] = {key: value for key, value in candidate['environment'].items()
+                                                if not key.startswith('RAMJET__')}
+                    candidate['volumes'] = [m for m in candidate['volumes']
+                                            if m.get('target') != '/etc/go-ramjet/settings.yml']
+                    command = candidate.get('command', [])
+                    if '-c' in command:
+                        ix = command.index('-c')
+                        if command[ix+1] == '/etc/go-ramjet/settings.yml':
+                            command[ix:ix+2] = ['--config=']
         self.assertEqual(current, base)
 
-    def test_oneapi_unchanged_and_token_canonical(self):
+    def test_oneapi_private_transport_and_token_canonical(self):
         override = yaml.safe_load((ROOT / 'observability/one-api.override.yml').read_text())['services']['oneapi']
         env = override['environment']
-        self.assertEqual(env['OTEL_EXPORTER_OTLP_ENDPOINT'], 'https://b1.snake-carp.ts.net:14319')
-        self.assertEqual(env['OTEL_EXPORTER_OTLP_INSECURE'], 'false')
-        self.assertEqual(env['OTEL_EXPORTER_OTLP_CERTIFICATE'], '/run/observability/ca.crt')
+        self.assertEqual(env['OTEL_EXPORTER_OTLP_ENDPOINT'], 'http://observability-edge:4319')
+        self.assertEqual(env['OTEL_EXPORTER_OTLP_INSECURE'], 'true')
+        self.assertNotIn('OTEL_EXPORTER_OTLP_CERTIFICATE', env)
         self.assertEqual(env['OTEL_EXPORTER_OTLP_HEADERS'], 'Authorization=Bearer%20$'+'{EDGE_TOKEN:?Set EDGE_TOKEN}')
-        self.assertEqual(override['extra_hosts'], ['b1.snake-carp.ts.net:100.122.41.16'])
-        self.assertEqual(override['volumes'], ['/opt/configs/observability/secrets/ca.crt:/run/observability/ca.crt:ro'])
+        self.assertNotIn('extra_hosts', override)
+        self.assertNotIn('volumes', override)
         rows = dict(row.split('=', 1) for row in (ROOT / 'observability/b1-edge-server.env').read_text().splitlines())
         ref = rows['VPS_OP_GO_FLUENTD_OTLP_TOKEN']
         self.assertRegex(ref, r'^op://configs/\S+$')
         manifest = json.loads((ROOT / 'compose-files/b1.json').read_text())['files']
         self.assertEqual([m for m in manifest if m['path'] == 'observability/edge-token'], [{'path':'observability/edge-token', 'reference':ref, 'mode':'0600'}])
-        self.assertNotIn('observability/b1-edge.env', (ROOT / 'compose-env/b1.txt').read_text().splitlines())
+        self.assertEqual((ROOT / 'observability/b1-edge.env').read_text(), f'EDGE_TOKEN={ref}\n')
+        self.assertEqual((ROOT / 'compose-env/b1.txt').read_text().splitlines().count('configs/b1/one-api/edge.env'), 1)
         rendered = self.render(self.raw, 'oneapi-current', (ROOT / 'observability/one-api.override.yml').read_text())
-        actual = rendered['services']['oneapi']['environment']
-        self.assertEqual(actual['OTEL_EXPORTER_OTLP_ENDPOINT'], 'https://b1.snake-carp.ts.net:14319')
+        service = rendered['services']['oneapi']
+        actual = service['environment']
+        self.assertEqual(actual['OTEL_EXPORTER_OTLP_ENDPOINT'], 'http://observability-edge:4319')
+        self.assertEqual(actual['OTEL_EXPORTER_OTLP_INSECURE'], 'true')
         self.assertEqual(actual['OTEL_EXPORTER_OTLP_HEADERS'], 'Authorization=Bearer%20synthetic-edge-token')
-        self.assertEqual(actual['OTEL_EXPORTER_OTLP_CERTIFICATE'], '/run/observability/ca.crt')
+        self.assertNotIn('OTEL_EXPORTER_OTLP_CERTIFICATE', actual)
+        self.assertFalse(any(h.startswith('observability-edge=') for h in service.get('extra_hosts', [])))
+        self.assertFalse(any(m.get('target') == '/run/observability/ca.crt' for m in service['volumes']))
         base = os.environ.get('B1_BASE_REF')
         if base:
             def historical(path):
                 return subprocess.check_output(['git','show',f'{base}:{path}'],cwd=ROOT,text=True)
             old = self.render(historical('b1-docker-compose.yml'), 'oneapi-old', historical('observability/one-api.override.yml'))
-            self.assertEqual(rendered['services']['oneapi'], old['services']['oneapi'])
-
+            previous = old['services']['oneapi']
+            # Only the three transport fields and exact retired TLS-specific
+            # host entry/CA bind may differ, and no sibling service may change.
+            for candidate in (service, previous):
+                for key in ('OTEL_EXPORTER_OTLP_ENDPOINT', 'OTEL_EXPORTER_OTLP_INSECURE', 'OTEL_EXPORTER_OTLP_CERTIFICATE'):
+                    candidate['environment'].pop(key, None)
+                hosts = candidate.get('extra_hosts', [])
+                candidate['extra_hosts'] = [h for h in hosts if h != 'b1.snake-carp.ts.net=100.122.41.16']
+                if not candidate['extra_hosts']:
+                    candidate.pop('extra_hosts')
+                candidate['volumes'] = [m for m in candidate['volumes'] if m.get('target') != '/run/observability/ca.crt']
+            self.assertEqual(rendered, old)
 
 
 

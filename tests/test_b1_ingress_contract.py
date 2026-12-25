@@ -42,7 +42,7 @@ class B1IngressContract(unittest.TestCase):
         self.assertEqual(e["endpoint"], "http://observability-edge:4319")
         self.assertEqual(e["auth"]["authenticator"], "bearertokenauth")
         self.assertFalse(e["sending_queue"]["enabled"])
-        f = (ROOT / "nginx/b1/00-ingress-observability-format.conf").read_text()
+        f = (ROOT / "configs/b1/nginx/00-ingress-observability-format.conf").read_text()
         for forbidden in ("$request_uri", "$args", "$remote_addr", "$http_", "$request_body", "$request_method"):
             self.assertNotIn(forbidden, f)
 

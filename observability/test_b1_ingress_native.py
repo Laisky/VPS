@@ -96,7 +96,7 @@ def main():
             raw = d / "legacy"; raw.mkdir(mode=0o755)
             conf = d / "conf"; conf.mkdir(mode=0o755)
             token = d / "token"; token.write_text(TOKEN); token.chmod(0o644)
-            (conf / "00-format.conf").write_text((ROOT / "nginx/b1/00-ingress-observability-format.conf").read_text())
+            (conf / "00-format.conf").write_text((ROOT / "configs/b1/nginx/00-ingress-observability-format.conf").read_text())
             (conf / "site.conf").write_text("""
 server { listen 8081; server_name backend;
   location / { return 503 "upstream unavailable"; }
