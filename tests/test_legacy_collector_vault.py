@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class LegacyCollectorVaultTests(unittest.TestCase):
     def test_frozen_config_and_service(self):
         before = yaml.safe_load((ROOT / "tests/fixtures/home-legacy-collector-config-before.yaml").read_text())
-        after = yaml.safe_load((ROOT / "observability/legacy-home-collector.yaml").read_text())
+        after = yaml.safe_load((ROOT / "configs/home/observability/legacy-home-collector.yaml").read_text())
         pg = after["receivers"]["postgresql"]
         self.assertEqual(pg["username"], "${env:OTEL_POSTGRES_USERNAME}")
         self.assertEqual(pg["password"], "${env:OTEL_POSTGRES_PASSWORD}")
@@ -24,9 +24,9 @@ class LegacyCollectorVaultTests(unittest.TestCase):
         self.assertEqual(before, after)
         old = json.loads((ROOT / "tests/fixtures/home-legacy-collector-before.json").read_text())
         new = yaml.safe_load((ROOT / "home-docker-compose.yml").read_text())["services"]["otel-collector"]
-        self.assertEqual(new.pop("env_file"), ["./observability/legacy-collector-required.env"])
+        self.assertEqual(new.pop("env_file"), ["./configs/home/observability/legacy-collector-required.env"])
         self.assertEqual(new.pop("volumes"), [{
-            "type": "bind", "source": "./observability/legacy-home-collector.yaml",
+            "type": "bind", "source": "./configs/home/observability/legacy-home-collector.yaml",
             "target": "/etc/otel-collector-config.yaml", "read_only": True,
             "bind": {"create_host_path": False},
         }])
@@ -38,9 +38,9 @@ class LegacyCollectorVaultTests(unittest.TestCase):
         service = yaml.safe_load((ROOT / "home-docker-compose.yml").read_text())["services"]["otel-collector"]
         refs = {"OTEL_POSTGRES_USERNAME": "fixture-pg-user",
                 "OTEL_POSTGRES_PASSWORD": "fixture password #literal $value"}
-        paths = ("observability/home-legacy-collector.env",
-                 "observability/legacy-collector-required.env",
-                 "observability/legacy-home-collector.yaml")
+        paths = ("configs/home/observability/home-legacy-collector.env",
+                 "configs/home/observability/legacy-collector-required.env",
+                 "configs/home/observability/legacy-home-collector.yaml")
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             for path in paths:

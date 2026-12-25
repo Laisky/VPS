@@ -1,0 +1,70 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+  postgresql:
+    endpoint: 100.122.41.16:5432
+    transport: tcp
+    username: ${env:OTEL_POSTGRES_USERNAME}
+    password: ${env:OTEL_POSTGRES_PASSWORD}
+    databases:
+    - otel_monitor
+    collection_interval: 10s
+    tls:
+      insecure: true
+processors:
+  batch:
+    timeout: 10s
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 400
+    spike_limit_mib: 100
+exporters:
+  otlphttp/victoriametrics:
+    metrics_endpoint: http://100.69.166.78:8428/opentelemetry/v1/metrics
+    compression: gzip
+    encoding: proto
+    tls:
+      insecure: true
+  otlphttp/victorialogs:
+    logs_endpoint: http://100.69.166.78:9428/insert/opentelemetry/v1/logs
+    compression: gzip
+    encoding: proto
+    tls:
+      insecure: true
+  otlphttp/victoriatraces:
+    traces_endpoint: http://100.69.166.78:10428/insert/opentelemetry/v1/traces
+    compression: gzip
+    encoding: proto
+    tls:
+      insecure: true
+service:
+  pipelines:
+    traces:
+      receivers:
+      - otlp
+      processors:
+      - memory_limiter
+      - batch
+      exporters:
+      - otlphttp/victoriatraces
+    metrics:
+      receivers:
+      - otlp
+      - postgresql
+      processors:
+      - memory_limiter
+      - batch
+      exporters:
+      - otlphttp/victoriametrics
+    logs:
+      receivers:
+      - otlp
+      processors:
+      - memory_limiter
+      - batch
+      exporters:
+      - otlphttp/victorialogs

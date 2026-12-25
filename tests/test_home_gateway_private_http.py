@@ -11,7 +11,7 @@ ROOT=Path(__file__).resolve().parents[1]
 class HomePrivateHTTPTests(unittest.TestCase):
     def test_same_pipelines_and_legacy_receiver(self):
         before=json.loads((ROOT/"tests/fixtures/home-gateway-legacy-tls.json").read_text())["gateway"]
-        after=yaml.safe_load((ROOT/"observability/gateway.yaml").read_text())
+        after=yaml.safe_load((ROOT/"configs/home/observability/gateway.yaml").read_text())
         private=after["receivers"].pop("otlp/private")
         self.assertEqual(private,{"protocols":{"http":{"endpoint":"0.0.0.0:4319",
             "max_request_body_size":8388608,"auth":{"authenticator":"bearertokenauth"}}}})
@@ -22,7 +22,7 @@ class HomePrivateHTTPTests(unittest.TestCase):
         self.assertEqual(before,after)
 
     def test_narrow_ingress_guard_is_pre_dnat_and_no_global_policy(self):
-        rules=(ROOT/"observability/home-private-ingress.nft").read_text()
+        rules=(ROOT/"configs/home/observability/home-private-ingress.nft").read_text()
         self.assertIn("hook prerouting priority -310; policy accept",rules)
         self.assertNotIn("flush ruleset", "\n".join(x for x in rules.splitlines() if not x.startswith("#")))
         drops=[line for line in rules.splitlines() if line.startswith("add rule")]
@@ -30,7 +30,7 @@ class HomePrivateHTTPTests(unittest.TestCase):
         self.assertTrue(all("ip daddr 100.69.166.78 tcp dport 14328" in line and " drop " in line for line in drops))
         self.assertIn('iifname != "tailscale0"', drops[0])
         self.assertIn("ip saddr != 100.122.41.16",drops[1])
-        unit=(ROOT/"observability/home-private-ingress.service").read_text()
+        unit=(ROOT/"configs/home/observability/home-private-ingress.service").read_text()
         self.assertIn("Before=docker.service",unit)
         self.assertNotIn("RequiredBy=docker.service",unit)
 
@@ -42,7 +42,7 @@ class HomePrivateHTTPTests(unittest.TestCase):
         after["ports"].insert(0,"100.69.166.78:14318:4318")
         self.assertNotIn("/run/observability",[v["target"] for v in after["volumes"]])
         after["volumes"].insert(1,before["volumes"][1])
-        self.assertEqual(after["volumes"][0]["source"],"./observability/gateway.yaml")
+        self.assertEqual(after["volumes"][0]["source"],"./configs/home/observability/gateway.yaml")
         after["volumes"][0]["source"]=before["volumes"][0]["source"]
         self.assertEqual(before,after)
 

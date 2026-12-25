@@ -21,8 +21,8 @@ class GrafanaVaultTests(unittest.TestCase):
         assert_vault_contract(
             self, ROOT, "home-docker-compose.yml", "observability-grafana",
             "tests/fixtures/home-grafana-before.json",
-            "observability/grafana-required.env",
-            "observability/home-grafana.env",
+            "configs/home/observability/grafana-required.env",
+            "configs/home/observability/home-grafana.env",
             {"GF_SECURITY_ADMIN_PASSWORD": "op://configs/llqe2a7fcvzqdeclswlo3skg6e/wzek7c4ymli7a2y35zudtx6vva"},
             {"GF_SECURITY_ADMIN_PASSWORD": "fixture password #hash $literal"},
             top_level={"networks": networks},

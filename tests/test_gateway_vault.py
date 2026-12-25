@@ -41,7 +41,7 @@ class GatewayVaultTests(unittest.TestCase):
         assert_vault_contract(
             self, ROOT, "home-docker-compose.yml", "observability-gateway",
             "tests/fixtures/home-observability-gateway-before.json",
-            "observability/gateway-required.env", "observability/home-gateway.env",
+            "configs/home/observability/gateway-required.env", "configs/home/observability/home-gateway.env",
             {"HOME_TOKEN": "op://configs/3nk3jouw2r4o4dgran5efjdxoa/quccruljss6ekozptriwa5x5be"},
             {"HOME_TOKEN": "fixture token #hash $literal"},
             top_level={"networks": networks}, normalize_current=normalize_private_receiver,
