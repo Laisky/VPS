@@ -53,7 +53,7 @@ class EdgePrivateTest(unittest.TestCase):
 
     def test_canonical_refs(self):
         self.assertEqual(
-            (ROOT / "observability/b1-edge-server.env").read_text().splitlines(),
+            (ROOT / "configs/b1/observability/edge-server.env").read_text().splitlines(),
             [
                 "VPS_OP_GO_FLUENTD_OTLP_TOKEN=op://configs/atssm4bh4xba3bej24w5fgjjde/fxjjnzc2h7le3w5i6fo334mzty",
                 "VPS_OP_GO_FLUENTD_HOME_TOKEN=op://configs/3nk3jouw2r4o4dgran5efjdxoa/quccruljss6ekozptriwa5x5be",

@@ -58,7 +58,7 @@ The `loadnetwork/load_hb` fork's [`Dockerfile`](https://raw.githubusercontent.co
 ```bash
 # Build (one-time, ~10-20 min on a typical box: clones repo, installs Rust,
 # compiles NIFs, builds release).
-docker build -t hyperbeam:local arweave/hyperbeam
+docker build -t hyperbeam:local docker/arweave/hyperbeam
 
 # Run
 docker run -d --name hb \
@@ -88,7 +88,7 @@ docker volume rm hb-data        # only if you want a clean reset
 ```bash
 docker build \
     --build-arg HYPERBEAM_REF=<commit-or-tag> \
-    -t hyperbeam:<tag> arweave/hyperbeam
+    -t hyperbeam:<tag> docker/arweave/hyperbeam
 ```
 
 The image embeds the resolved commit hash at `/opt/hb/REVISION`.
@@ -114,7 +114,7 @@ The two long-lived upstream branches diverge in how they expose Arweave reads ov
 Optional: build from `edge` to experiment with `dev_arweave`:
 
 ```bash
-docker build --build-arg HYPERBEAM_REF=edge -t hyperbeam:edge arweave/hyperbeam
+docker build --build-arg HYPERBEAM_REF=edge -t hyperbeam:edge docker/arweave/hyperbeam
 ```
 
 If you find the right calling convention for `dev_arweave`'s unsigned reads, please open an issue / PR — the upstream docs site's `/build/api/` reference page is currently 404.

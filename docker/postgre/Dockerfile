@@ -1,4 +1,4 @@
-# docker build . -f postgre/Dockerfile -t ppcelery/postgres:17.11-bookworm
+# docker build . -f docker/postgre/Dockerfile -t ppcelery/postgres:17.11-bookworm
 # PostgreSQL minor releases are cumulative security and correctness updates. Keep the major at 17
 # for on-disk compatibility, and assert the intended minor so package installs cannot drift it.
 FROM postgres:17.11-bookworm
@@ -57,8 +57,8 @@ RUN apt-get remove -y build-essential postgresql-server-dev-${PG_MAJOR} git \
 # Apply observability settings through server arguments so existing PGDATA volumes receive them.
 # New databases get the SQL view automatically; existing databases use the same idempotent helper
 # explicitly after the upgraded server is healthy.
-COPY postgre/observability-entrypoint.sh /usr/local/bin/observability-entrypoint
-COPY postgre/enable-pg-stat-statements.sh /usr/local/bin/enable-pg-stat-statements
+COPY docker/postgre/observability-entrypoint.sh /usr/local/bin/observability-entrypoint
+COPY docker/postgre/enable-pg-stat-statements.sh /usr/local/bin/enable-pg-stat-statements
 RUN chmod 0755 /usr/local/bin/observability-entrypoint /usr/local/bin/enable-pg-stat-statements \
     && ln -s /usr/local/bin/enable-pg-stat-statements \
         /docker-entrypoint-initdb.d/20-enable-pg-stat-statements.sh

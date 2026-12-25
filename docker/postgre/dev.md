@@ -1,7 +1,7 @@
 # Dev machine: shared PostgreSQL
 
 The shared `postgre` service obtains its existing username and password from
-the 1Password `configs` vault. The tracked `postgre/dev.env` stores references,
+the 1Password `configs` vault. The tracked `configs/dev/postgre/credentials.env` stores references,
 not values. Run with a 1Password service account authorized for that vault:
 
 ```sh
@@ -15,7 +15,7 @@ The reference files must be resolved by `op run`, then passed through
 preflight rejects empty/unresolved inputs and clears stale mapped values; the
 selected service guard requires its mapped values before creation.
 
-The checked-in `postgre/required.env` makes direct creation without injected
+The checked-in `configs/common/postgre/required.env` makes direct creation without injected
 credentials fail closed. Use the shared host launcher for full Compose
 configuration validation as well. The original
 database directory, network binding and existing login credentials are unchanged;

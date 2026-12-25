@@ -20,7 +20,7 @@ class RetirementTests(unittest.TestCase):
         self.assertEqual(config["bearer_token_env"],"GO_FLUENTD_OTLP_TOKEN")
     def test_gateway_private_only_exact_bound_port(self):
         config=yaml.safe_load(read("configs/home/observability/gateway.yaml"))
-        service=yaml.safe_load(read("home-docker-compose.yml"))["services"]["observability-gateway"]
+        service=yaml.safe_load(read("compose/home.yml"))["services"]["observability-gateway"]
         self.assertEqual(set(config["receivers"]),{"otlp/private"})
         for pipeline in config["service"]["pipelines"].values():
             self.assertEqual(pipeline["receivers"],["otlp/private"])

@@ -14,7 +14,7 @@ import stat
 import tempfile
 import time
 from urllib.parse import urlencode
-from renew_tls import served_address
+from health_network import served_address
 
 STATE = Path("/home/laisky/observability-health")
 HOME = "100.69.166.78"

@@ -7,7 +7,7 @@ base uses supported Debian 13 because the old Bullseye security package
 URLs returned 404 during a clean rebuild.
 
 ```sh
-docker build -f glider/Dockerfile -t ppcelery/glider:env-config .
+docker build -f docker/glider/Dockerfile -t ppcelery/glider:env-config .
 ```
 
 Existing bind-mounted config and command-line flags continue unchanged.
@@ -35,5 +35,5 @@ Run isolated behavioral acceptance with an existing legacy image and the new
 image, using the local synthetic test helper `postgres:15-alpine`:
 
 ```sh
-python3 glider/test_env_compatibility.py ppcelery/glider:env-config ppcelery/glider:latest
+python3 docker/glider/test_env_compatibility.py ppcelery/glider:env-config ppcelery/glider:latest
 ```

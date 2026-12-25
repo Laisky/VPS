@@ -26,7 +26,7 @@ IMAGES = {
 class TunnelConfigTests(unittest.TestCase):
     def test_only_independent_config_mounts_change(self):
         before = json.loads((ROOT / "tests/fixtures/b1-tunnel-config-before.json").read_text())
-        after = yaml.safe_load((ROOT / "b1-docker-compose.yml").read_text())["services"]
+        after = yaml.safe_load((ROOT / "compose/b1.yml").read_text())["services"]
         expected = {
             "derper": ("/var/lib/derper/derper.conf", "/home/laisky/derper.conf"),
             "trojan-go": ("/var/lib/vps/credentials/trojan-go/server.json",
@@ -52,7 +52,7 @@ class TunnelConfigTests(unittest.TestCase):
                 {"type": "bind", "source": src, "target": dst, "read_only": True,
                  "bind": {"create_host_path": False}}
             ])
-        files = json.loads((ROOT / "compose-files/b1.json").read_text())["files"]
+        files = json.loads((ROOT / "configs/b1/files.json").read_text())["files"]
         self.assertEqual([x for x in files if "json_source" in x], [
             {"path": "trojan-go/server.json", "json_source": "configs/b1/trojan-go/server.json", "mode": "0600"},
             {"path": "hysteria/server.yaml", "json_source": "configs/b1/hysteria/server.json", "mode": "0600"},
@@ -60,18 +60,23 @@ class TunnelConfigTests(unittest.TestCase):
         self.assertFalse(any("derper" in x["path"] for x in files), "DERP key is generated state, not a vault duplicate")
 
     def test_native_password_refs_and_config_semantics(self):
-        trojan = json.loads((ROOT / "trojan-go/b1-server.json").read_text())
-        hysteria = json.loads((ROOT / "hysteria/b1-server.json").read_text())
+        trojan = json.loads((ROOT / "configs/b1/trojan-go/server.json").read_text())
+        hysteria = json.loads((ROOT / "configs/b1/hysteria/server.json").read_text())
         self.assertEqual(len(trojan["password"]), 2)
         self.assertTrue(all(s.startswith("op://configs/") for s in trojan["password"]))
         self.assertTrue(hysteria["auth"]["password"].startswith("op://configs/"))
         self.assertEqual(hysteria["auth"]["type"], "password")
-        for src, refs, legacy in [("configs/b1/trojan-go/server.json", trojan["password"], "trojan-go/b1-server.json"),
-                          ("configs/b1/hysteria/server.json", [hysteria["auth"]["password"]], "hysteria/b1-server.json")]:
+        for src, refs in [("configs/b1/trojan-go/server.json", trojan["password"]),
+                          ("configs/b1/hysteria/server.json", [hysteria["auth"]["password"]])]:
             secrets = {r: ('quote" $ ' + chr(92) + chr(10) + "尾").encode() for r in refs}
-            self.assertEqual((ROOT / src).read_bytes(), (ROOT / legacy).read_bytes())
-            with self.assertRaisesRegex(materializer.MaterializeError, "must not be a symlink"):
-                materializer.render_json_source(ROOT, legacy, secrets.__getitem__)
+            # Explicitly exercise forbidden link traversal on synthetic source,
+            # rather than requiring a legacy repository symlink to exist.
+            with tempfile.TemporaryDirectory() as td:
+                temp=Path(td); native=temp/"native"; native.mkdir()
+                (native/"file.json").write_bytes((ROOT/src).read_bytes())
+                (temp/"alias").symlink_to("native",target_is_directory=True)
+                with self.assertRaisesRegex(materializer.MaterializeError, "must not be a symlink"):
+                    materializer.render_json_source(temp,"alias/file.json",secrets.__getitem__)
             rendered = materializer.render_json_source(ROOT, src, secrets.__getitem__)
             actual = json.loads(rendered)
             if "/trojan-go/" in src:

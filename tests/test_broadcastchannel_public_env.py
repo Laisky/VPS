@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class BroadcastChannelConfigTests(unittest.TestCase):
     def test_public_dotenv_rendering_without_private_source(self):
-        service = yaml.safe_load((ROOT / "b1-docker-compose.yml").read_text())["services"]["channel_boardcast"]
+        service = yaml.safe_load((ROOT / "compose/b1.yml").read_text())["services"]["channel_boardcast"]
         self.assertEqual(service["env_file"], ["./configs/b1/broadcastchannel/runtime.env"])
         before = json.loads((ROOT / 'tests/fixtures/b1-broadcastchannel-before.json').read_text())
         self.assertEqual({k: v for k, v in service.items() if k != "env_file"},

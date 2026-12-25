@@ -1,5 +1,5 @@
 {
-  "b1-docker-compose.yml": {
+  "compose/b1.yml": {
     "blog-v2": "needs_classification",
     "channel_boardcast": "needs_classification",
     "derper": "needs_classification",
@@ -24,16 +24,16 @@
     "trojan-go": "needs_classification",
     "wiki": "needs_classification"
   },
-  "dev-docker-compose.yml": {
+  "compose/dev.yml": {
     "artex": "needs_classification",
     "postgre": "needs_classification",
     "postgres": "needs_classification"
   },
-  "fs-docker-compose.yml": {
+  "compose/fs.yml": {
     "minio": "needs_classification",
     "nginx": "needs_classification"
   },
-  "hk-docker-compose.yml": {
+  "compose/hk.yml": {
     "derper": "needs_classification",
     "glider": "needs_classification",
     "glider-isp": "needs_classification",
@@ -45,7 +45,7 @@
     "trojan-go-b1": "needs_classification",
     "xray": "needs_classification"
   },
-  "home-docker-compose.yml": {
+  "compose/home.yml": {
     "glider": "needs_classification",
     "glider-gfw": "needs_classification",
     "go-ramjet": "needs_classification",
@@ -66,7 +66,7 @@
     "victoria-metrics": "needs_classification",
     "victoria-traces": "needs_classification"
   },
-  "racknerd-docker-compose.yml": {
+  "compose/racknerd.yml": {
     "blog-v2": "needs_classification",
     "channel_boardcast": "needs_classification",
     "derper": "needs_classification",
@@ -88,10 +88,10 @@
     "trojan-go": "needs_classification",
     "wiki": "needs_classification"
   },
-  "sh-docker-compose.yml": {
+  "compose/sh.yml": {
     "glider": "needs_classification"
   },
-  "vultr-docker-compose.yml": {
+  "compose/vultr.yml": {
     "derper": "needs_classification",
     "glider": "needs_classification",
     "haproxy": "needs_classification",

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def assert_frozen_services(test, host, migrated, held=()):
     before = json.loads((ROOT / f"tests/fixtures/{host}-glider-before.json").read_text())
-    after = yaml.safe_load((ROOT / f"{host}-docker-compose.yml").read_text())["services"]
+    after = yaml.safe_load((ROOT / f"compose/{host}.yml").read_text())["services"]
     folder = ROOT / "configs" / host / "glider"
     refs = dict(line.split("=", 1) for line in (folder / "credentials.env").read_text().splitlines()
                 if line and not line.startswith("#"))
@@ -42,7 +42,7 @@ def assert_frozen_services(test, host, migrated, held=()):
 
 
 def assert_vault_routing(test, host, migrated):
-    all_services = yaml.safe_load((ROOT / f"{host}-docker-compose.yml").read_text())["services"]
+    all_services = yaml.safe_load((ROOT / f"compose/{host}.yml").read_text())["services"]
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
         rel = Path("configs") / host / "glider"

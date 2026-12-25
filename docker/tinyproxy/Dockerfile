@@ -1,4 +1,4 @@
-# db . -f ./tinyproxy/Dockerfile -t ppcelery/tinyproxy:latest
+# db . -f ./docker/tinyproxy/Dockerfile -t ppcelery/tinyproxy:latest
 
 # Copyright (c) 2018 kalaksi@users.noreply.github.com.
 # This work is licensed under the terms of the MIT license. For a copy, see <https://opensource.org/licenses/MIT>.

@@ -4,7 +4,7 @@ Dormant historical instructions retained for recovery reference only. Do not act
 
 ## Dev machine: ARTEX
 
-`dev-docker-compose.yml` directly defines the dev services, including ARTEX and
+`compose/dev.yml` directly defines the dev services, including ARTEX and
 its dedicated PostgreSQL 16. It does not import any other Compose file.
 The sibling ARTEX checkout supplies build sources and skills only.
 
@@ -25,7 +25,7 @@ paths are locally excluded from the configs repository. Environment files use
 `format: raw`: write raw `KEY=value` entries without surrounding quotes.
 
 The dedicated `postgres` service uses the external volume `artex-local-pgdata`
-on the `artex` network. The existing shared `postgre` service remains separate. [Shared PostgreSQL credential setup](postgre/dev.md) is independent of ARTEX.
+on the `artex` network. The existing shared `postgre` service remains separate. [Shared PostgreSQL credential setup](../../docker/postgre/dev.md) is independent of ARTEX.
 Ports 8787 and 8788 bind only to this host's Tailscale IPv4, `100.75.198.70`.
 
 Run from this directory:
@@ -53,5 +53,5 @@ Use this unified project for the dev host. Do not start the standalone ARTEX
 Compose against the same database volume. When operating ARTEX alone, specify
 its services so other dev services are not restarted. Full operating and
 recovery notes are in
-[`../ARTEX/docs/manuals/local-setup.md`](../ARTEX/docs/manuals/local-setup.md).
+the sibling ARTEX checkout manual `docs/manuals/local-setup.md` (historical).
 

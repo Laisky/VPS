@@ -1,7 +1,0 @@
-# Own only this dedicated table; never flush the system ruleset.
-# Match before Docker DNAT, independent of Docker chain ordering.
-add table inet vps_otlp_private
-flush table inet vps_otlp_private
-add chain inet vps_otlp_private before_dnat { type filter hook prerouting priority -310; policy accept; }
-add rule inet vps_otlp_private before_dnat ip daddr 100.69.166.78 tcp dport 14328 iifname != "tailscale0" counter drop comment "private OTLP: Tailnet ingress only"
-add rule inet vps_otlp_private before_dnat ip daddr 100.69.166.78 tcp dport 14328 ip saddr != 100.122.41.16 counter drop comment "private OTLP: B1 only"

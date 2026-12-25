@@ -36,7 +36,7 @@ class HomePrivateHTTPTests(unittest.TestCase):
 
     def test_exact_host_publish_and_same_persistent_mount(self):
         before=json.loads((ROOT/"tests/fixtures/home-gateway-legacy-tls.json").read_text())["service"]
-        after=yaml.safe_load((ROOT/"home-docker-compose.yml").read_text())["services"]["observability-gateway"]
+        after=yaml.safe_load((ROOT/"compose/home.yml").read_text())["services"]["observability-gateway"]
         self.assertEqual(after["ports"],["100.69.166.78:14328:4319","100.69.166.78:18888:8888"])
         after["ports"].remove("100.69.166.78:14328:4319")
         after["ports"].insert(0,"100.69.166.78:14318:4318")

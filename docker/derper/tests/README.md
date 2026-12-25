@@ -6,9 +6,9 @@ authorities, leaf certificates, private keys, and DERP identities are generated
 for the test and removed afterward. No production files are used.
 
 ```sh
-python3 derper/tests/test_integration.py --mount-only
-python3 derper/tests/test_integration.py --baseline-bin /path/to/unpatched/derper
-python3 derper/tests/test_integration.py --image derper-candidate:local
+python3 docker/derper/tests/test_integration.py --mount-only
+python3 docker/derper/tests/test_integration.py --baseline-bin /path/to/unpatched/derper
+python3 docker/derper/tests/test_integration.py --image derper-candidate:local
 ```
 
 The mount reproduction runs offline and demonstrates the original failure:

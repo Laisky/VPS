@@ -21,7 +21,7 @@ NEW = {
 
 class StirlingPDFStateTests(unittest.TestCase):
     def test_only_private_state_bind_changes(self):
-        service = yaml.safe_load((ROOT / "home-docker-compose.yml").read_text())["services"]["pdf"]
+        service = yaml.safe_load((ROOT / "compose/home.yml").read_text())["services"]["pdf"]
         old = json.loads((ROOT / "tests/fixtures/home-stirling-pdf-before.json").read_text())
         old["volumes"][old["volumes"].index(OLD)] = NEW
         self.assertEqual(service, old)

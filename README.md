@@ -25,9 +25,7 @@ required native files. Never reset a live checkout to work around validation.
 The retired sh machine is not a deployment target. Other historical host
 manifests and dev ARTEX should not be interpreted as active deployed services.
 
-The final hierarchy migration retains old source names **only until** the
-remaining live bind consumers and their external workflow callers have moved.
-They are not permanent compatibility interfaces. See
+This source contains no legacy root aliases. See
 [canonical migration release plan](docs/canonical-layout-final-wave.md) for
 ordered acceptance; do not remove a mounted source inode or force a blanket
 recreation as part of a source move.

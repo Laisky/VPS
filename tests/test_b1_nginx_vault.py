@@ -11,16 +11,16 @@ ROOT = Path(__file__).resolve().parents[1]
 class B1NginxVaultTests(unittest.TestCase):
     def test_frozen_actual_live_routes(self):
         expected = json.loads((ROOT / "tests/fixtures/b1-nginx-live-route-digests.json").read_text())
-        self.assertEqual({x.name for x in (ROOT / "nginx/b1").glob("*.conf")}, set(expected))
+        self.assertEqual({x.name for x in (ROOT / "configs/b1/nginx").glob("*.conf")}, set(expected))
         for name, digest in expected.items():
-            text = (ROOT / "nginx/b1" / name).read_text()
+            text = (ROOT / "configs/b1/nginx" / name).read_text()
             meaningful = "\n".join(line.rstrip() for line in text.splitlines()
                                     if line.strip() and not line.lstrip().startswith("#")) + "\n"
             self.assertEqual(hashlib.sha256(meaningful.encode()).hexdigest(), digest, name)
 
     def test_exact_service_and_selected_mounts(self):
         previous = json.loads((ROOT / "tests/fixtures/b1-nginx-before.json").read_text())
-        current = yaml.safe_load((ROOT / "b1-docker-compose.yml").read_text())["services"]["nginx"]
+        current = yaml.safe_load((ROOT / "compose/b1.yml").read_text())["services"]["nginx"]
         old, new = previous.pop("volumes"), current.pop("volumes")
         self.assertEqual(previous, current)
         self.assertEqual(old[:3], new[:3])
@@ -44,7 +44,7 @@ class B1NginxVaultTests(unittest.TestCase):
             "/opt/configs/nginx/conf.d/b1:/etc/nginx/conf.d:ro",
             "/opt/configs/nginx:/opt/configs/nginx:ro",
         ])
-        manifest = json.loads((ROOT / "compose-files/b1.json").read_text())
+        manifest = json.loads((ROOT / "configs/b1/files.json").read_text())
         self.assertEqual([(x["path"], x["mode"]) for x in manifest["files"] if x["path"].startswith(("tls/cloudflare/", "nginx/auth/"))],
                          [('tls/cloudflare/laisky.com.crt', '0644'), ('tls/cloudflare/laisky.com.key', '0600'), ('tls/cloudflare/nut.beauty.crt', '0644'), ('tls/cloudflare/nut.beauty.key', '0600'), ('nginx/auth/draw', '0644'), ('nginx/auth/stablediffusion', '0644'), ('nginx/auth/logs.htpasswd', '0644')])
         self.assertTrue(all(x["reference"].startswith("op://configs/") for x in manifest["files"] if x["path"].startswith(("tls/", "nginx/"))))

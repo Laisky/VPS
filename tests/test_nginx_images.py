@@ -14,7 +14,7 @@ class NginxImageTests(unittest.TestCase):
             with self.subTest(host=host):
                 result = subprocess.run(
                     ["docker", "compose", "--project-directory", str(ROOT),
-                     "-f", str(ROOT / (host + "-docker-compose.yml")),
+                     "-f", str(ROOT / "compose" / (host + ".yml")),
                      "config", "--no-interpolate", "--format", "json"],
                     env=dict(os.environ, COMPOSE_DISABLE_ENV_FILE="1"),
                     capture_output=True, text=True, timeout=30,

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class LogInventoryTest(unittest.TestCase):
     def test_compose_services_are_in_inventory(self):
         inventory = json.loads((ROOT / 'tests/log_source_inventory.json').read_text())
-        files = {p.name for p in ROOT.glob('*docker-compose.yml')}
+        files = {str(p.relative_to(ROOT)) for p in (ROOT/"compose").glob("*.yml")}
         self.assertEqual(files, set(inventory), 'review new or removed host manifests')
         allowed = {'needs_classification', 'configured_graphql', 'proposed_ramjet', 'oneapi_route_review'}
         for name, sources in inventory.items():

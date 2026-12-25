@@ -10,7 +10,7 @@ here to preserve their separate callers and reviewed manifests. Private native
 program configuration, env files and secrets remain in configs. No resolved
 credentials or runtime data belong in this public repository.
 
-See [source ownership and rollout](../docs/observability-repository-boundary.md).
+See [source ownership and rollout](../observability-repository-boundary.md).
 
 ## B1 application telemetry
 
@@ -28,7 +28,7 @@ use an OTLP CA file. One API remains on the unchanged old authenticated HTTPS en
 Before switching any app, publish and verify the additive HTTP listener and
 an independently compatible app image. Keep the old HTTPS listener available
 until all clients have migrated. Prepare B1's canonical vault reference using
-the existing scripts/vps-materialize.py procedure (compose-files/b1.json);
+the existing scripts/vps-materialize.py procedure (configs/b1/files.json);
 verify the token's exact bytes, owner UID/GID 1000 and mode 0600 in the protected
 directory. The edge uses the same canonical field in observability/b1-edge-server.env. Never disclose or rotate existing tokens as part of a transport change.
 

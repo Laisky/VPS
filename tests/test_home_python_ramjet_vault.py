@@ -36,7 +36,7 @@ def read_env(path):
 
 class HomePythonRamjetTests(unittest.TestCase):
     def test_frozen_service_contract(self):
-        service = yaml.safe_load((ROOT / "home-docker-compose.yml").read_text())["services"][SERVICE]
+        service = yaml.safe_load((ROOT / "compose/home.yml").read_text())["services"][SERVICE]
         old = json.loads((ROOT / "tests/fixtures/home-python-ramjet-before.json").read_text())
         self.assertEqual(service.pop("env_file"), ["./" + REQUIRED])
         old["volumes"].remove("/opt/configs/ramjet/prd.py:/app/ramjet/settings/prd.py:ro")
@@ -44,7 +44,7 @@ class HomePythonRamjetTests(unittest.TestCase):
         # port, command, replica count and logging/restart policy.
         self.assertEqual(service, old)
         self.assertEqual(service["volumes"], ["/home/laisky/data/langchain/index-azure:/var/lib/openai/index"])
-        manifests = (ROOT / "compose-env/home.txt").read_text().splitlines()
+        manifests = (ROOT / "configs/home/env-files.txt").read_text().splitlines()
         self.assertEqual(manifests.count(REFS), 1)
 
     def test_reference_and_required_names(self):

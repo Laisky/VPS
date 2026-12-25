@@ -1,5 +1,5 @@
 import pathlib,tempfile,json,uuid,subprocess,os,time,http.server,threading,http.client,ssl,socket,gzip,ipaddress
-repo=pathlib.Path(__file__).resolve().parents[1]
+repo=pathlib.Path(__file__).resolve().parents[2]
 tag=os.environ['VPS_EDGE_TEST_IMAGE']
 assert tag.startswith('sha256:') or '@sha256:' in tag, 'Use exact immutable test image'
 image=json.loads(subprocess.check_output(['docker','image','inspect',tag]))[0]['Id']
@@ -34,14 +34,14 @@ try:
    self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
  server=http.server.ThreadingHTTPServer((gateway,0),Peer)
  threading.Thread(target=server.serve_forever,daemon=True).start()
- a=json.loads((repo/'observability/edge-private.json').read_text());o=a['settings']['otlp'];z=o['destinations'][0]
+ a=json.loads((repo/'configs/b1/observability/edge-private.json').read_text());o=a['settings']['otlp'];z=o['destinations'][0]
  for signal in ('logs','metrics','traces'):z[signal+'_endpoint']='http://'+gateway+':'+str(server.server_port)+'/v1/'+signal
  assert o['listen_addr']=='127.0.0.1:0' and not any(k.startswith('tls_') for k in o);o['private_http_listen_addr']=private_ip+':4319'
  (p/'edge.json').write_text(json.dumps(a));(p/'edge.json').chmod(0o644)
  state=p/'state';state.mkdir();state.chmod(0o700)
  for sub in ('otlp','legacy'):
   d=state/sub;d.mkdir();d.chmod(0o700)
- c=json.loads((repo/'observability/edge-private.compose.json').read_text());c['name']=project
+ c=json.loads((repo/'compose/observability/b1-edge.json').read_text());c['name']=project
  c['networks']['default']['name']=networks[0];c['networks']['vps']['name']=networks[1]
  e=c['services']['edge'];e['image']=image;e['restart']='no';e['ports']=[];e['extra_hosts']=[];e['networks']['vps']['ipv4_address']=private_ip
  e['environment']['GO_FLUENTD_OTLP_TOKEN']='synthetic-edge-token';e['environment']['GO_FLUENTD_HOME_TOKEN']='synthetic-home-token'

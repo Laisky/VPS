@@ -1,6 +1,6 @@
 """E2E regression for the glider image's file and env config modes.
 
-Usage: python3 glider/test_env_compatibility.py CANDIDATE_IMAGE LEGACY_IMAGE
+Usage: python3 docker/glider/test_env_compatibility.py CANDIDATE_IMAGE LEGACY_IMAGE
 Uses only synthetic data, an internal network, and disposable containers.
 """
 import base64

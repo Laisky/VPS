@@ -1,4 +1,4 @@
-# From the VPS repository root, merge explicitly with b1-docker-compose.yml.
+# From the VPS repository root, merge explicitly with compose/b1.yml (with explicit repository project directory).
 # This does not change billing SQL, quota writes, pprof or existing usage logs.
 services:
   oneapi:

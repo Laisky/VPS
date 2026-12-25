@@ -15,7 +15,7 @@ class GrafanaVaultTests(unittest.TestCase):
             "external": True, "name": "observability-qualification_default",
         }}
         self.assertEqual(
-            yaml.safe_load((ROOT / "home-docker-compose.yml").read_text())["networks"],
+            yaml.safe_load((ROOT / "compose/home.yml").read_text())["networks"],
             networks,
         )
         def normalize_canonical_mounts(current, legacy):
@@ -26,7 +26,7 @@ class GrafanaVaultTests(unittest.TestCase):
                 new["source"] = old["source"]
 
         assert_vault_contract(
-            self, ROOT, "home-docker-compose.yml", "observability-grafana",
+            self, ROOT, "compose/home.yml", "observability-grafana",
             "tests/fixtures/home-grafana-before.json",
             "configs/home/observability/grafana-required.env",
             "configs/home/observability/home-grafana.env",

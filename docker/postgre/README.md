@@ -37,8 +37,8 @@ database just to validate this change.
 ## Build and test
 
 ```sh
-chmod +x postgre/*.sh
-POSTGRES_TEST_IMAGE=ppcelery/postgres:17.11-bookworm ./postgre/test-image.sh
+chmod +x docker/postgre/*.sh
+POSTGRES_TEST_IMAGE=ppcelery/postgres:17.11-bookworm ./docker/postgre/test-image.sh
 ```
 
 The test builds the image, waits for the real health check, verifies the server settings and bundled
