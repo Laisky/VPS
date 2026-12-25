@@ -45,7 +45,12 @@ def main():
     root = args.root.resolve(strict=True)
     legacy = root / "nginx" / args.host
     canonical = root / "configs" / args.host / "nginx"
-    if inventory(legacy) != inventory(canonical):
+    if legacy.is_symlink():
+        # The cleanup is only safe after both hosts use canonical binds.
+        if args.phase != "canonical" or legacy.readlink() != Path(f"../configs/{args.host}/nginx") or legacy.resolve() != canonical:
+            raise ValueError("unexpected legacy alias or phase")
+        inventory(canonical)
+    elif inventory(legacy) != inventory(canonical):
         raise ValueError("legacy and canonical bind trees differ")
     if not args.expected_image.startswith("sha256:") or len(args.expected_image) != 71:
         raise ValueError("expected immutable full image ID")
