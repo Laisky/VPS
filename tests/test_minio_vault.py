@@ -20,7 +20,7 @@ class MinioVaultTests(unittest.TestCase):
                 assert_vault_contract(
                     self, ROOT, f"{host}-docker-compose.yml", "minio",
                     f"tests/fixtures/{host}-minio-before.json",
-                    "minio/required.env", f"minio/{host}.env",
+                    "configs/common/minio/required.env", f"configs/{host}/minio/credentials.env",
                     refs[host], credentials, additions,
                 )
 

@@ -269,7 +269,7 @@ services:
     image: pgsty/minio:latest
     restart: unless-stopped
     env_file:
-      - ./minio/required.env
+      - ./configs/common/minio/required.env
     environment:
       MINIO_API_OBJECT_MAX_VERSIONS: 10
       # API configurations
