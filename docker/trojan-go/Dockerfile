@@ -1,4 +1,4 @@
-# db . -f ./trojan-go/Dockerfile -t ppcelery/trojan-go:latest
+# db . -f ./docker/trojan-go/Dockerfile -t ppcelery/trojan-go:latest
 FROM golang:1.25.3-bookworm AS builder
 
 WORKDIR /

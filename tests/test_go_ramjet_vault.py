@@ -54,7 +54,7 @@ def resolved(value, inputs):
 
 
 def service(host):
-    return yaml.safe_load((ROOT / f"{host}-docker-compose.yml").read_text())["services"][SERVICE]
+    return yaml.safe_load((ROOT / f"compose/{host}.yml").read_text())["services"][SERVICE]
 
 
 def environment(s):
@@ -98,7 +98,7 @@ class GoRamjetVaultTests(unittest.TestCase):
         self.assertEqual(len(backup), 1)
         self.assertEqual(backup[0]["password"], "")
         for host in ("b1", "home"):
-            paths = (ROOT / f"compose-env/{host}.txt").read_text().splitlines()
+            paths = (ROOT / f"configs/{host}/env-files.txt").read_text().splitlines()
             self.assertEqual(paths.count(REFS), 1)
 
     @unittest.skipUnless(shutil.which("docker"), "Docker Compose required")

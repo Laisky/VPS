@@ -304,7 +304,7 @@ services:
   #   #   - NO_PROXY=localhost,127.0.0.1,100.64.0.0/10,192.168.0.0/16,10.0.0.0/8,127.0.0.0/8,snake-carp.ts.net,basebit.me
   #   command: python -m ramjet -t gptchat --debug
 
-  # op run --env-file=./one-api/b1.env -- docker-compose -f b1-docker-compose.yml up -d --remove-orphans --force-recreate oneapi
+  # One API release uses scripts/vps-compose b1 with canonical overlays; never blanket remove orphans.
   oneapi:
     sysctls:
       net.mptcp.enabled: "0"

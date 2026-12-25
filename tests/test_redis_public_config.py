@@ -23,7 +23,7 @@ EXPECTED = {
 
 class RedisConfigContractTests(unittest.TestCase):
     def test_public_config_and_required_mount(self):
-        service = yaml.safe_load((ROOT / "b1-docker-compose.yml").read_text())["services"]["redis"]
+        service = yaml.safe_load((ROOT / "compose/b1.yml").read_text())["services"]["redis"]
         before = json.loads((ROOT / "tests/fixtures/b1-redis-before.json").read_text())
         self.assertEqual({k: v for k, v in service.items() if k != "volumes"},
                          {k: v for k, v in before.items() if k != "volumes"})
@@ -70,7 +70,7 @@ class RedisConfigContractTests(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("REDIS_ENGINE_TEST") == "1",
                          "optional isolated exact-image persistence test")
     def test_aof_persists_key_after_restart(self):
-        image = yaml.safe_load((ROOT / "b1-docker-compose.yml").read_text())["services"]["redis"]["image"]
+        image = yaml.safe_load((ROOT / "compose/b1.yml").read_text())["services"]["redis"]["image"]
         name = "redis-config-contract-" + uuid.uuid4().hex[:12]
         volume = name + "-data"
 

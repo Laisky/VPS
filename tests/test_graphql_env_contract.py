@@ -18,8 +18,8 @@ def env_rows(name):
 
 class GraphQLB1EnvContract(unittest.TestCase):
     def test_refs_and_runtime_paths(self):
-        known = env_rows("graphql/b1.env")
-        native = env_rows("graphql/b1-required.env")
+        known = env_rows("configs/b1/graphql/credentials.env")
+        native = env_rows("configs/b1/graphql/runtime.env")
         self.assertEqual(len(native), 155)
         self.assertTrue(all(k.startswith("LAISKY_BLOG_GRAPHQL_") for k in native))
         self.assertTrue(all(re.fullmatch(r"op://configs/[A-Za-z0-9_/-]+", v) for v in known.values()))
@@ -32,9 +32,9 @@ class GraphQLB1EnvContract(unittest.TestCase):
                 self.assertRegex(value, r"^(?:true|false|-?[0-9]+(?:\.[0-9]+)?|[A-Za-z][A-Za-z0-9_-]{0,40})$")
                 self.assertNotRegex(key, r"(?i)(?:SECRET|PASSW|__KEY|__TOKEN|__WALLET)")
         self.assertEqual(set(linked), set(known))
-        manifest = (ROOT / "compose-env/b1.txt").read_text().splitlines()
+        manifest = (ROOT / "configs/b1/env-files.txt").read_text().splitlines()
         self.assertEqual(manifest.count("configs/b1/graphql/credentials.env"), 1)
-        model = yaml.safe_load((ROOT / "b1-docker-compose.yml").read_text())
+        model = yaml.safe_load((ROOT / "compose/b1.yml").read_text())
         app = model["services"]["graphql"]
         self.assertEqual(app["env_file"], ["./configs/b1/graphql/runtime.env"])
         self.assertIn("--config=", app["command"].split())
@@ -42,5 +42,5 @@ class GraphQLB1EnvContract(unittest.TestCase):
         self.assertEqual(len(app["volumes"]), 1)
         self.assertEqual(app["volumes"][0]["source"], "/var/lib/vps/credentials/observability/edge-token")
         self.assertEqual(app["environment"]["APP_LOG_OTLP_TOKEN_FILE"], "/run/observability/edge-token")
-        home = yaml.safe_load((ROOT / "home-docker-compose.yml").read_text())
+        home = yaml.safe_load((ROOT / "compose/home.yml").read_text())
         self.assertNotIn("graphql", home["services"])

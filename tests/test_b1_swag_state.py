@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class B1SWAGStateTests(unittest.TestCase):
     def test_selected_services_same_settings_and_exact_mounts(self):
         expected = json.loads((ROOT / "tests/fixtures/b1-swag-before.json").read_text())
-        services = yaml.safe_load((ROOT / "b1-docker-compose.yml").read_text())["services"]
+        services = yaml.safe_load((ROOT / "compose/b1.yml").read_text())["services"]
         for name, before in expected.items():
             s = services[name]
             v = {k: value for k, value in s.items() if k != "volumes"}

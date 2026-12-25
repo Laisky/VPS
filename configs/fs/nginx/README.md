@@ -15,7 +15,7 @@ Prepare host-native certificate files only once on FS (root service account):
 ```
 
 The explicit prepare-files command reads the approved configs-vault refs from
-`compose-files/fs.json` and writes exact bytes to owner-only durable host
+`configs/fs/files.json` and writes exact bytes to owner-only durable host
 `/var/lib/vps/credentials` (private key 0600, public certificate 0644).
 Files are intentionally durable so Docker can restart native file consumers
 after a reboot without requiring a vault session in Docker itself. They are

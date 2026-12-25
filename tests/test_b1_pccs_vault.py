@@ -55,7 +55,7 @@ def db_digest(path):
 class PCCSVaultTests(unittest.TestCase):
     def test_exact_service_and_durable_data(self):
         old = json.loads((ROOT / "tests/fixtures/b1-pccs-before.json").read_text())
-        new = yaml.safe_load((ROOT / "b1-docker-compose.yml").read_text())["services"]["pccs"]
+        new = yaml.safe_load((ROOT / "compose/b1.yml").read_text())["services"]["pccs"]
         self.assertEqual(new.pop("env_file"), ["./configs/b1/pccs/required.env"])
         self.assertEqual(old.pop("volumes"), [
             "/opt/configs/intel/pccs/default.json:/opt/intel/pccs/config/default.json:ro",
@@ -77,11 +77,11 @@ class PCCSVaultTests(unittest.TestCase):
             for src, dst, ro in expected
         ])
         self.assertEqual(old, new)
-        self.assertEqual((ROOT / "compose-env/b1.txt").read_text().splitlines().count("configs/b1/pccs/credentials.env"), 1)
+        self.assertEqual((ROOT / "configs/b1/env-files.txt").read_text().splitlines().count("configs/b1/pccs/credentials.env"), 1)
 
     def test_native_mapping_and_reference_contract(self):
-        config = json.loads((ROOT / "pccs/default.json").read_text())
-        mapping = json.loads((ROOT / "pccs/custom-environment-variables.json").read_text())
+        config = json.loads((ROOT / "configs/b1/pccs/default.json").read_text())
+        mapping = json.loads((ROOT / "configs/b1/pccs/custom-environment-variables.json").read_text())
         self.assertEqual(config["sqlite"]["options"]["storage"], DATA)
         for path, suffix in FIELDS.items():
             self.assertEqual(value_at(config, path), "")
@@ -94,7 +94,7 @@ class PCCSVaultTests(unittest.TestCase):
         for key in ENV:
             self.assertTrue(required["PCCS_" + key].startswith(
                 chr(36) + "{VPS_RESOLVED_PCCS_" + key + ":?"))
-        files = json.loads((ROOT / "compose-files/b1.json").read_text())["files"]
+        files = json.loads((ROOT / "configs/b1/files.json").read_text())["files"]
         self.assertEqual([(v["path"], v["mode"]) for v in files if v["path"].startswith("pccs/")], [
             ("pccs/ssl_key/file.crt", "0644"), ("pccs/ssl_key/private.pem", "0644"),
         ])
@@ -138,8 +138,8 @@ class PCCSVaultTests(unittest.TestCase):
         if not shutil.which("docker") or subprocess.run(
                 ["docker", "image", "inspect", IMAGE], capture_output=True).returncode:
             self.skipTest("exact image unavailable locally")
-        config = json.loads((ROOT / "pccs/default.json").read_text())
-        mapping = json.loads((ROOT / "pccs/custom-environment-variables.json").read_text())
+        config = json.loads((ROOT / "configs/b1/pccs/default.json").read_text())
+        mapping = json.loads((ROOT / "configs/b1/pccs/custom-environment-variables.json").read_text())
         name = "pccs-vault-fixture-" + uuid.uuid4().hex[:10]
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

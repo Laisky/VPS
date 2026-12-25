@@ -23,7 +23,7 @@ class LegacyCollectorVaultTests(unittest.TestCase):
         pg["password"] = "fixture password #literal $value"
         self.assertEqual(before, after)
         old = json.loads((ROOT / "tests/fixtures/home-legacy-collector-before.json").read_text())
-        new = yaml.safe_load((ROOT / "home-docker-compose.yml").read_text())["services"]["otel-collector"]
+        new = yaml.safe_load((ROOT / "compose/home.yml").read_text())["services"]["otel-collector"]
         self.assertEqual(new.pop("env_file"), ["./configs/home/observability/legacy-collector-required.env"])
         self.assertEqual(new.pop("volumes"), [{
             "type": "bind", "source": "./configs/home/observability/legacy-home-collector.yaml",
@@ -35,7 +35,7 @@ class LegacyCollectorVaultTests(unittest.TestCase):
 
 
     def test_resolved_env_and_unresolved_reference_guard(self):
-        service = yaml.safe_load((ROOT / "home-docker-compose.yml").read_text())["services"]["otel-collector"]
+        service = yaml.safe_load((ROOT / "compose/home.yml").read_text())["services"]["otel-collector"]
         refs = {"OTEL_POSTGRES_USERNAME": "fixture-pg-user",
                 "OTEL_POSTGRES_PASSWORD": "fixture password #literal $value"}
         paths = ("configs/home/observability/home-legacy-collector.env",

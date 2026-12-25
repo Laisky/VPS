@@ -38,7 +38,7 @@ MOUNTS = {
 class B1ContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.raw = (ROOT / 'b1-docker-compose.yml').read_text()
+        cls.raw = (ROOT / 'compose/b1.yml').read_text()
         cls.spec = yaml.safe_load(cls.raw)
         cls.temp = tempfile.TemporaryDirectory(prefix='b1-synthetic-')
         cls.addClassCleanup(cls.temp.cleanup)
@@ -161,7 +161,7 @@ class B1ContractTests(unittest.TestCase):
         self.assertEqual(current, base)
 
     def test_oneapi_private_transport_and_token_canonical(self):
-        override = yaml.safe_load((ROOT / 'observability/one-api.override.yml').read_text())['services']['oneapi']
+        override = yaml.safe_load((ROOT / 'compose/overlays/b1/one-api.yml').read_text())['services']['oneapi']
         env = override['environment']
         self.assertEqual(env['OTEL_EXPORTER_OTLP_ENDPOINT'], 'http://observability-edge:4319')
         self.assertEqual(env['OTEL_EXPORTER_OTLP_INSECURE'], 'true')
@@ -169,14 +169,14 @@ class B1ContractTests(unittest.TestCase):
         self.assertEqual(env['OTEL_EXPORTER_OTLP_HEADERS'], 'Authorization=Bearer%20$'+'{EDGE_TOKEN:?Set EDGE_TOKEN}')
         self.assertNotIn('extra_hosts', override)
         self.assertNotIn('volumes', override)
-        rows = dict(row.split('=', 1) for row in (ROOT / 'observability/b1-edge-server.env').read_text().splitlines())
+        rows = dict(row.split('=', 1) for row in (ROOT / 'configs/b1/observability/edge-server.env').read_text().splitlines())
         ref = rows['VPS_OP_GO_FLUENTD_OTLP_TOKEN']
         self.assertRegex(ref, r'^op://configs/\S+$')
-        manifest = json.loads((ROOT / 'compose-files/b1.json').read_text())['files']
+        manifest = json.loads((ROOT / 'configs/b1/files.json').read_text())['files']
         self.assertEqual([m for m in manifest if m['path'] == 'observability/edge-token'], [{'path':'observability/edge-token', 'reference':ref, 'mode':'0600'}])
-        self.assertEqual((ROOT / 'observability/b1-edge.env').read_text(), f'EDGE_TOKEN={ref}\n')
-        self.assertEqual((ROOT / 'compose-env/b1.txt').read_text().splitlines().count('configs/b1/one-api/edge.env'), 1)
-        rendered = self.render(self.raw, 'oneapi-current', (ROOT / 'observability/one-api.override.yml').read_text())
+        self.assertEqual((ROOT / 'configs/b1/one-api/edge.env').read_text(), f'EDGE_TOKEN={ref}\n')
+        self.assertEqual((ROOT / 'configs/b1/env-files.txt').read_text().splitlines().count('configs/b1/one-api/edge.env'), 1)
+        rendered = self.render(self.raw, 'oneapi-current', (ROOT / 'compose/overlays/b1/one-api.yml').read_text())
         service = rendered['services']['oneapi']
         actual = service['environment']
         self.assertEqual(actual['OTEL_EXPORTER_OTLP_ENDPOINT'], 'http://observability-edge:4319')

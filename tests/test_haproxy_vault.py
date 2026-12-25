@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class HAProxyVaultTests(unittest.TestCase):
     def test_frozen_model_backend_refs_and_required_bind(self):
-        service = yaml.safe_load((ROOT / "b1-docker-compose.yml").read_text())["services"]["haproxy"]
+        service = yaml.safe_load((ROOT / "compose/b1.yml").read_text())["services"]["haproxy"]
         before = json.loads((ROOT / "tests/fixtures/b1-haproxy-before.json").read_text())
         self.assertEqual({k: v for k, v in service.items() if k not in ("volumes", "env_file")},
                          {k: v for k, v in before.items() if k != "volumes"})

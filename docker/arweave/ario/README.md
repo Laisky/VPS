@@ -124,7 +124,7 @@ All caches use code defaults (`lmdb` / `node` / `memory`) — no Redis sidecar r
 
 ```bash
 # Build.
-docker build -t ar-io:local arweave/ario
+docker build -t ar-io:local docker/arweave/ario
 
 # Run. Persistent volume holds the tx-header index + payload cache.
 docker run -d --name ario \
@@ -171,7 +171,7 @@ X-Cache: HIT
 
 ## Caveats worth writing down
 
-- **`TRUSTED_NODE_URL` is still a trust anchor for tx-header metadata.** Writers pull block headers and tx metadata from it. For end-to-end trustlessness all the way down to block validation, point `TRUSTED_NODE_URL` at a local Arweave full node (see [`arweave/Dockerfile`](../Dockerfile) in the parent of this directory). A client that wants the full independent chain-of-custody should verify the tx's inclusion in a block via a chain node — our gateway deliberately doesn't.
+- **`TRUSTED_NODE_URL` is still a trust anchor for tx-header metadata.** Writers pull block headers and tx metadata from it. For end-to-end trustlessness all the way down to block validation, point `TRUSTED_NODE_URL` at a local Arweave full node (see [`docker/arweave/Dockerfile`](../Dockerfile) in the parent of this directory). A client that wants the full independent chain-of-custody should verify the tx's inclusion in a block via a chain node — our gateway deliberately doesn't.
 
 - **Bundled data items (ANS-104) don't get `X-Arweave-*` headers in this config.** We keep `ANS104_UNBUNDLE_FILTER='{"never":true}'` because unbundling and indexing every data item on mainnet is an expensive, disk-heavy operation. For bundled items you still get `X-AR-IO-Digest` (local sha256) and, via `X-AR-IO-Root-Transaction-Id`, the parent bundle's TX — fetch that bundle separately to get its signature.
 
@@ -213,7 +213,7 @@ All env vars have sensible defaults baked into the image. Override at `docker ru
 
 ### Upgrading to a stricter deployment
 
-- Run a local Arweave full node and set `TRUSTED_NODE_URL=http://arweave-full:1984` — removes arweave.net as the tx-header trust anchor. Pair with the parent directory's `arweave/Dockerfile`.
+- Run a local Arweave full node and set `TRUSTED_NODE_URL=http://arweave-full:1984` — removes arweave.net as the tx-header trust anchor. Pair with the parent directory's `docker/arweave/Dockerfile`.
 - Enable ANS-104 unbundling (`ANS104_UNBUNDLE_FILTER={"always":true}`) if you want `X-Arweave-Signature` coverage on bundled data items. Expect significant disk (~~100 GB+) and CPU cost.
 - Put Envoy in front and set `ARWEAVE_PEER_DNS_RECORDS=peers.arweave.xyz` to use DNS-discovered Arweave peers for chunk fetches instead of the hardcoded `data-1..data-17.arweave.xyz` list.
 

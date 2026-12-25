@@ -27,7 +27,7 @@
 #
 # Upstream image: https://github.com/ar-io/ar-io-node
 #
-# Build:  docker build -t ar-io:local arweave/ario
+# Build:  docker build -t ar-io:local docker/arweave/ario
 # Run:    docker run -d --name ario -p 4000:4000 -v ario-data:/app/data ar-io:local
 # Verify: curl -fsSI http://localhost:4000/<TXID>
 

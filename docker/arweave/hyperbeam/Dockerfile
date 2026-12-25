@@ -9,7 +9,7 @@
 #   - Multi-stage: ~200-400 MB runtime image vs >5 GB single-stage.
 #   - Runs as non-root, persists wallet/cache to /data, healthcheck on /~meta@1.0/info.
 #
-# Build:   docker build -t hyperbeam:local arweave/hyperbeam
+# Build:   docker build -t hyperbeam:local docker/arweave/hyperbeam
 # Run:     docker run --rm -p 8734:8734 -v hb-data:/data hyperbeam:local
 # Verify:  curl -fsS http://localhost:8734/~meta@1.0/info
 

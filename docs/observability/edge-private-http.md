@@ -6,7 +6,7 @@ Home has both authenticated listeners during migration; B1 switches outbound onl
 
 Set VPS_EDGE_IMAGE to the independently qualified exact local image ID or registry digest, never a mutable latest tag. From the public VPS checkout on B1:
 
-    op run --env-file=observability/b1-edge-server.env -- ./scripts/vault-compose-env.py docker compose -p observability-qualification -f observability/edge-private.compose.json config --quiet edge
+    op run --env-file=configs/b1/observability/edge-server.env -- ./scripts/vault-compose-env.py docker compose -p observability-qualification -f compose/observability/b1-edge.json config --quiet edge
 
 The same prefix applies to up -d --no-deps --force-recreate --pull never edge. Do not run raw docker compose with unresolved references or print resolved config. The old TLS certificate mount is deliberately retained through client migration. Both exact canonical credentials are read from the existing configs vault. The Home private literal address bypasses proxy configuration; old destination identity, compression, retry, WAL and storage limits are preserved. The running service has effective limits 256 MiB RAM, 512 MiB RAM plus swap, 0.5 CPU, 64 PIDs and 192 MiB GOMEMLIMIT; preserve these deployed overrides rather than the stale delivery template defaults.
 

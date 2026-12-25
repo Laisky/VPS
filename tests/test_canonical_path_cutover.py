@@ -23,13 +23,11 @@ HISTORICAL={
  "grafana/dashboards/pipeline.json":"f945ea31fd26b645c1424a183e9284298c8ee4323a2920a72ab0c5ac25f24e20",
 }
 class CanonicalPathCutoverTests(unittest.TestCase):
-    def test_legacy_sources_preserved_and_canonical_bytes_identical(self):
+    def test_no_legacy_sources(self):
         for old,new in {**B1,**HOME,"observability/edge-private.json":"configs/b1/observability/edge-private.json"}.items():
             with self.subTest(source=old):
-                self.assertTrue((ROOT/old).is_file())
+                self.assertFalse((ROOT/old).exists())
                 self.assertTrue((ROOT/new).is_file() and not (ROOT/new).is_symlink())
-                self.assertEqual(hashlib.sha256((ROOT/old).read_bytes()).digest(),
-                                 hashlib.sha256((ROOT/new).read_bytes()).digest())
     def test_exact_historical_public_metrics_grafana_source_inventory(self):
         root=ROOT/"configs/home/observability"
         for name,digest in HISTORICAL.items():
@@ -56,8 +54,10 @@ class CanonicalPathCutoverTests(unittest.TestCase):
                 self.assertEqual(m["source"],"./"+source)
                 self.assertTrue(m["read_only"])
                 self.assertFalse(m["bind"]["create_host_path"])
-    def test_edge_role_persistent_model_exact_except_canonical_file(self):
-        a=json.loads((ROOT/"observability/edge-private.compose.json").read_text())
+    def test_edge_role_canonical_file_and_state(self):
         b=json.loads((ROOT/"compose/observability/b1-edge.json").read_text())
-        a["services"]["edge"]["volumes"][0]["source"]="./configs/b1/observability/edge-private.json"
-        self.assertEqual(a,b)
+        vols=b["services"]["edge"]["volumes"]
+        self.assertEqual(vols[0]["source"],"./configs/b1/observability/edge-private.json")
+        self.assertTrue(vols[0]["read_only"])
+        self.assertFalse(vols[0]["bind"]["create_host_path"])
+        self.assertEqual(vols[1]["source"],"/home/laisky/observability-state/task20261017-07-active/edge-live")

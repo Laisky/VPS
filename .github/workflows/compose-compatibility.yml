@@ -3,10 +3,10 @@ name: YAML syntax
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['**/*.yml', '**/*.yaml', '**/*.env', '**/*.conf', 'tests/**', 'observability/*.json', 'scripts/vault-compose-env.py']
+    paths: ['**/*.yml', '**/*.yaml', '**/*.env', '**/*.conf', 'tests/**', 'compose/observability/*.json', 'configs/*/observability/**', 'scripts/vault-compose-env.py']
   push:
     branches: [master]
-    paths: ['**/*.yml', '**/*.yaml', '**/*.env', '**/*.conf', 'tests/**', 'observability/*.json', 'scripts/vault-compose-env.py']
+    paths: ['**/*.yml', '**/*.yaml', '**/*.env', '**/*.conf', 'tests/**', 'compose/observability/*.json', 'configs/*/observability/**', 'scripts/vault-compose-env.py']
 
 permissions:
   contents: read
@@ -49,4 +49,6 @@ jobs:
       - name: Validate Compose behavior contracts
         env:
           VPS_DOCKER_LAYOUT_TEST: "1"
-        run: python3 -m unittest discover -s tests
+        run: |
+          python3 .github/scripts/check_observability_boundary.py
+          python3 -m unittest discover -s tests

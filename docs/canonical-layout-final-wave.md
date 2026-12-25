@@ -110,3 +110,14 @@ ordered releases, not a permanent compatibility layer.
    rollback copies outside deployed source. Final state is configs, compose,
    docker, scripts, tests, docs and repository metadata only. No service
    recreate for this final source-only cleanup.
+
+
+## Final closure gate
+
+At final acceptance the tracked source has no legacy directory or file symlinks.
+Old locations discussed above are historical rollback references only, not
+commands to use now. All seven external caller changes and selected B1/Home
+canonical binds/edge role must be verified live before this final cleanup
+is merged. Preserve the old role worktrees and independent root-only recovery
+copies; do not start stopped legacy services. The final protected models and
+native build context are required to be byte-equivalent to the additive stage.

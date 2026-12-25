@@ -3,10 +3,10 @@ name: Glider image compatibility
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['glider/**', 'docker/glider/**', 'configs/*/glider/**', 'scripts/vault-compose-env.py', '.github/workflows/glider-compatibility.yml']
+    paths: ['docker/glider/**', 'configs/*/glider/**', 'scripts/vault-compose-env.py', '.github/workflows/glider-compatibility.yml']
   push:
     branches: [master]
-    paths: ['glider/**', 'docker/glider/**', 'configs/*/glider/**', 'scripts/vault-compose-env.py', '.github/workflows/glider-compatibility.yml']
+    paths: ['docker/glider/**', 'configs/*/glider/**', 'scripts/vault-compose-env.py', '.github/workflows/glider-compatibility.yml']
 
 permissions:
   contents: read

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class B1PostgresReadinessTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.services = yaml.safe_load((ROOT / "b1-docker-compose.yml").read_text())["services"]
+        cls.services = yaml.safe_load((ROOT / "compose/b1.yml").read_text())["services"]
 
     def test_startup_consumers_wait_for_healthy_postgres(self):
         for service in ("graphql", "oneapi"):
