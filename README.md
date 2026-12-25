@@ -156,9 +156,9 @@ for independent observability acceptance.
 ## Dev machine: ARTEX
 
 ARTEX's historical dev deployment is dormant; it is not part of the active
-host migration. See [historical instructions](docs/dev/artex-historical.md)
-only if a separate future deployment is explicitly planned and qualified.
-Do not start the archived configuration or reuse its private paths.
+host migration. Its [canonical configuration contract](docs/dev/artex-historical.md)
+is prepared for separately authorized future activation. Do not start it as
+part of an unrelated dev service release.
 
 ## Regression acceptance
 
