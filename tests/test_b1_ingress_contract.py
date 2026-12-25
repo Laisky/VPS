@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class B1IngressContract(unittest.TestCase):
     def test_only_scoped_overlay_and_private_mounts(self):
-        overlay = yaml.safe_load((ROOT / "observability/b1-ingress.compose.yml").read_text())["services"]
+        overlay = yaml.safe_load((ROOT / "compose/overlays/b1/ingress-telemetry.yml").read_text())["services"]
         self.assertEqual(set(overlay), {"nginx", "ingress-collector"})
         self.assertEqual(set(overlay["nginx"]), {"volumes"})
         self.assertEqual({m["target"] for m in overlay["nginx"]["volumes"]},
@@ -25,14 +25,14 @@ class B1IngressContract(unittest.TestCase):
         self.assertEqual(c["user"], "1000:1000")
         sources = {m["target"]: (m["source"], m.get("read_only", False)) for m in c["volumes"]}
         self.assertEqual(sources, {
-            "/etc/otelcol/config.yaml": ("./observability/b1-ingress-collector.yaml", True),
+            "/etc/otelcol/config.yaml": ("./configs/b1/observability/b1-ingress-collector.yaml", True),
             "/logs": ("/var/lib/vps/observability/ingress/logs", True),
             "/state": ("/var/lib/vps/observability/ingress/state", False),
             "/run/observability/edge-token": ("/var/lib/vps/credentials/observability/edge-token", True),
         })
 
     def test_persistence_and_authenticated_private_edge(self):
-        cfg = yaml.safe_load((ROOT / "observability/b1-ingress-collector.yaml").read_text())
+        cfg = yaml.safe_load((ROOT / "configs/b1/observability/b1-ingress-collector.yaml").read_text())
         r = cfg["receivers"]["filelog/ingress"]
         self.assertEqual(r["include"], ["/logs/access.log", "/logs/access.log.[1-7]"])
         self.assertEqual(r["storage"], "file_storage")
@@ -62,7 +62,7 @@ class B1IngressContract(unittest.TestCase):
             self.assertEqual(p.returncode, 0, "Synthetic B1 model must render")
             return json.loads(p.stdout)
         before = render([])
-        after = render(["-f", str(ROOT / "observability/b1-ingress.compose.yml")])
+        after = render(["-f", str(ROOT / "compose/overlays/b1/ingress-telemetry.yml")])
         collector = after["services"].pop("ingress-collector")
         self.assertNotIn("ports", collector)
         self.assertEqual(collector["networks"], {"default": None})

@@ -45,7 +45,7 @@ environment credential.
   are intentionally retained to allow recovery after collector outages.
   Observe disk use and oldest unread file; capacity is finite, not a guarantee
   during unbounded outage or traffic.
-- The overlay `observability/b1-ingress.compose.yml` is not enabled by the
+- The overlay `compose/overlays/b1/ingress-telemetry.yml` is not enabled by the
   ordinary launcher while awaiting coordinated rollout. Privately validate
   the fully resolved model using the existing B1 manifest-aware launcher,
   with this overlay and an exact existing Nginx image override when needed.
@@ -61,7 +61,7 @@ environment credential.
   is a deliberately independent draft, not a production cutover.
 
 ## Acceptance and recovery
-Run `python3 observability/test_b1_ingress_native.py` on a test machine with
+Run `python3 tests/test_b1_ingress_native.py` on a test machine with
 official image tags `nginx:1.30.8` and
 `otel/opentelemetry-collector-contrib:0.161.0` already pulled. It uses synthetic
 requests only; verifies absent/present optional include syntax, response/status,

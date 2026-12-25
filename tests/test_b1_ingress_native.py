@@ -114,7 +114,7 @@ server { listen 8080; server_name fixture.test;
             # Inert source is safe when the independently deployed overlay is absent.
             docker("run", "--rm", "--pull", "never", *base, "--entrypoint", "nginx", NGINX, "-t")
             front = name + "-nginx"
-            mounted = base + ["--mount", f"type=bind,src={ROOT/'observability/b1-ingress-access.conf'},dst=/etc/nginx/ingress-observability/access.conf,readonly",
+            mounted = base + ["--mount", f"type=bind,src={ROOT/'configs/b1/observability/b1-ingress-access.conf'},dst=/etc/nginx/ingress-observability/access.conf,readonly",
                               "--mount", f"type=bind,src={logs},dst=/var/log/nginx-ingress"]
             docker("run", "--rm", "--pull", "never", *mounted, "--entrypoint", "nginx", NGINX, "-t")
             docker("run", "-d", "--pull", "never", "--name", front, *mounted, NGINX)
@@ -138,7 +138,7 @@ server { listen 8080; server_name fixture.test;
             col = name+"-collector"
             mounts = ["--network", name, "--add-host", f"observability-edge:{gateway}", "--user", "1000:1000",
                       "--read-only", "--cap-drop", "ALL",
-                      "--mount", f"type=bind,src={ROOT/'observability/b1-ingress-collector.yaml'},dst=/etc/otelcol/config.yaml,readonly",
+                      "--mount", f"type=bind,src={ROOT/'configs/b1/observability/b1-ingress-collector.yaml'},dst=/etc/otelcol/config.yaml,readonly",
                       "--mount", f"type=bind,src={logs},dst=/logs,readonly",
                       "--mount", f"type=bind,src={state},dst=/state",
                       "--mount", f"type=bind,src={token},dst=/run/observability/edge-token,readonly"]
