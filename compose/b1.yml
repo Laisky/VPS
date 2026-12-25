@@ -149,7 +149,7 @@ services:
 
   haproxy:
     env_file:
-      - ./haproxy/required.env
+      - ./configs/b1/haproxy/required.env
     image: haproxy:2.5.1-alpine
     restart: always
     dns:
@@ -162,7 +162,7 @@ services:
     network_mode: host
     volumes:
       - type: bind
-        source: ./haproxy/b1.cfg
+        source: ./configs/b1/haproxy/haproxy.cfg
         target: /etc/haproxy/b1.cfg
         read_only: true
         bind:
@@ -435,7 +435,7 @@ services:
         bind:
           create_host_path: false
     env_file:
-      - ./graphql/b1-required.env
+      - ./configs/b1/graphql/runtime.env
     environment:
       APP_LOG_OTLP_ENDPOINT: http://observability-edge:4319
       APP_LOG_OTLP_TOKEN_FILE: /run/observability/edge-token
@@ -556,16 +556,16 @@ services:
       - 1.1.1.1
       - 8.8.8.8
     env_file:
-      - ./pccs/b1-required.env
+      - ./configs/b1/pccs/required.env
     volumes:
       - type: bind
-        source: ./pccs/default.json
+        source: ./configs/b1/pccs/default.json
         target: /opt/intel/pccs/config/default.json
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ./pccs/custom-environment-variables.json
+        source: ./configs/b1/pccs/custom-environment-variables.json
         target: /opt/intel/pccs/config/custom-environment-variables.json
         read_only: true
         bind:
@@ -765,7 +765,7 @@ services:
       - 'ALLOWED_NETWORKS=0.0.0.0/0'
       - TIMEOUT=600
     env_file:
-      - ./tinyproxy/required.env
+      - ./configs/b1/tinyproxy/required.env
     ports:
       - 23491:8888
 
@@ -775,7 +775,7 @@ services:
     image: ghcr.io/miantiao-me/broadcastchannel:main
     restart: unless-stopped
     env_file:
-      - ./broadcastchannel/b1.env
+      - ./configs/b1/broadcastchannel/runtime.env
     ports:
       - 100.122.41.16:14321:4321
     logging:
@@ -795,7 +795,7 @@ services:
         max-size: "50m"
         max-file: "3"
     env_file:
-      - ./postgre/required.env
+      - ./configs/common/postgre/required.env
     volumes:
       - /var/lib/postgresql/data:/var/lib/postgresql/data
     ports:
@@ -831,7 +831,7 @@ services:
         # Keep the existing Redis data path; migrate it deliberately before changing this mount.
         - /var/lib/redis:/data
         - type: bind
-          source: ./redis/b1.conf
+          source: ./configs/b1/redis/redis.conf
           target: /usr/local/etc/redis/redis.conf
           read_only: true
           bind:

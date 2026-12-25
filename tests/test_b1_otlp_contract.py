@@ -14,9 +14,9 @@ from go_ramjet_fixture import add_go_ramjet_synthetic_env
 
 ROOT = Path(__file__).resolve().parents[1]
 ENV_PATHS = {
-    'proxy_bbt': ('/opt/configs/tinyproxy/auth.env', './tinyproxy/required.env'),
-    'channel_boardcast': ('/opt/configs/env/b1/broadcastchannel.env', './broadcastchannel/b1.env'),
-    'postgre': ('/opt/configs/env/b1/postgre.env', './postgre/required.env'),
+    'proxy_bbt': ('/opt/configs/tinyproxy/auth.env', './tinyproxy/required.env', './configs/b1/tinyproxy/required.env'),
+    'channel_boardcast': ('/opt/configs/env/b1/broadcastchannel.env', './broadcastchannel/b1.env', './configs/b1/broadcastchannel/runtime.env'),
+    'postgre': ('/opt/configs/env/b1/postgre.env', './postgre/required.env', './configs/common/postgre/required.env'),
 }
 GLIDER_ENV_PATHS = {name: (f"./configs/b1/glider/{name}.env",)
                     for name in ("glider", "glider-isp", "glider-sg", "glider-warp")}
@@ -58,9 +58,9 @@ class B1ContractTests(unittest.TestCase):
         # The HAProxy vault input is unrelated to the OTLP contract. Validate
         # its exact known reference and remove only that synthetic dependency
         # before Compose can resolve any host environment.
-        if model['services']['haproxy'].get('env_file') == ['./haproxy/required.env']:
+        if model['services']['haproxy'].get('env_file') in (['./haproxy/required.env'], ['./configs/b1/haproxy/required.env']):
             source, count = re.subn(
-                r'(?m)^([ ]*)env_file:\n\1  - \./haproxy/required\.env\n',
+                r'(?m)^([ ]*)env_file:\n\1  - \./(?:configs/b1/)?haproxy/required\.env\n',
                 '', source)
             if count != 1:
                 raise AssertionError('unexpected HAProxy envfile reference')
@@ -75,9 +75,9 @@ class B1ContractTests(unittest.TestCase):
         glider_present = set(paths) & set(GLIDER_ENV_PATHS)
         allowed_paths = {**ENV_PATHS, **{key: GLIDER_ENV_PATHS[key] for key in glider_present}}
         if 'graphql' in paths:
-            allowed_paths['graphql'] = ('./graphql/b1-required.env',)
+            allowed_paths['graphql'] = ('./graphql/b1-required.env', './configs/b1/graphql/runtime.env',)
         if 'pccs' in paths:
-            allowed_paths['pccs'] = ('./pccs/b1-required.env',)
+            allowed_paths['pccs'] = ('./pccs/b1-required.env', './configs/b1/pccs/required.env',)
         if set(paths) != set(allowed_paths):
             raise AssertionError('unexpected env_file services')
         # Both legacy and new reference-backed envfiles use identical synthetic

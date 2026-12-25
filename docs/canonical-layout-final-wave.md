@@ -79,3 +79,34 @@ to the canonical directory. Verify canonical mounted inode/content,
 all container identities and native/public routes remain unchanged.
 If source convergence fails, restore the prior Git source and the
 independent rollback copy without touching running service mounts.
+
+## Final hierarchy completion after #57
+
+The owner explicitly requires no final legacy aliases. The migration is two
+ordered releases, not a permanent compatibility layer.
+
+1. Deploy the canonical launcher/manifests and the canonical application bind
+   models, keeping old source names temporarily only while consumers still
+   require them. Migrate all external release workflow callers first
+   (One API, Go/Python Ramjet, Wiki, BroadcastChannel, GraphQL and dormant
+   ARTEX guidance), independently tested against the existing and resulting
+   layouts. Never change the Compose project directory or name.
+2. B1: phase-specific same-image target-only recreations for HAProxy, PCCS,
+   Redis, then edge role canonical source. Before each, verify the complete
+   protected model differs only in approved bind sources, exact bytes/native
+   parse, connected/in-flight work counts, durable state and old immutable
+   image. Capture identity and health of all siblings. Redis blocked clients
+   are normal, but use bounded graceful data persistence checks and preserve
+   AOF/RDB. Recover previous exact service first on any regression.
+3. Home: stage the exact public legacy collector, gateway, metrics scraper
+   and Grafana provisioning/dashboard tree; keep role state and credentials
+   unchanged. Deploy only the selected native image unchanged, verify
+   five scrape targets, native Grafana database health, gateway authorization,
+   WAL pending zero and telemetry flow. Keep existing #56 release worktrees
+   and installed ingress unit and recovery copies until independent acceptance.
+4. Only when fresh actual Docker mount inventories (running and exited) and
+   external workflow evidence confirm no use of any legacy path, remove
+   symlinks and redundant top-level directories. Retain root-only independent
+   rollback copies outside deployed source. Final state is configs, compose,
+   docker, scripts, tests, docs and repository metadata only. No service
+   recreate for this final source-only cleanup.

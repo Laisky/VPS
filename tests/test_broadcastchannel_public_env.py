@@ -16,16 +16,16 @@ ROOT = Path(__file__).resolve().parents[1]
 class BroadcastChannelConfigTests(unittest.TestCase):
     def test_public_dotenv_rendering_without_private_source(self):
         service = yaml.safe_load((ROOT / "b1-docker-compose.yml").read_text())["services"]["channel_boardcast"]
-        self.assertEqual(service["env_file"], ["./broadcastchannel/b1.env"])
+        self.assertEqual(service["env_file"], ["./configs/b1/broadcastchannel/runtime.env"])
         before = json.loads((ROOT / 'tests/fixtures/b1-broadcastchannel-before.json').read_text())
         self.assertEqual({k: v for k, v in service.items() if k != "env_file"},
                          {k: v for k, v in before.items() if k != "env_file"})
-        source = ROOT / "broadcastchannel/b1.env"
+        source = ROOT / "configs/b1/broadcastchannel/runtime.env"
         self.assertNotIn("op://", source.read_text())
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            (root / "broadcastchannel").mkdir()
-            shutil.copyfile(source, root / "broadcastchannel/b1.env")
+            (root / "configs/b1/broadcastchannel").mkdir(parents=True)
+            shutil.copyfile(source, root / "configs/b1/broadcastchannel/runtime.env")
             (root / "compose.json").write_text(json.dumps({"services": {"channel_boardcast": service}}))
             env = {"PATH": os.environ["PATH"], "HOME": str(root), "COMPOSE_DISABLE_ENV_FILE": "1"}
             result = subprocess.run(

@@ -36,7 +36,7 @@ class GraphQLB1EnvContract(unittest.TestCase):
         self.assertEqual(manifest.count("configs/b1/graphql/credentials.env"), 1)
         model = yaml.safe_load((ROOT / "b1-docker-compose.yml").read_text())
         app = model["services"]["graphql"]
-        self.assertEqual(app["env_file"], ["./graphql/b1-required.env"])
+        self.assertEqual(app["env_file"], ["./configs/b1/graphql/runtime.env"])
         self.assertIn("--config=", app["command"].split())
         self.assertNotIn("GOOGLE_APPLICATION_CREDENTIALS", app["environment"])
         self.assertEqual(len(app["volumes"]), 1)

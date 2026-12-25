@@ -14,7 +14,7 @@ def load(path):
 class EdgePrivateTest(unittest.TestCase):
     def test_native_config_only_transport_changes(self):
         old, _ = load("tests/fixtures/observability-edge-legacy.json")
-        actual = load("observability/edge-private.json")
+        actual = load("configs/b1/observability/edge-private.json")
         expected = copy.deepcopy(old)
         otlp = expected["settings"]["otlp"]
         otlp["private_http_listen_addr"] = "172.19.255.250:4319"
@@ -30,7 +30,7 @@ class EdgePrivateTest(unittest.TestCase):
 
     def test_exact_legacy_service_and_private_network(self):
         _, old = load("tests/fixtures/observability-edge-legacy.json")
-        actual = load("observability/edge-private.compose.json")
+        actual = load("compose/observability/b1-edge.json")
         expected = copy.deepcopy(old)
         expected["name"] = "observability-qualification"
         edge = expected["services"]["edge"]
@@ -44,7 +44,7 @@ class EdgePrivateTest(unittest.TestCase):
         edge["ports"] = ["100.122.41.16:18088:8080"]
         edge.pop("extra_hosts",None)
         edge["volumes"] = [
-            {"type": "bind", "source": "./edge-private.json", "target": "/etc/edge.json", "read_only": True, "bind": {"create_host_path": False}},
+            {"type": "bind", "source": "./configs/b1/observability/edge-private.json", "target": "/etc/edge.json", "read_only": True, "bind": {"create_host_path": False}},
             {"type": "bind", "source": "/home/laisky/observability-state/task20261017-07-active/edge-live", "target": "/state", "bind": {"create_host_path": False}},
         ]
         edge["networks"] = {"default": {}, "vps": {"aliases": ["observability-edge"], "ipv4_address": "172.19.255.250"}}

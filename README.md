@@ -1,59 +1,48 @@
-# VPS Compose operations
+# VPS deployment source
 
-Use the Docker Compose plugin (`docker compose`, version 2 or newer).
-The legacy `docker-compose` v1 executable does not support all options used by
-existing host configuration, including `bind.create_host_path: false`.
-Do not remove that safeguard or convert its mount to short syntax: a missing
-config file must fail rather than silently become an empty directory.
+The canonical operational source is organized by **machine, application, and
+purpose**, rather than by a collection of top-level app names.
 
-New public configuration templates belong in `configs/<host>/<app>/` (or
-`configs/common/<app>/` for identical shared settings). The legacy private
-`/opt/configs` paths remain only for services not yet migrated. Preserve
-host-local changes and inspect `git status` before updating either checkout.
-Never reset a live Compose file to work around validation.
+| Directory | Purpose |
+| --- | --- |
+| `configs/<host>/<app>/` | Public native templates, reference-only env files, host-specific settings |
+| `configs/common/<app>/` | Shared configuration when its behavior is identical |
+| `compose/<host>.yml` | Host service model |
+| `compose/overlays/<host>/` | Narrow service overlays |
+| `compose/observability/` | Explicit independently deployed role definitions |
+| `docker/<app>/` | Image build contexts |
+| `scripts/` | Credential-aware release and operational entrypoints |
+| `tests/` | Native behavior, model-parity and migration regressions |
+| `docs/` | Service runbooks and historical migration records |
 
-## Repository layout
+B1, Home, FS and dev use host-specific 1Password service accounts and the
+canonical launcher. **Never commit credential values.** Only public settings
+and `op://` reference placeholders belong in this repository. Data directories,
+existing generated identity material and runtime credentials remain outside Git.
 
-- `compose/<host>.yml`: canonical host Compose definitions.
-- `configs/<host>/env-files.txt`: explicit vault-reference env file list.
-- `configs/<host>/files.json`: explicit native file materialization manifest,
-  where needed. App-specific templates belong below that host directory.
-- `docker/<app>/`: canonical image build contexts, with original context
-  directories retained as relative aliases.
-- `scripts/`, `tests/`, and `docs/`: deployment entrypoints and validation.
+Use Docker Compose v2 or newer; preserve `bind.create_host_path: false` for
+required native files. Never reset a live checkout to work around validation.
+The retired sh machine is not a deployment target. Other historical host
+manifests and dev ARTEX should not be interpreted as active deployed services.
 
-The previous root `<host>-docker-compose.yml`, `compose-env/<host>.txt`, and
-`compose-files/<host>.json` names are relative compatibility symlinks, not
-independent copies. Existing callers and the vault-aware launcher keep their
-current entrypoints while deployment scripts are migrated. Never remove or
-recreate containers just because these tracked files moved. Preserve the
-repository root as Compose's project directory. A read-only diagnostic using
-the canonical path, without resolving credentials, is:
+The final hierarchy migration retains old source names **only until** the
+remaining live bind consumers and their external workflow callers have moved.
+They are not permanent compatibility interfaces. See
+[canonical migration release plan](docs/canonical-layout-final-wave.md) for
+ordered acceptance; do not remove a mounted source inode or force a blanket
+recreation as part of a source move.
+
+Canonical read-only syntax check from repository root, without secret injection:
 
 ```sh
 docker compose -p vps --project-directory "$PWD" -f compose/b1.yml \
   config --no-interpolate --no-env-resolution --quiet
 ```
 
-Use the vault-aware launcher for normal deployment. Pure image build contexts have moved as complete directories, rather than
-individual Dockerfile symlinks (which native BuildKit cannot reliably load
-from outside a context). Old context commands remain valid; files and
-build inputs are unchanged. Stable mixed PostgreSQL, PCCS and Tinyproxy contexts also retain their old
-paths while public app configuration has its own canonical source. The specialized Derper and Glider builds retain their root-context commands;
-COPY sources are now canonical and Derper's explicit ignore allowlist still
-excludes unrelated content. Glider's pending service migration is separate;
-its legacy config references remain available. One API overlays belong under
-`compose/overlays/b1/`, and tunnel JSON materialization points directly to
-canonical files, not their compatibility symlinks.
-
-See [live directory cutover plan](docs/canonical-layout-final-wave.md) before
-any future Nginx directory move. The current layout intentionally keeps both
-whole-directory live binds unchanged.
-
 ## Standard vault-aware Compose launcher
 
 `./scripts/vps-compose <host> <compose args>` is the standard for dev, b1,
-home and fs. It uses the canonical `configs/<host>/env-files.txt` manifest through its stable legacy alias,
+home and fs. It uses the canonical `configs/<host>/env-files.txt` manifest,
 the host's individual 1Password service account and the shared fail-closed
 preflight. Add new service reference files to that host manifest; commands
 do not change. It preserves the project name `vps` and host Compose path.
@@ -64,11 +53,11 @@ underscore-named service. Never pass unresolved op references to Docker.
 
 For native file-only consumers, run `./scripts/vps-compose <host> prepare-files`
 explicitly before the initial migration. It reads the host's
-`configs/<host>/files.json` manifest through its stable legacy alias and creates exact, owner-controlled
+`configs/<host>/files.json` manifest and creates exact, owner-controlled
 durable files under `/var/lib/vps/credentials` so Docker restarts also work
 without Git or a live vault session. Existing files are never silently
 replaced; ordinary Compose commands do not write secret files. See
-[FS Nginx instructions](nginx/fs/README.md) for the first native consumer.
+[FS Nginx instructions](configs/fs/nginx/README.md) for the first native consumer.
 
 ## Validate without changing services
 
@@ -148,77 +137,30 @@ migration has been accepted. If native preflight, health or parity fails,
 keep or restore the previous file-based service. Do not delete configuration
 files or old vault references as part of this change.
 
-## Home machine
+## Home and FS
 
-Home MinIO and Grafana now read credentials from 1Password through the tracked
-`minio/home.env` and `observability/home-grafana.env` references. Other services retain their own configuration
-until migrated; see [observability source ownership](docs/observability-repository-boundary.md).
+Home MinIO, Grafana and the legacy OpenTelemetry Collector resolve their
+declared references through the host's canonical 1Password manifest.
+Use the wrapper for selected-service operations; inspect status without
+recreating unrelated services:
 
 ```sh
 cd /home/laisky/repo/laisky/VPS
-./scripts/vps-compose home up -d
 ./scripts/vps-compose home ps
+./scripts/vps-compose home config --quiet
 ```
 
-For fs MinIO, use `minio/fs.env` and `fs-docker-compose.yml` instead. See
-[minio/README.md](minio/README.md) for selected-service deployment checks.
-
-The legacy Home OpenTelemetry Collector also uses vault credentials. See
-[legacy collector instructions](observability/legacy-collector-vault.md) for
-its independent selected-service rollout.
+FS MinIO has its own [credential references](configs/fs/minio/credentials.env)
+and canonical Compose model. See [MinIO runbook](docs/services/minio.md)
+for selected-service deployment checks, and [collector runbook](docs/observability/legacy-collector-vault.md)
+for independent observability acceptance.
 
 ## Dev machine: ARTEX
 
-`dev-docker-compose.yml` directly defines the dev services, including ARTEX and
-its dedicated PostgreSQL 16. It does not import any other Compose file.
-The sibling ARTEX checkout supplies build sources and skills only.
-
-Private configuration lives under `/opt/configs`:
-
-| Path | Purpose |
-|---|---|
-| `/opt/configs/env/dev/artex.env` | Model API settings and keys; application env_file |
-| `/opt/configs/env/dev/artex-postgres.env` | Database environment and password; database env_file |
-| `/opt/configs/artex/dev/config.json` | Database connection; read-only application mount |
-| `/opt/configs/artex/dev/jwt.key` | Existing JWT signing key; read-only mount |
-| `/opt/configs/artex/dev/admin-password` | Operator's administrator password; not mounted |
-| `/opt/configs/artex/dev/data/` | Private workspaces, sessions and traffic |
-| `/opt/configs/artex/dev/backups/` | Private migration and database backups; not mounted |
-
-Credential files are mode `0600`, the private directory is `0700`, and these
-paths are locally excluded from the configs repository. Environment files use
-`format: raw`: write raw `KEY=value` entries without surrounding quotes.
-
-The dedicated `postgres` service uses the external volume `artex-local-pgdata`
-on the `artex` network. The existing shared `postgre` service remains separate. [Shared PostgreSQL credential setup](postgre/dev.md) is independent of ARTEX.
-Ports 8787 and 8788 bind only to this host's Tailscale IPv4, `100.75.198.70`.
-
-Run from this directory:
-
-```sh
-./scripts/vps-compose dev up -d postgres artex
-./scripts/vps-compose dev ps
-./scripts/vps-compose dev logs --tail=100 artex
-```
-
-After editing `/opt/configs/env/dev/artex.env`:
-
-```sh
-./scripts/vps-compose dev up -d --no-deps --force-recreate artex
-```
-
-After editing source code:
-
-```sh
-./scripts/vps-compose dev build artex
-./scripts/vps-compose dev up -d --no-deps artex
-```
-
-Use this unified project for the dev host. Do not start the standalone ARTEX
-Compose against the same database volume. When operating ARTEX alone, specify
-its services so other dev services are not restarted. Full operating and
-recovery notes are in
-[`../ARTEX/docs/manuals/local-setup.md`](../ARTEX/docs/manuals/local-setup.md).
+ARTEX's historical dev deployment is dormant; it is not part of the active
+host migration. See [historical instructions](docs/dev/artex-historical.md)
+only if a separate future deployment is explicitly planned and qualified.
+Do not start the archived configuration or reuse its private paths.
 
 ## Regression acceptance
 

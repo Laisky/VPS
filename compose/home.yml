@@ -269,7 +269,7 @@ services:
     image: pgsty/minio:latest
     restart: unless-stopped
     env_file:
-      - ./minio/required.env
+      - ./configs/common/minio/required.env
     environment:
       MINIO_API_OBJECT_MAX_VERSIONS: 10
       # API configurations
@@ -465,7 +465,7 @@ services:
 
   otel-collector:
     env_file:
-      - ./observability/legacy-collector-required.env
+      - ./configs/home/observability/legacy-collector-required.env
     image: otel/opentelemetry-collector-contrib:0.142.0
     restart: unless-stopped
     logging:
@@ -474,7 +474,7 @@ services:
         max-size: "10m"
     volumes:
       - type: bind
-        source: ./observability/legacy-home-collector.yaml
+        source: ./configs/home/observability/legacy-home-collector.yaml
         target: /etc/otel-collector-config.yaml
         read_only: true
         bind:
@@ -564,7 +564,7 @@ services:
     cpus: 2.0
     pids_limit: 256
     env_file:
-    - ./observability/gateway-required.env
+    - ./configs/home/observability/gateway-required.env
     environment:
       GOMEMLIMIT: 512MiB
     command:
@@ -574,7 +574,7 @@ services:
     - 100.69.166.78:18888:8888
     volumes:
     - type: bind
-      source: ./observability/gateway.yaml
+      source: ./configs/home/observability/gateway.yaml
       target: /etc/otelcol/config.yaml
       read_only: true
       bind:
@@ -625,7 +625,7 @@ services:
       bind:
         create_host_path: false
     - type: bind
-      source: /home/laisky/observability-delivery/task20261017-07/source/observability/promscrape.yaml
+      source: ./configs/home/observability/promscrape.yaml
       target: /etc/promscrape.yaml
       read_only: true
       bind:
@@ -722,7 +722,7 @@ services:
     mem_limit: 512m
     cpus: 1.0
     env_file:
-    - ./observability/grafana-required.env
+    - ./configs/home/observability/grafana-required.env
     environment:
       GF_USERS_ALLOW_SIGN_UP: 'false'
       GF_AUTH_ANONYMOUS_ENABLED: 'false'
@@ -739,13 +739,13 @@ services:
       bind:
         create_host_path: false
     - type: bind
-      source: /home/laisky/observability-delivery/task20261017-07/source/observability/grafana/provisioning
+      source: ./configs/home/observability/grafana/provisioning
       target: /etc/grafana/provisioning
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: /home/laisky/observability-delivery/task20261017-07/source/observability/grafana/dashboards
+      source: ./configs/home/observability/grafana/dashboards
       target: /var/lib/grafana/dashboards
       read_only: true
       bind:

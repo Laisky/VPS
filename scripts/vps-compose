@@ -30,10 +30,10 @@ if [[ "${1:-}" == exec-with-env ]]; then
   fi
   command=("$@")
 else
-  command=(docker compose -p vps -f "$host-docker-compose.yml" "$@")
+  command=(docker compose -p vps --project-directory "$root" -f "compose/$host.yml" "$@")
 fi
 
-manifest="compose-env/$host.txt"
+manifest="configs/$host/env-files.txt"
 if [[ ! -f "$manifest" ]]; then
   echo "Missing host credential reference manifest: $manifest" >&2
   exit 2

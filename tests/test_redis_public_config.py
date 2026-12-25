@@ -32,7 +32,7 @@ class RedisConfigContractTests(unittest.TestCase):
             before["volumes"][0],
             {
                 "type": "bind",
-                "source": "./redis/b1.conf",
+                "source": "./configs/b1/redis/redis.conf",
                 "target": "/usr/local/etc/redis/redis.conf",
                 "read_only": True,
                 "bind": {"create_host_path": False},
@@ -40,18 +40,18 @@ class RedisConfigContractTests(unittest.TestCase):
         ])
         mount = next(x for x in service["volumes"] if isinstance(x, dict) and
                      x.get("target") == "/usr/local/etc/redis/redis.conf")
-        self.assertEqual(mount["source"], "./redis/b1.conf")
+        self.assertEqual(mount["source"], "./configs/b1/redis/redis.conf")
         self.assertTrue(mount["read_only"])
         self.assertFalse(mount["bind"]["create_host_path"])
-        source = ROOT / "redis/b1.conf"
+        source = ROOT / "configs/b1/redis/redis.conf"
         directives = [shlex.split(line) for line in source.read_text().splitlines()
                       if line and not line.lstrip().startswith("#")]
         self.assertEqual(len(directives), len(EXPECTED))
         self.assertEqual(dict(directives), EXPECTED)
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            (root / "redis").mkdir()
-            (root / "redis/b1.conf").write_bytes(source.read_bytes())
+            (root / "configs/b1/redis").mkdir(parents=True)
+            (root / "configs/b1/redis/redis.conf").write_bytes(source.read_bytes())
             (root / "compose.json").write_text(json.dumps({"services": {"redis": service}}))
             result = subprocess.run(
                 ["docker", "compose", "-p", "redis-config-contract",
@@ -62,7 +62,7 @@ class RedisConfigContractTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0)
             config = next(x for x in json.loads(result.stdout)["services"]["redis"]["volumes"]
                           if x["target"] == mount["target"])
-            self.assertEqual(config["source"], str(root / "redis/b1.conf"))
+            self.assertEqual(config["source"], str(root / "configs/b1/redis/redis.conf"))
             self.assertTrue(config["read_only"])
             if "create_host_path" in config.get("bind", {}):
                 self.assertFalse(config["bind"]["create_host_path"])
@@ -87,7 +87,7 @@ class RedisConfigContractTests(unittest.TestCase):
         def start():
             docker("run", "-d", "--name", name, "--network", "none", "--pull", "never",
                    "--mount", f"type=volume,source={volume},target=/data",
-                   "--mount", f"type=bind,source={ROOT / 'redis/b1.conf'},target=/usr/local/etc/redis/redis.conf,readonly",
+                   "--mount", f"type=bind,source={ROOT / 'configs/b1/redis/redis.conf'},target=/usr/local/etc/redis/redis.conf,readonly",
                    image, "redis-server", "/usr/local/etc/redis/redis.conf",
                    "--port", "0", "--unixsocket", "/tmp/redis.sock", "--unixsocketperm", "660")
             for _ in range(30):

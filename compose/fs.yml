@@ -8,7 +8,7 @@ services:
         limits:
           memory: 700M
     env_file:
-      - ./minio/required.env
+      - ./configs/common/minio/required.env
     environment:
       MINIO_API_REQUESTS_DEADLINE: 2m
       MINIO_SERVER_URL: http://0.0.0.0:9000
