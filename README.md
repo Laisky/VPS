@@ -137,24 +137,23 @@ migration has been accepted. If native preflight, health or parity fails,
 keep or restore the previous file-based service. Do not delete configuration
 files or old vault references as part of this change.
 
-## Home machine
+## Home and FS
 
-Home MinIO and Grafana now read credentials from 1Password through the tracked
-`minio/home.env` and `observability/home-grafana.env` references. Other services retain their own configuration
-until migrated; see [observability source ownership](docs/observability-repository-boundary.md).
+Home MinIO, Grafana and the legacy OpenTelemetry Collector resolve their
+declared references through the host's canonical 1Password manifest.
+Use the wrapper for selected-service operations; inspect status without
+recreating unrelated services:
 
 ```sh
 cd /home/laisky/repo/laisky/VPS
-./scripts/vps-compose home up -d
 ./scripts/vps-compose home ps
+./scripts/vps-compose home config --quiet
 ```
 
-For fs MinIO, use `minio/fs.env` and `fs-docker-compose.yml` instead. See
-[minio/README.md](minio/README.md) for selected-service deployment checks.
-
-The legacy Home OpenTelemetry Collector also uses vault credentials. See
-[legacy collector instructions](observability/legacy-collector-vault.md) for
-its independent selected-service rollout.
+FS MinIO has its own [credential references](configs/fs/minio/credentials.env)
+and canonical Compose model. See [MinIO runbook](docs/services/minio.md)
+for selected-service deployment checks, and [collector runbook](docs/observability/legacy-collector-vault.md)
+for independent observability acceptance.
 
 ## Dev machine: ARTEX
 
