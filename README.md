@@ -22,8 +22,9 @@ existing generated identity material and runtime credentials remain outside Git.
 
 Use Docker Compose v2 or newer; preserve `bind.create_host_path: false` for
 required native files. Never reset a live checkout to work around validation.
-The retired sh machine is not a deployment target. Other historical host
-manifests and dev ARTEX should not be interpreted as active deployed services.
+Only B1, Home, FS and dev are operational deployment targets. Historical host
+definitions are inert records under [docs/historical/hosts](docs/historical/hosts/README.md).
+Dev ARTEX is a dormant, vault-ready configuration; this does not authorize starting it.
 
 This source contains no legacy root aliases. See
 [canonical migration release plan](docs/canonical-layout-final-wave.md) for
