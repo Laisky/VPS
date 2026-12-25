@@ -625,7 +625,7 @@ services:
       bind:
         create_host_path: false
     - type: bind
-      source: /home/laisky/observability-delivery/task20261017-07/source/observability/promscrape.yaml
+      source: ./configs/home/observability/promscrape.yaml
       target: /etc/promscrape.yaml
       read_only: true
       bind:
@@ -739,13 +739,13 @@ services:
       bind:
         create_host_path: false
     - type: bind
-      source: /home/laisky/observability-delivery/task20261017-07/source/observability/grafana/provisioning
+      source: ./configs/home/observability/grafana/provisioning
       target: /etc/grafana/provisioning
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: /home/laisky/observability-delivery/task20261017-07/source/observability/grafana/dashboards
+      source: ./configs/home/observability/grafana/dashboards
       target: /var/lib/grafana/dashboards
       read_only: true
       bind:

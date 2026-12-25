@@ -1,0 +1,25 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 5s
+scrape_configs:
+  - job_name: otel-gateway
+    static_configs:
+      - targets: ['gateway:8888']
+  - job_name: victoria-metrics
+    static_configs:
+      - targets: ['victoria-metrics:8428']
+  - job_name: victoria-logs
+    static_configs:
+      - targets: ['victoria-logs:9428']
+  - job_name: victoria-traces
+    static_configs:
+      - targets: ['victoria-traces:10428']
+  - job_name: go-fluentd-b1
+    scrape_interval: 30s
+    scrape_timeout: 5s
+    static_configs:
+      - targets: ["100.122.41.16:18088"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'gofluentd_logging_(pending_upper_bound|recovery_ready|filesystem_available_bytes|filesystem_free_inodes|admission_rejected_total|codec_admission_rejected_total|scan_budget_rejected_total|shared_budget_rejected_total)'
+        action: keep

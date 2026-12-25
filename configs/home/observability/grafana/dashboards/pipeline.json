@@ -1,0 +1,1536 @@
+{
+  "uid": "obs-pipeline",
+  "title": "one-api / Traffic and telemetry pipeline",
+  "schemaVersion": 39,
+  "version": 3,
+  "timezone": "utc",
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "tags": [
+    "one-api",
+    "observability"
+  ],
+  "graphTooltip": 1,
+  "editable": false,
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "Reading this dashboard",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 5
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**Real app telemetry: service.name = one-api, host.name = b1, environment = production.** These panels use exact app instruments; pipeline canaries do not count as traffic. Every rate/percentile uses a **5-minute window**. Missing data stays **No data**, never zero.\n\nHTTP completions and admitted request lifetimes have different coverage. First-byte latency is separate from total lifetime. Tokens are recorded usage only; billing SQL remains authoritative. Home scrape health is not business availability or proof of crash-durable storage. Before app cutover, empty app panels are expected."
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Last observed app metric age",
+      "description": "Age of the newest source timestamp among these three real app instruments within 30m. Replayed records retain original timestamps. No metric heartbeat guarantee; an empty result means no usable sample in the lookback.",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - max(tlast_over_time({__name__=~\"oneapi_app_log_export_queue_records|oneapi_request_outcomes_total|one_api_http_requests_total\",service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}[30m]))",
+          "legendFormat": "age",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "HTTP completions / second",
+      "description": "5m rate of middleware-observed HTTP completions, including control-plane requests. Does not measure in-flight requests or semantic streaming failures.",
+      "gridPos": {
+        "x": 6,
+        "y": 5,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(one_api_http_requests_total{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}[5m]))",
+          "legendFormat": "HTTP completions",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Measured request completions / second",
+      "description": "5m rate of trace-recorder-admitted finished requests, before sampling. Excluded paths, TRACE_SINK=none and recorder admission failures are omitted.",
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(oneapi_request_outcomes_total{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}[5m]))",
+          "legendFormat": "measured completions",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Gateway / upstream failure share — measured",
+      "description": "Numerator: server_error, upstream_error, timeout, panic completions. Denominator: all measured outcomes, both over 5m. Includes semantic HTTP200 stream failures; client_error and canceled remain separate. No zero fallback when a fault series has never been emitted or denominator is zero.",
+      "gridPos": {
+        "x": 18,
+        "y": 5,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(rate(oneapi_request_outcomes_total{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\",outcome=~\"server_error|upstream_error|timeout|panic\"}[5m]))) / (sum(rate(oneapi_request_outcomes_total{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}[5m])) > 0)",
+          "legendFormat": "failure share",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area"
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Measured completions by outcome",
+      "description": "5m completion rates for the closed outcome vocabulary. See coverage caveat above; trace sampling does not scale these counts.",
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome) (rate(oneapi_request_outcomes_total{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}[5m]))",
+          "legendFormat": "{{outcome}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Total measured request lifetime",
+      "description": "5m histogram quantiles across all measured outcomes; receipt to completion, including a streaming response tail. Values stay milliseconds. Empty or insufficient buckets are not reported as zero. Histogram estimates, not exact individual latencies.",
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(.50, sum by (le) (rate(oneapi_request_duration_ms_milliseconds_bucket{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}[5m])))",
+          "legendFormat": "p50",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(.95, sum by (le) (rate(oneapi_request_duration_ms_milliseconds_bucket{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}[5m])))",
+          "legendFormat": "p95",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(.99, sum by (le) (rate(oneapi_request_duration_ms_milliseconds_bucket{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}[5m])))",
+          "legendFormat": "p99",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "First client byte latency",
+      "description": "Source name says time_to_first_token, but the source measures receipt to first client byte. Only requests with a known first byte contribute; a request that never answers has no zero observation. 5m histogram estimates.",
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(.50, sum by (le) (rate(oneapi_request_time_to_first_token_ms_milliseconds_bucket{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}[5m])))",
+          "legendFormat": "p50",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(.95, sum by (le) (rate(oneapi_request_time_to_first_token_ms_milliseconds_bucket{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}[5m])))",
+          "legendFormat": "p95",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(.99, sum by (le) (rate(oneapi_request_time_to_first_token_ms_milliseconds_bucket{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}[5m])))",
+          "legendFormat": "p99",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Recorded relay usage tokens / second",
+      "description": "5m positive-token increments from usage-bearing relay call sites. Some adapters/failed requests lack usage; do not infer total attempted tokens, model breakdown, cost or billing completeness. Prompt and completion labels survive source privacy filtering.",
+      "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (token_type) (rate(one_api_relay_tokens_total{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\",token_type=~\"prompt|completion\"}[5m]))",
+          "legendFormat": "{{token_type}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Application log queue occupancy",
+      "description": "Local application SDK queue ratios. Estimated byte accounting is not filesystem usage. Limits must be positive; missing limits remain no data. Keep this bounded before home delivery falls behind.",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(oneapi_app_log_export_queue_records{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}) / (oneapi_app_log_export_queue_record_limit{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"} > 0)",
+          "legendFormat": "records / limit",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "(oneapi_app_log_export_queue_bytes{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}) / (oneapi_app_log_export_queue_byte_limit_bytes{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"} > 0)",
+          "legendFormat": "estimated bytes / limit",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Trace writer queue occupancy",
+      "description": "Local asynchronous trace writer queue for completed records; this is not the home Collector queue or a backend persistence receipt.",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 6,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(oneapi_trace_queue_depth{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}) / (oneapi_trace_queue_capacity{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"} > 0)",
+          "legendFormat": "completed records / capacity",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Active trace recorder occupancy",
+      "description": "In-flight recorder occupancy. A configured limit of zero means unlimited, so no ratio is shown. Admission drops appear separately in trace outcomes.",
+      "gridPos": {
+        "x": 18,
+        "y": 24,
+        "w": 6,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(oneapi_trace_active_recorders{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}) / (oneapi_trace_active_recorders_limit{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"} > 0)",
+          "legendFormat": "active / limit",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Application log export outcomes",
+      "description": "5m rates; emitted is admission, exported is transport success, export_failed is local loss with no SDK requeue. dropped_* counters identify rejection reasons. Outcomes describe different stages and must not be summed as a total number of attempts.",
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome) (rate(oneapi_app_log_export_records_total{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}[5m]))",
+          "legendFormat": "{{outcome}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Trace recorder / writer outcomes",
+      "description": "5m rates; sampled_out/excluded are deliberate, dropped_* and write_failed indicate loss. span_recorded is only local SDK recording; written concerns the configured writer sink. Neither proves home crash durability. These overlapping stages are not a single denominator.",
+      "gridPos": {
+        "x": 12,
+        "y": 31,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome) (rate(oneapi_trace_records_total{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}[5m]))",
+          "legendFormat": "{{outcome}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Home Collector queue occupancy",
+      "description": "Persistent sending-queue occupancy / configured capacity per exporter. Ratio uses matching native queue units; queue length is not final storage acknowledgement. A full queue can reject admissions.",
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(otelcol_exporter_queue_size{job=\"otel-gateway\"}) / (otelcol_exporter_queue_capacity{job=\"otel-gateway\"} > 0)",
+          "legendFormat": "{{exporter}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Telemetry scrape reachability",
+      "description": "A missing series means no recent scrape data, not a healthy target. 1 is reachable; 0 is a failed scrape.",
+      "gridPos": {
+        "x": 12,
+        "y": 38,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=~\"otel-gateway|victoria-metrics|victoria-logs|victoria-traces|go-fluentd-b1\"}",
+          "legendFormat": "{{job}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Home storage process RSS",
+      "description": "Backend process RSS from each self-metrics endpoint. Does not represent Docker cgroup memory, page cache, b1 business RSS, swap pressure, or disk I/O.",
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "process_resident_memory_bytes{job=~\"victoria-metrics|victoria-logs|victoria-traces\"}",
+          "legendFormat": "{{job}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Home storage process CPU",
+      "description": "5m process CPU seconds / wall second: 1 means one fully used CPU core. This is process CPU, not host CPU percentage or b1 telemetry overhead.",
+      "gridPos": {
+        "x": 12,
+        "y": 45,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(process_cpu_seconds_total{job=~\"victoria-metrics|victoria-logs|victoria-traces\"}[5m])",
+          "legendFormat": "{{job}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Home Collector RSS",
+      "description": "Collector resident process memory from its verified internal telemetry endpoint. Does not include all cgroup/cache memory or journal/database disk usage.",
+      "gridPos": {
+        "x": 0,
+        "y": 52,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "otelcol_process_memory_rss{job=\"otel-gateway\"}",
+          "legendFormat": "Collector RSS",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Home Collector CPU",
+      "description": "Verified Collector counter has no _total suffix. 5m CPU seconds / wall second; 1 is one CPU core. This is home Collector CPU, not b1 overhead.",
+      "gridPos": {
+        "x": 12,
+        "y": 52,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(otelcol_process_cpu_seconds{job=\"otel-gateway\"}[5m])",
+          "legendFormat": "Collector CPU cores",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Home successful transport output / second",
+      "description": "5m rates per signal/exporter, in records, spans or metric points. Keep these units separate. Successful sending measures transport acknowledgement, not crash-durable storage or independently verified records.",
+      "gridPos": {
+        "x": 0,
+        "y": 59,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(otelcol_exporter_sent_log_records{job=\"otel-gateway\"}[5m])",
+          "legendFormat": "logs: {{exporter}}",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "rate(otelcol_exporter_sent_spans{job=\"otel-gateway\"}[5m])",
+          "legendFormat": "spans: {{exporter}}",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "rate(otelcol_exporter_sent_metric_points{job=\"otel-gateway\"}[5m])",
+          "legendFormat": "metric points: {{exporter}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Local disk guard engaged",
+      "description": "Source gauge: 1 means emergency application-log disk policy is engaged, 0 disengaged. It is not filesystem capacity, edge WAL fullness, home bbolt size or queue-age telemetry.",
+      "gridPos": {
+        "x": 12,
+        "y": 59,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "oneapi_log_disk_pressure_active{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}",
+          "legendFormat": "app log disk guard",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Local log containment / metric privacy",
+      "description": "5m rates in different units: suppressed application log lines and rejected metric instrument exports. Instrument rejection counts export occurrences, not requests or sensitive fields. Missing lazy counters are not zero loss.",
+      "gridPos": {
+        "x": 0,
+        "y": 66,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (reason) (rate(oneapi_log_suppressed_lines_total{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}[5m]))",
+          "legendFormat": "suppressed lines: {{reason}}",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(oneapi_metric_privacy_dropped_instruments_total{service_name=\"one-api\",host_name=\"b1\",deployment_environment_name=\"production\"}[5m]))",
+          "legendFormat": "rejected instrument exports",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 21,
+      "type": "text",
+      "title": "Coverage gaps and investigation",
+      "gridPos": {
+        "x": 0,
+        "y": 73,
+        "w": 24,
+        "h": 6
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**Capacity and durability gaps:** b1 CPU/RSS/I/O, edge WAL/root size and oldest backlog age, replay throughput, home queue database file size, and backend crash durability need the rollout measurements/runbook; the current sources do not expose these as dashboard gauges. Home storage process metrics do not fill those gaps.\n\n**Data completeness:** rates and histogram quantiles require source samples; app instruments are often lazy. An idle or disconnected source can look empty. Compare freshness, HTTP completions, measured outcomes and exclusion/admission counters. No invented cost, per-model/provider breakdown or complete token ledger.\n\n**Correlation:** open Logs below or **Explore → Logs** (LogsQL), expand a record with a native trace_id and use its configured trace link. **Explore → Traces** accepts a native TraceID. Exemplars are disabled. Backend ACKs do not establish crash-durable persistence. A home outage needs an independent b1/external alert or attended rollout."
+      }
+    },
+    {
+      "id": 22,
+      "type": "logs",
+      "title": "one-api logs — expand a record to open its trace",
+      "gridPos": {
+        "x": 0,
+        "y": 79,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "obs-logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service.name=\"one-api\",host.name=\"b1\",deployment.environment.name=\"production\"}",
+          "queryType": "instant",
+          "editorMode": "code",
+          "maxLines": 200
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      },
+      "description": "Exact production one-api stream on b1; test and deployment-check canaries are excluded. Expand a native trace_id using the datasource OTel trace link."
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "b1 collector pending logs",
+      "description": "Upper estimate of records the collector has not forwarded. No Data means unknown.",
+      "gridPos": {
+        "x": 0,
+        "y": 91,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "gofluentd_logging_pending_upper_bound{job=\"go-fluentd-b1\"}",
+          "legendFormat": "Pending upper bound",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "obs-metrics"
+          }
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "b1 collector admission refusals",
+      "description": "Refusals in the last five minutes. Total and cause-specific counters overlap; do not add them together.",
+      "gridPos": {
+        "x": 12,
+        "y": 91,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "increase(gofluentd_logging_admission_rejected_total{job=\"go-fluentd-b1\"}[5m])",
+          "legendFormat": "All refusals",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "obs-metrics"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "increase(gofluentd_logging_codec_admission_rejected_total{job=\"go-fluentd-b1\"}[5m])",
+          "legendFormat": "Codec",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "obs-metrics"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "increase(gofluentd_logging_scan_budget_rejected_total{job=\"go-fluentd-b1\"}[5m])",
+          "legendFormat": "Scan budget",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "obs-metrics"
+          }
+        },
+        {
+          "refId": "D",
+          "expr": "increase(gofluentd_logging_shared_budget_rejected_total{job=\"go-fluentd-b1\"}[5m])",
+          "legendFormat": "Shared budget",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "obs-metrics"
+          }
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 28,
+      "type": "timeseries",
+      "title": "b1 collector free space",
+      "description": "Available bytes on the collector filesystem. Missing data is not a healthy reading.",
+      "gridPos": {
+        "x": 0,
+        "y": 98,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "gofluentd_logging_filesystem_available_bytes{job=\"go-fluentd-b1\"}",
+          "legendFormat": "Available",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "obs-metrics"
+          }
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "b1 collector recovery readiness",
+      "description": "1 means the collector has finished recovering its queue. Check scrape reachability if there is no recent value.",
+      "gridPos": {
+        "x": 12,
+        "y": 98,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "obs-metrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "gofluentd_logging_recovery_ready{job=\"go-fluentd-b1\"}",
+          "legendFormat": "Recovery ready",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "obs-metrics"
+          }
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 300
+    }
+  ]
+}
