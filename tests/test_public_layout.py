@@ -10,7 +10,7 @@ import uuid
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
-HOSTS=('b1','dev','fs','hk','home','racknerd','sh','vultr')
+HOSTS=('b1','dev','fs','home')
 APPS=('arweave','ci','ego','gargantua','puppeteer','ramjet','shadowsocks-rss','shadowsocks','tengine','trojan-go','pccs','postgre','tinyproxy','derper','glider')
 ALLOWED_ROOT={'.github','.gitignore','LICENSE','README.md','compose','configs','docker','docs','scripts','tests'}
 
@@ -23,6 +23,28 @@ class PublicLayoutTests(unittest.TestCase):
             tracked=[p for p in ROOT.rglob('*') if p.is_file() or p.is_symlink()]
         self.assertEqual({p.relative_to(ROOT).parts[0] for p in tracked}, ALLOWED_ROOT)
         self.assertFalse(any(p.is_symlink() for p in tracked))
+
+    def test_only_current_hosts_in_operational_compose_tree(self):
+        expected = {f"{host}.yml" for host in ("b1", "dev", "fs", "home")}
+        self.assertEqual({p.name for p in (ROOT/"compose").glob("*.yml")}, expected)
+
+    def test_active_host_models_do_not_use_private_repo_host_sources(self):
+        for host in ("b1", "dev", "fs", "home"):
+            with self.subTest(host=host):
+                result = subprocess.run(
+                    ["docker", "compose", "--project-directory", str(ROOT),
+                     "-f", str(ROOT/"compose"/f"{host}.yml"),
+                     "config", "--no-interpolate", "--no-env-resolution", "--format", "json"],
+                    cwd=ROOT, capture_output=True, timeout=30,
+                    env=dict(os.environ, COMPOSE_DISABLE_ENV_FILE="1"))
+                self.assertEqual(result.returncode, 0, f"Compose parsing failed: {host}")
+                for service in json.loads(result.stdout)["services"].values():
+                    for mount in service.get("volumes", []):
+                        if mount.get("type") == "bind":
+                            self.assertNotIn("/opt/configs", mount["source"])
+                    for entry in service.get("env_file", []):
+                        path = entry["path"] if isinstance(entry, dict) else entry
+                        self.assertNotIn("/opt/configs", path)
 
     def test_all_canonical_compose_models_parse(self):
         for host in HOSTS:

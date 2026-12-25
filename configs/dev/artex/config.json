@@ -1,0 +1,11 @@
+{
+  "database": {
+    "host": "postgres",
+    "port": 5432,
+    "user": "op://configs/postgresql-dev-artex/username",
+    "password": "op://configs/postgresql-dev-artex/password",
+    "dbname": "op://configs/postgresql-dev-artex/db-name",
+    "sslmode": "disable"
+  },
+  "skill_dir": "/app/skills"
+}

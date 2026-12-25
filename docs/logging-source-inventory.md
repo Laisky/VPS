@@ -4,8 +4,9 @@ The desired path is each intended log source → b1 or another appropriately
 located go-fluentd → authenticated persistent home gateway → VictoriaLogs. This
 is a target, not an assertion about the deployed fleet. The machine-readable
 inventory in `tests/log_source_inventory.json` lists every service declared in
-root per-host Compose files, including rollback-profile services and development
-manifests. RackNerd is historical, not an assumed live deployment target.
+operational per-host Compose files, including rollback-profile services and development
+manifests. The old HK, RackNerd, sh, and Vultr definitions are historical
+records and are not deployment or logging sources; see [host inventory](historical/hosts/README.md).
 A source listed there is not automatically active or approved for collection. It does not cover host journals, standalone containers, external
 systems, files, or services deployed outside these manifests; reconcile those
 against each host's actual inventory before declaring coverage.

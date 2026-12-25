@@ -164,7 +164,7 @@ try:
             run_mode(image, mode, config)
         check_forward_parity(Path(td))
         # Historical offline sh: unchanged unauthenticated public listener.
-        sh_config = Path(__file__).resolve().parents[2] / "configs/sh/glider/glider.conf"
+        sh_config = Path(__file__).resolve().parent / "testdata/sh-legacy.conf"
         run_mode(LEGACY, "legacy-file", sh_config, 17777)
         run_mode(CANDIDATE, "new-file", sh_config, 17777)
         for payload, expected in ((CONFIG, b"requires a tmpfs mount"),

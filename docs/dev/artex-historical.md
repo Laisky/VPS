@@ -1,34 +1,56 @@
-# Historical dev ARTEX deployment
+# Dormant dev ARTEX deployment
 
-Dormant historical instructions retained for recovery reference only. Do not activate without separately migrating and qualifying its private inputs.
+ARTEX is not currently deployed. The canonical configuration contract is
+available for a future separately authorized activation. Do not start it as
+part of a shared dev PostgreSQL release.
 
-## Dev machine: ARTEX
+The unified VPS project defines ARTEX and its dedicated PostgreSQL 16 in
+`compose/dev.yml`. The sibling ARTEX checkout supplies build sources and
+skills only. The dedicated database uses the existing external
+`artex-local-pgdata` volume on the `artex` network; the shared `postgre`
+service and its state are unrelated.
 
-`compose/dev.yml` directly defines the dev services, including ARTEX and
-its dedicated PostgreSQL 16. It does not import any other Compose file.
-The sibling ARTEX checkout supplies build sources and skills only.
+## Credentials and local state
 
-Private configuration lives under `/opt/configs`:
+- `configs/dev/artex/credentials.env` references the dedicated database item
+  `postgresql-dev-artex` and application item `vps-dev-artex`; only op
+  references, never credential values, are tracked.
+- `configs/dev/artex/config.json` is a typed native template using the same DB
+  tuple. `configs/dev/files.json` instructs the existing fail-closed
+  materializer to prepare the native JSON and the exact existing JWT key under
+  `/var/lib/vps/credentials/artex` (0600 files, owner-only directories).
+- `/var/lib/artex/data` is persistent user data, not configuration or Git
+  source. It must be copied and verified from the old dormant data directory
+  before initial activation, without replacing an existing target. Keep the
+  original as separate recovery material until expressly retired.
+- The operator administrator password is in the app resource item and is not
+  injected or mounted by Compose. Historical private backups remain untouched.
 
-| Path | Purpose |
-|---|---|
-| `/opt/configs/env/dev/artex.env` | Model API settings and keys; application env_file |
-| `/opt/configs/env/dev/artex-postgres.env` | Database environment and password; database env_file |
-| `/opt/configs/artex/dev/config.json` | Database connection; read-only application mount |
-| `/opt/configs/artex/dev/jwt.key` | Existing JWT signing key; read-only mount |
-| `/opt/configs/artex/dev/admin-password` | Operator's administrator password; not mounted |
-| `/opt/configs/artex/dev/data/` | Private workspaces, sessions and traffic |
-| `/opt/configs/artex/dev/backups/` | Private migration and database backups; not mounted |
+The pre-migration private files were locally ignored, not tracked in the old
+configs repository. Never recover by checking out that repository; use the
+canonical templates and the existing operator-owned state/recovery material.
 
-Credential files are mode `0600`, the private directory is `0700`, and these
-paths are locally excluded from the configs repository. Environment files use
-`format: raw`: write raw `KEY=value` entries without surrounding quotes.
+## Read-only validation and future activation
 
-The dedicated `postgres` service uses the external volume `artex-local-pgdata`
-on the `artex` network. The existing shared `postgre` service remains separate. [Shared PostgreSQL credential setup](../../docker/postgre/dev.md) is independent of ARTEX.
-Ports 8787 and 8788 bind only to this host's Tailscale IPv4, `100.75.198.70`.
+From VPS repository root:
 
-Run from this directory:
+```sh
+./scripts/vps-compose dev config --quiet
+```
+
+Before a separately authorized first activation, independently verify the
+dedicated PostgreSQL volume and the existing durable data copy. Ensure
+`/var/lib/vps/credentials` is a mode-0700 directory owned by the deployment
+user (create it only if absent). Then explicitly materialize native files:
+
+```sh
+./scripts/vps-compose dev prepare-files
+```
+
+The materializer never overwrites existing credential bytes. The app data and
+private file bind mounts deliberately reject missing source paths rather than
+creating new directories. Only after all guards pass, scope operations to
+the dedicated services:
 
 ```sh
 ./scripts/vps-compose dev up -d postgres artex
@@ -36,22 +58,6 @@ Run from this directory:
 ./scripts/vps-compose dev logs --tail=100 artex
 ```
 
-After editing `/opt/configs/env/dev/artex.env`:
-
-```sh
-./scripts/vps-compose dev up -d --no-deps --force-recreate artex
-```
-
-After editing source code:
-
-```sh
-./scripts/vps-compose dev build artex
-./scripts/vps-compose dev up -d --no-deps artex
-```
-
-Use this unified project for the dev host. Do not start the standalone ARTEX
-Compose against the same database volume. When operating ARTEX alone, specify
-its services so other dev services are not restarted. Full operating and
-recovery notes are in
-the sibling ARTEX checkout manual `docs/manuals/local-setup.md` (historical).
-
+Never run the standalone ARTEX Compose against the same external database
+volume or recreate the unrelated shared `postgre` service. Ports 8787 and 8788
+remain bound only to the dev node's Tailscale interface.

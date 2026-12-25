@@ -1,1 +1,2 @@
 configs/dev/postgre/credentials.env
+configs/dev/artex/credentials.env

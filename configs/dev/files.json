@@ -1,0 +1,6 @@
+{
+  "files": [
+    {"path": "artex/config.json", "json_source": "dev/artex/config.json", "mode": "0600"},
+    {"path": "artex/jwt.key", "reference": "op://configs/vps-dev-artex/jwt-key", "mode": "0600"}
+  ]
+}

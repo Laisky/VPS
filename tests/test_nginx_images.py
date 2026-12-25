@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class NginxImageTests(unittest.TestCase):
     def test_active_nginx_uses_fixed_stable_image(self):
-        for host in ("b1", "fs", "hk"):
+        for host in ("b1", "fs"):
             with self.subTest(host=host):
                 result = subprocess.run(
                     ["docker", "compose", "--project-directory", str(ROOT),

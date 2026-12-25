@@ -33,18 +33,6 @@
     "minio": "needs_classification",
     "nginx": "needs_classification"
   },
-  "compose/hk.yml": {
-    "derper": "needs_classification",
-    "glider": "needs_classification",
-    "glider-isp": "needs_classification",
-    "glider-sg": "needs_classification",
-    "hysteria": "needs_classification",
-    "nginx": "needs_classification",
-    "swag": "needs_classification",
-    "trojan-go": "needs_classification",
-    "trojan-go-b1": "needs_classification",
-    "xray": "needs_classification"
-  },
   "compose/home.yml": {
     "glider": "needs_classification",
     "glider-gfw": "needs_classification",
@@ -65,38 +53,5 @@
     "victoria-logs": "needs_classification",
     "victoria-metrics": "needs_classification",
     "victoria-traces": "needs_classification"
-  },
-  "compose/racknerd.yml": {
-    "blog-v2": "needs_classification",
-    "channel_boardcast": "needs_classification",
-    "derper": "needs_classification",
-    "dns": "needs_classification",
-    "doh": "needs_classification",
-    "glider": "needs_classification",
-    "glider-isp": "needs_classification",
-    "glider-sg": "needs_classification",
-    "glider-warp": "needs_classification",
-    "go-ramjet": "needs_classification",
-    "hysteria": "needs_classification",
-    "mongodb6": "needs_classification",
-    "oneapi": "needs_classification",
-    "pccs": "needs_classification",
-    "postgre": "needs_classification",
-    "proxy_bbt": "needs_classification",
-    "redis": "needs_classification",
-    "swag": "needs_classification",
-    "trojan-go": "needs_classification",
-    "wiki": "needs_classification"
-  },
-  "compose/sh.yml": {
-    "glider": "needs_classification"
-  },
-  "compose/vultr.yml": {
-    "derper": "needs_classification",
-    "glider": "needs_classification",
-    "haproxy": "needs_classification",
-    "hysteria": "needs_classification",
-    "swag": "needs_classification",
-    "trojan-go": "needs_classification"
   }
 }
