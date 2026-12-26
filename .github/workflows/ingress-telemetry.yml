@@ -1,0 +1,25 @@
+name: Native ingress telemetry
+on:
+  pull_request:
+    paths: ['configs/b1/nginx/**', 'configs/b1/observability/b1-ingress*', 'compose/overlays/b1/ingress-telemetry.yml', 'tests/test_b1_ingress_contract.py', 'tests/test_b1_ingress_native.py', '.github/workflows/ingress-telemetry.yml']
+  push:
+    branches: [master]
+    paths: ['configs/b1/nginx/**', 'configs/b1/observability/b1-ingress*', 'compose/overlays/b1/ingress-telemetry.yml', 'tests/test_b1_ingress_contract.py', 'tests/test_b1_ingress_native.py', '.github/workflows/ingress-telemetry.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      matrix:
+        nginx: ["1.30.7", "1.30.8"]
+    env:
+      VPS_INGRESS_TEST_NGINX: nginx:${{ matrix.nginx }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: docker pull "$VPS_INGRESS_TEST_NGINX" && docker pull otel/opentelemetry-collector-contrib:0.161.0
+      - run: python3 tests/test_b1_ingress_native.py

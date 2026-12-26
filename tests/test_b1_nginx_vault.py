@@ -11,11 +11,26 @@ ROOT = Path(__file__).resolve().parents[1]
 class B1NginxVaultTests(unittest.TestCase):
     def test_frozen_actual_live_routes(self):
         expected = json.loads((ROOT / "tests/fixtures/b1-nginx-live-route-digests.json").read_text())
-        self.assertEqual({x.name for x in (ROOT / "configs/b1/nginx").glob("*.conf")}, set(expected))
+        format_name = "00-ingress-observability-format.conf"
+        self.assertEqual({x.name for x in (ROOT / "configs/b1/nginx").glob("*.conf")}, set(expected) | {format_name})
+        fmt = (ROOT / "configs/b1/nginx" / format_name).read_text()
+        self.assertNotRegex(fmt, r"(?m)^\s*(server|location|proxy_pass|listen|auth_basic)\b")
+        include = "include /etc/nginx/ingress-observability/*.conf;"
         for name, digest in expected.items():
             text = (ROOT / "configs/b1/nginx" / name).read_text()
-            meaningful = "\n".join(line.rstrip() for line in text.splitlines()
-                                    if line.strip() and not line.lstrip().startswith("#")) + "\n"
+            lines = [line.rstrip() for line in text.splitlines()
+                     if line.strip() and not line.lstrip().startswith("#")]
+            # The only allowed addition is an inert optional telemetry include
+            # immediately after an existing active access_log, no route rehash.
+            for index, line in enumerate(lines):
+                if line.strip() == include:
+                    self.assertGreater(index, 0, name)
+                    self.assertTrue(lines[index - 1].strip().startswith("access_log "), name)
+                    self.assertNotEqual(lines[index - 1].strip(), "access_log off;", name)
+                elif line.strip().startswith("access_log ") and line.strip() != "access_log off;":
+                    self.assertLess(index + 1, len(lines), name)
+                    self.assertEqual(lines[index + 1].strip(), include, name)
+            meaningful = "\n".join(line for line in lines if line.strip() != include) + "\n"
             self.assertEqual(hashlib.sha256(meaningful.encode()).hexdigest(), digest, name)
 
     def test_exact_service_and_selected_mounts(self):
