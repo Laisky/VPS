@@ -17,7 +17,7 @@ HOME={f"observability/{name}":f"configs/home/observability/{name}" for name in (
     "legacy-collector-required.env","home-gateway.env","home-grafana.env","home-legacy-collector.env",
     "home-private-ingress.nft","home-private-ingress.service")}
 HISTORICAL={
- "promscrape.yaml":"d6184a234796eaefc6cf93c5c8e6df90696475016a5b884cc8a6d988ea79ee90",
+ # promscrape.yaml evolves via test_observability_existing_metrics.py.
  "grafana/provisioning/dashboards/observability.yaml":"90db2c01474cef78a414ed76be1cee629c97bec2112ee219a2ac1ec74aee8782",
  "grafana/provisioning/datasources/observability.yaml":"528741c3e5d916680db3bdc42b0cd44c132af87b7e502acd2d7336e82f8bff8b",
  "grafana/dashboards/pipeline.json":"f945ea31fd26b645c1424a183e9284298c8ee4323a2920a72ab0c5ac25f24e20",
