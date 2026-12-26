@@ -16,21 +16,34 @@ class B1NginxVaultTests(unittest.TestCase):
         fmt = (ROOT / "configs/b1/nginx" / format_name).read_text()
         self.assertNotRegex(fmt, r"(?m)^\s*(server|location|proxy_pass|listen|auth_basic)\b")
         include = "include /etc/nginx/ingress-observability/*.conf;"
+        diagnostic_include = "include /etc/nginx/conf.d/private-diagnostics.inc;"
+        diagnostic_servers = {"graphql.conf": 2, "mcp.conf": 4, "sso.conf": 2}
+        self.assertEqual((ROOT / "configs/b1/nginx/private-diagnostics.inc").read_text().splitlines()[2:], [
+            "location = /metrics { return 404; }", "location ^~ /metrics/ { return 404; }",
+            "location = /pprof { return 404; }", "location ^~ /pprof/ { return 404; }",
+            "location = /debug/pprof { return 404; }", "location ^~ /debug/pprof/ { return 404; }",
+        ])
         for name, digest in expected.items():
             text = (ROOT / "configs/b1/nginx" / name).read_text()
             lines = [line.rstrip() for line in text.splitlines()
                      if line.strip() and not line.lstrip().startswith("#")]
-            # The only allowed addition is an inert optional telemetry include
-            # immediately after an existing active access_log, no route rehash.
+            # The only allowed additions are the optional telemetry include after
+            # active access_log and the explicit diagnostic boundary in selected
+            # application vhosts. Every other historical route line stays frozen.
+            self.assertEqual(sum(line.strip() == diagnostic_include for line in lines), diagnostic_servers.get(name, 0), name)
             for index, line in enumerate(lines):
-                if line.strip() == include:
+                if line.strip() == diagnostic_include:
+                    self.assertIn(name, diagnostic_servers)
+                    self.assertGreater(index, 0, name)
+                    self.assertTrue(lines[index - 1].strip().startswith("server_name "), name)
+                elif line.strip() == include:
                     self.assertGreater(index, 0, name)
                     self.assertTrue(lines[index - 1].strip().startswith("access_log "), name)
                     self.assertNotEqual(lines[index - 1].strip(), "access_log off;", name)
                 elif line.strip().startswith("access_log ") and line.strip() != "access_log off;":
                     self.assertLess(index + 1, len(lines), name)
                     self.assertEqual(lines[index + 1].strip(), include, name)
-            meaningful = "\n".join(line for line in lines if line.strip() != include) + "\n"
+            meaningful = "\n".join(line for line in lines if line.strip() not in {include, diagnostic_include}) + "\n"
             self.assertEqual(hashlib.sha256(meaningful.encode()).hexdigest(), digest, name)
 
     def test_exact_service_and_selected_mounts(self):
