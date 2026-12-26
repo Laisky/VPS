@@ -1,4 +1,4 @@
-# db . -f ./glider/Dockerfile -t ppcelery/glider:latest
+# db . -f ./docker/glider/Dockerfile -t ppcelery/glider:latest
 FROM golang:1.24.1-bullseye AS builder
 
 ARG GLIDER_VERSION=v0.16.3

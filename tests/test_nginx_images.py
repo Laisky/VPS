@@ -10,11 +10,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class NginxImageTests(unittest.TestCase):
     def test_active_nginx_uses_fixed_stable_image(self):
-        for host in ("b1", "fs", "hk"):
+        for host in ("b1", "fs"):
             with self.subTest(host=host):
                 result = subprocess.run(
                     ["docker", "compose", "--project-directory", str(ROOT),
-                     "-f", str(ROOT / (host + "-docker-compose.yml")),
+                     "-f", str(ROOT / "compose" / (host + ".yml")),
                      "config", "--no-interpolate", "--format", "json"],
                     env=dict(os.environ, COMPOSE_DISABLE_ENV_FILE="1"),
                     capture_output=True, text=True, timeout=30,

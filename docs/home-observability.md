@@ -1,7 +1,7 @@
 # Canonical home observability
 
 The owner authorized one coherent logs/metrics/alerts system on 2026-10-29,
-permitting historical LOG loss only. All home services are defined directly in home-docker-compose.yml, without
+permitting historical LOG loss only. All home services are defined directly in compose/home.yml, without
 includes or overlays. Runtime configuration and credential references stay private.
 
 Default native resolution selects 15 services: nine existing applications,

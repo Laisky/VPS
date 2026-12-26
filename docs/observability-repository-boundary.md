@@ -1,89 +1,38 @@
-# Observability source ownership and ordered rollout
+# Observability source ownership and deployment
 
-## Per-machine production configuration
+Active Home services use compose/home.yml and configs/home/observability/.
+The B1 edge is its own stable observability-qualification project defined by
+compose/observability/b1-edge.json and configs/b1/observability/edge-private.json.
+Use the host accounts and canonical reference manifests; the B1 edge-role
+launcher explicitly resolves only configs/b1/observability/edge-server.env.
 
-All home services are defined directly in `home-docker-compose.yml`. Home has no
-Compose include, extends, overlay or shared YAML anchor. Repeated settings are
-intentional for this small fleet. The five canonical observability services and
-four offline rollback definitions keep their existing names, image digests,
-paths, ports, limits, networks and approved seven-day retention.
+- Home service operations: scripts/vps-compose home, selected service only.
+- B1 edge operations: scripts/observability/edge-compose with the already
+  qualified immutable VPS_EDGE_IMAGE, selected service only.
+- Home gateway and edge private HTTP preserve the existing bearer tokens and
+  Tailscale/private Docker encryption. Public SWAG HTTPS is separate.
+- Metric scrape and Grafana provisioning/dashboard source is public, canonical
+  and byte-identical to the accepted historical deployment. Stateful data,
+  queue/WAL paths and generated identity material remain outside Git.
+- The root-installed Home private ingress unit and nft rules remain intact,
+  source tracked under configs/home/observability. Do not restart it for a
+  source-only move.
 
-configs holds private program configuration and existing env/secret inputs, not
-Compose definitions. Grafana, the Collector, Prometheus and the edge collector
-consume different native file formats; keeping those program files separate is
-not a Compose layering requirement. There is no Python source-path resolver.
+The old standalone root observability project, internal TLS renewal and
+disabled boot helper were superseded by the audited active #56 role delivery.
+Their original source remains available in parent Git history 53b5554 and
+persistent recovery worktrees, not as runnable legacy deployment paths. Keep
+old stopped containers/durable state and owner-only backups for separately
+authorized recovery; never restart retired roles simply to validate cleanup.
+The active B1 health cron must point at the verified canonical health script
+with both retired-TLS flags, preserving cadence and state, before retiring
+its old role-source dependency.
 
-Home MinIO, Grafana, gateway and legacy OpenTelemetry Collector now receive credentials through 1Password. The checkout
-directory gives the existing project name `vps`:
+Run the native behavior suite and canonical boundary checker without secrets:
 
-```sh
-cd /home/laisky/repo/laisky/VPS
-./scripts/vps-compose home config --quiet
-./scripts/vps-compose home up -d
-```
+    python3 .github/scripts/check_observability_boundary.py
+    python3 -m unittest discover -s tests
 
-The home Compose file uses a service-specific required env file to fail closed
-if a vault reference was not resolved through the shared preflight. Each service that
-needs credentials reads only its own credential input:
-
-| Service | Env file | Keys |
-|---|---|---|
-| `observability-gateway` | `observability/home-gateway.env` (vault reference) | `HOME_TOKEN` |
-| `observability-grafana` | `observability/home-grafana.env` (vault reference) | `GF_SECURITY_ADMIN_PASSWORD` |
-| `minio` | `minio/home.env` (vault references) | `MINIO_ROOT_*` |
-| `otel-collector` | `observability/home-legacy-collector.env` (vault references) | `OTEL_POSTGRES_*` |
-
-Home Grafana and MinIO credentials are supplied by the `configs` vault. Home gateway now uses its existing token from the configs vault; retain the legacy token file only for preexisting edge/qualification callers until their separate migration. Preserve the original Grafana file until any older non-home qualification/release callers are independently retired. `/opt/configs/observability/.env`
-no longer holds `HOME_TOKEN` or the Grafana password; the non-home entrypoint
-`observability/compose.yml` reads the original home files as additional include
-env files, so b1's edge uses the same `HOME_TOKEN`. Rotate it in one place. Pull
-VPS and configs together: either side alone fails closed at Compose resolution
-without touching running containers. Grafana applies its admin password only
-when initializing a new database. Do not point a service at the shared
-`/opt/configs/observability/.env`: that would expose unrelated credentials to
-the container. Never print resolved configuration to shared logs.
-
-## Compatibility exception outside production home
-
-`observability/` retains the existing non-home edge/application release inputs
-and isolated qualification overlays. These are not part
-of the home production command. They preserve existing b1 release manifests and
-disposable failure tests; removing them would change unrelated callers. No new
-production abstraction or blanket migration of other hosts is introduced here.
-
-## Ordered apply after separate deployment approval
-
-1. Stage the paired VPS revision first without resetting dirty host checkouts.
-2. Compare old/new native models using synthetic env files. Validate default and
-   rollback profiles, existing project-env precedence, private paths, image pins,
-   security/resources and unique active ports. The private test rejects actual
-   listener, state, credential-reference or retention drift.
-3. Update callers to the direct home command above. Keep the existing project
-   name. Reconcile any reviewed manifest hashes explicitly.
-4. Only then apply configs source removals. Preserve old live Compose files for
-   rollback until all callers use VPS; source removal is not a live deletion.
-5. Identical effective models require no service restart. These Drafts perform
-   no live path movement, recreation, upgrade, data transfer or security change.
-
-## Dedicated nginx configuration
-
-`configs/nginx/conf.d/b1/logs.conf` versions the existing dedicated host block.
-TLS, Basic Auth credential-file reference and the `/select/` VictoriaLogs upstream
-are unchanged. The file contains no username, password or hash; htpasswd remains
-ignored. Synthetic checks are not a live login or nginx reload.
-
-## Rollback
-
-Keep previous source revisions, live files, pinned images, accepted state and
-coherent backups. Restore source selection and original arguments only; never
-restore old WAL over fresh data. Preserve seven-day retention: changing flags
-cannot recover expired history. No down/prune/remove-orphans or backup deletion.
-
-## Small-repository CI
-
-Automatic checks include YAML syntax and the inexpensive Compose behavior
-contracts with synthetic values. Default CI neither pulls an acceptance image
-nor starts production services. Run the separate repository-boundary and
-opt-in engine checks manually for the relevant change.
-Full paired-model, nginx request and telemetry integration campaigns run locally
-from the private configs checkout; configs has no CI.
+The role mounts, exact selected images, state paths, auth and all sibling
+container identities are acceptance gates. On any unexpected degradation,
+restore the selected prior exact service first.

@@ -12,7 +12,7 @@ class GatewayVaultTests(unittest.TestCase):
         networks = {"observability-home": {
             "external": True, "name": "observability-qualification_default",
         }}
-        self.assertEqual(yaml.safe_load((ROOT / "home-docker-compose.yml").read_text())["networks"], networks)
+        self.assertEqual(yaml.safe_load((ROOT / "compose/home.yml").read_text())["networks"], networks)
         def normalize_private_receiver(current, legacy):
             # The sole approved additive differences are pinned by the native
             # receiver test and this exact rendered publish/path assertion.
@@ -39,9 +39,9 @@ class GatewayVaultTests(unittest.TestCase):
             config[0]["source"] = old[0]["source"]
 
         assert_vault_contract(
-            self, ROOT, "home-docker-compose.yml", "observability-gateway",
+            self, ROOT, "compose/home.yml", "observability-gateway",
             "tests/fixtures/home-observability-gateway-before.json",
-            "observability/gateway-required.env", "observability/home-gateway.env",
+            "configs/home/observability/gateway-required.env", "configs/home/observability/home-gateway.env",
             {"HOME_TOKEN": "op://configs/3nk3jouw2r4o4dgran5efjdxoa/quccruljss6ekozptriwa5x5be"},
             {"HOME_TOKEN": "fixture token #hash $literal"},
             top_level={"networks": networks}, normalize_current=normalize_private_receiver,

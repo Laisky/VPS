@@ -34,7 +34,10 @@ class LauncherTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             shutil.copytree(ROOT / "scripts", root / "scripts")
-            shutil.copytree(ROOT / "compose-env", root / "compose-env")
+            for host in ("dev", "b1", "home", "fs"):
+                manifest = root / f"configs/{host}/env-files.txt"
+                manifest.parent.mkdir(parents=True)
+                shutil.copyfile(ROOT / f"configs/{host}/env-files.txt", manifest)
             home = root / "fake-home"
             bin_dir = home / ".local/bin"
             bin_dir.mkdir(parents=True)
@@ -57,7 +60,7 @@ print(json.dumps({"docker": sys.argv[1:], "resolved": os.getenv("VPS_RESOLVED_FI
             docker.chmod(0o755)
             env = dict(os.environ, HOME=str(home), PATH=str(bin_dir) + os.pathsep + os.environ["PATH"])
             for host in ("dev", "b1", "home", "fs"):
-                paths = (root / "compose-env" / (host + ".txt")).read_text().splitlines()
+                paths = [x for x in (root / f"configs/{host}/env-files.txt").read_text().splitlines() if x and not x.startswith("#")]
                 for path in paths:
                     target = root / path
                     target.parent.mkdir(parents=True, exist_ok=True)
@@ -69,7 +72,7 @@ print(json.dumps({"docker": sys.argv[1:], "resolved": os.getenv("VPS_RESOLVED_FI
                 first, last = [json.loads(line) for line in result.stdout.splitlines()]
                 self.assertEqual(first["op"], ["run", *["--env-file=./" + x for x in paths], "--",
                                                "./scripts/vault-compose-env.py", "docker", "compose",
-                                               "-p", "vps", "-f", host + "-docker-compose.yml",
+                                               "-p", "vps", "--project-directory", str(root), "-f", f"compose/{host}.yml",
                                                "up", "-d", "--no-deps", "fixture"])
                 self.assertEqual(first["cwd"], str(root))
                 self.assertEqual(last["resolved"], "synthetic")
@@ -81,7 +84,7 @@ print(json.dumps({"docker": sys.argv[1:], "resolved": os.getenv("VPS_RESOLVED_FI
                                     cwd=home, env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0)
             first, last = [json.loads(line) for line in result.stdout.splitlines()]
-            paths = (root / "compose-env/b1.txt").read_text().splitlines()
+            paths = [x for x in (root / "configs/b1/env-files.txt").read_text().splitlines() if x and not x.startswith("#")]
             self.assertEqual(first["op"], ["run", *["--env-file=./" + x for x in paths], "--",
                                            "./scripts/vault-compose-env.py", "docker", "fixture", "$literal", "space here"])
             self.assertEqual(last["docker"], ["fixture", "$literal", "space here"])

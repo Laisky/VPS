@@ -18,9 +18,9 @@ class MinioVaultTests(unittest.TestCase):
                 additions = (json.loads((ROOT / "tests/fixtures/fs-minio-legacy-public-values.json").read_text())
                              if host == "fs" else None)
                 assert_vault_contract(
-                    self, ROOT, f"{host}-docker-compose.yml", "minio",
+                    self, ROOT, f"compose/{host}.yml", "minio",
                     f"tests/fixtures/{host}-minio-before.json",
-                    "minio/required.env", f"minio/{host}.env",
+                    "configs/common/minio/required.env", f"configs/{host}/minio/credentials.env",
                     refs[host], credentials, additions,
                 )
 

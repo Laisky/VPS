@@ -22,7 +22,7 @@ DERPER_SERVICE = re.compile(r"^\s+derper:\s*$", re.M)
 
 def derper_compose_files():
     """derper_compose_files returns every compose file that defines an uncommented derper service."""
-    return sorted(path for path in REPO.glob("*-docker-compose.yml")
+    return sorted(path for path in [*(REPO/"compose").glob("*.yml"), *(REPO/"docs/historical/hosts").glob("*.yml.txt")]
                   if DERPER_SERVICE.search(path.read_text(encoding="utf-8")))
 
 
@@ -98,7 +98,7 @@ def assert_runtime_contract(service, host):
 
 
 class DerperCertMountTests(unittest.TestCase):
-    """Verify that every DERPer service mounts certificate lineages, not pinned files."""
+    """Verify DERPer lineages in live manifests and historical regression fixtures."""
 
     @classmethod
     def setUpClass(cls):
@@ -111,7 +111,7 @@ class DerperCertMountTests(unittest.TestCase):
         if match is None or int(match.group(1)) < 2:
             raise RuntimeError("Docker Compose plugin version 2 or newer is required")
         cls.files = derper_compose_files()
-        cls.services = {p.name: rendered_derper(p) for p in cls.files}
+        cls.services = {p.name.removesuffix(".txt"): rendered_derper(p) for p in cls.files}
 
     def test_derper_services_are_discovered(self):
         """test_derper_services_are_discovered fails if discovery silently matches nothing."""
@@ -120,7 +120,7 @@ class DerperCertMountTests(unittest.TestCase):
     def test_no_single_file_certificate_binds(self):
         """test_no_single_file_certificate_binds rejects binds that pin one certificate inode."""
         for path in self.files:
-            for mount in self.services[path.name].get("volumes", []):
+            for mount in self.services[path.name.removesuffix(".txt")].get("volumes", []):
                 if mount.get("type") != "bind":
                     continue
                 with self.subTest(file=path.name, source=mount["source"]):
@@ -133,7 +133,7 @@ class DerperCertMountTests(unittest.TestCase):
     def test_live_lineage_mounts_include_archive(self):
         """test_live_lineage_mounts_include_archive requires live symlink targets to resolve."""
         for path in self.files:
-            binds = [m for m in self.services[path.name].get("volumes", []) if m.get("type") == "bind"]
+            binds = [m for m in self.services[path.name.removesuffix(".txt")].get("volumes", []) if m.get("type") == "bind"]
             targets = {m["target"]: m for m in binds}
             for mount in binds:
                 match = LIVE_LINEAGE.match(mount["source"])
@@ -154,12 +154,12 @@ class DerperCertMountTests(unittest.TestCase):
     def test_affected_hosts_runtime_contract(self):
         for host in AFFECTED_HOSTS:
             with self.subTest(host=host):
-                assert_runtime_contract(self.services[host + "-docker-compose.yml"], host)
+                assert_runtime_contract(self.services[host + ".yml"], host)
 
     def test_runtime_contract_rejects_regressions(self):
         """Mutation controls prevent a green guard that ignores broken contracts."""
         for host in AFFECTED_HOSTS:
-            original = self.services[host + "-docker-compose.yml"]
+            original = self.services[host + ".yml"]
             mutations = {}
             for kind in ("live", "archive"):
                 candidate = copy.deepcopy(original)
@@ -184,7 +184,7 @@ class DerperCertMountTests(unittest.TestCase):
         image = os.environ.get("COMPOSE_TEST_IMAGE", "alpine:3")
         subprocess.run(["docker", "image", "inspect", image], check=True, capture_output=True)
         for host in AFFECTED_HOSTS:
-            for original in self.services[host + "-docker-compose.yml"]["volumes"]:
+            for original in self.services[host + ".yml"]["volumes"]:
                 with self.subTest(host=host, target=original["target"]), tempfile.TemporaryDirectory(prefix="derper-bind-") as root:
                     source = Path(root) / "missing-lineage"
                     mount = copy.deepcopy(original)

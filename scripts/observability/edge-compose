@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Explicit canonical B1 role launcher, stable independent project and state.
+set -euo pipefail
+root="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
+cd "$root"
+if [[ $# -eq 0 ]]; then echo 'Usage: scripts/observability/edge-compose <compose arguments>' >&2; exit 2; fi
+export VPS_EDGE_IMAGE="${VPS_EDGE_IMAGE:?Supply the already qualified immutable image}"
+if [[ ! "$VPS_EDGE_IMAGE" =~ @sha256:[0-9a-f]{64}$ && ! "$VPS_EDGE_IMAGE" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+  echo 'Immutable image required' >&2; exit 2
+fi
+ref=configs/b1/observability/edge-server.env
+[[ -f "$ref" && ! -L "$ref" ]] || { echo 'Missing canonical edge references' >&2; exit 2; }
+if [[ -x "$HOME/.local/bin/op" ]]; then op="$HOME/.local/bin/op"; else op="$(command -v op)"; fi
+exec "$op" run "--env-file=./$ref" -- ./scripts/vault-compose-env.py docker compose --project-directory "$root" -p observability-qualification --profile edge -f compose/observability/b1-edge.json "$@"

@@ -14,14 +14,14 @@ class FSNginxVaultTests(unittest.TestCase):
         # are not executable; retain every noncomment directive byte-for-byte.
         expected = {'minio.conf': '6ecd51a622cdb950a6ae2acff8c9cad5bd382f22cca49943b55bab89389be8bb', 's3.conf': 'ba3153b04be6859f1ddce9e43d0c02ac14f168fd7897080fee97334f626ea9ea'}
         for name, digest in expected.items():
-            text = (ROOT / "nginx/fs" / name).read_text()
+            text = (ROOT / "configs/fs/nginx" / name).read_text()
             meaningful = "\n".join(line.rstrip() for line in text.splitlines()
                                    if line.strip() and not line.lstrip().startswith("#")) + "\n"
             self.assertEqual(hashlib.sha256(meaningful.encode()).hexdigest(), digest)
 
     def test_exact_service_and_narrow_readonly_mounts(self):
         old = json.loads((ROOT / "tests/fixtures/fs-nginx-before.json").read_text())
-        new = yaml.safe_load((ROOT / "fs-docker-compose.yml").read_text())["services"]["nginx"]
+        new = yaml.safe_load((ROOT / "compose/fs.yml").read_text())["services"]["nginx"]
         old_mounts = old.pop("volumes")
         new_mounts = new.pop("volumes")
         self.assertEqual(old, new)
@@ -39,12 +39,12 @@ class FSNginxVaultTests(unittest.TestCase):
             {"type": "bind", "source": src, "target": dst, "read_only": True, "bind": {"create_host_path": False}}
             for src, dst in expected
         ])
-        manifest = json.loads((ROOT / "compose-files/fs.json").read_text())
+        manifest = json.loads((ROOT / "configs/fs/files.json").read_text())
         self.assertEqual([(v["path"], v["mode"]) for v in manifest["files"]], [
             ("tls/cloudflare/laisky.com.crt", "0644"), ("tls/cloudflare/laisky.com.key", "0600"),
         ])
         self.assertTrue(all(v["reference"].startswith("op://configs/") for v in manifest["files"]))
-        self.assertEqual({f.name for f in (ROOT / "nginx/fs").glob("*.conf")}, {"minio.conf", "s3.conf"})
+        self.assertEqual({f.name for f in (ROOT / "configs/fs/nginx").glob("*.conf")}, {"minio.conf", "s3.conf"})
 
 
 if __name__ == "__main__":

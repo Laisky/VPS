@@ -3,10 +3,7 @@ set -Eeuo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 repo_root="$(cd -- "$script_dir/../.." && pwd -P)"
-if [[ ! -f "$repo_root/b1-docker-compose.yml" ]]; then
-  repo_root="$(cd -- "$script_dir/.." && pwd -P)"
-fi
-[[ -f "$repo_root/postgre/Dockerfile" ]] || { echo "Cannot locate repository build context" >&2; exit 2; }
+[[ -f "$repo_root/docker/postgre/Dockerfile" ]] || { echo "Cannot locate repository build context" >&2; exit 2; }
 image="${POSTGRES_TEST_IMAGE:-vps-postgres:observability-test}"
 container="vps-postgres-observability-test-$$"
 
@@ -15,7 +12,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-docker build --file "$repo_root/postgre/Dockerfile" --tag "$image" "$repo_root"
+docker build --file "$repo_root/docker/postgre/Dockerfile" --tag "$image" "$repo_root"
 docker run --detach --name "$container" \
   --env POSTGRES_PASSWORD=observability-test \
   --env POSTGRES_DB=observability_test \

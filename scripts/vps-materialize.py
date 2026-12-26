@@ -240,7 +240,7 @@ def main(args):
     if len(args) != 1 or not re.fullmatch(r"[a-z0-9-]+", args[0]):
         print("Usage: scripts/vps-materialize.py <host>", file=sys.stderr)
         return 2
-    path = Path(__file__).resolve().parents[1] / "compose-files" / (args[0] + ".json")
+    path = Path(__file__).resolve().parents[1] / "configs" / args[0] / "files.json"
     try:
         count = materialize(json.loads(path.read_text()), ROOT, read_vault, path.parents[1])
     except MaterializeError as error:

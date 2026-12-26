@@ -9,7 +9,7 @@ services:
         max-size: "50m"
         max-file: "3"
     env_file:
-      - ./postgre/required.env
+      - ./configs/common/postgre/required.env
     volumes:
       - /var/lib/postgresql/data:/var/lib/postgresql/data
     ports:
@@ -19,9 +19,10 @@ services:
   postgres:
     image: postgres:16.16-alpine
     restart: unless-stopped
-    env_file:
-      - path: /opt/configs/env/dev/artex-postgres.env
-        format: raw
+    environment:
+      POSTGRES_DB: ${VPS_RESOLVED_ARTEX_DB_NAME:?Resolve ARTEX DB name}
+      POSTGRES_USER: ${VPS_RESOLVED_ARTEX_DB_USER:?Resolve ARTEX DB username}
+      POSTGRES_PASSWORD: ${VPS_RESOLVED_ARTEX_DB_PASSWORD:?Resolve ARTEX DB password}
     volumes:
       - artex-pgdata:/var/lib/postgresql/data
     networks:
@@ -46,19 +47,36 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    env_file:
-      - path: /opt/configs/env/dev/artex.env
-        format: raw
     environment:
       ARTEX_CONFIG: /app/config.json
       ARTEX_SKILL_DIR: /app/skills
+      ANTHROPIC_API_KEY: ""
+      OPENAI_API_KEY: ${VPS_RESOLVED_ARTEX_OPENAI_API_KEY:?Resolve ARTEX OpenAI API key}
+      ARTEX_LLM_BASE_URL: ${VPS_RESOLVED_ARTEX_LLM_BASE_URL:?Resolve ARTEX LLM URL}
+      ARTEX_LLM_MODEL: ${VPS_RESOLVED_ARTEX_LLM_MODEL:?Resolve ARTEX LLM model}
+      ARTEX_LLM_PROVIDER: ${VPS_RESOLVED_ARTEX_LLM_PROVIDER:?Resolve ARTEX LLM provider}
+      ARTEX_LLM_PROXY: ""
     ports:
       - "100.75.198.70:8787:8787"
       - "100.75.198.70:8788:8788"
     volumes:
-      - /opt/configs/artex/dev/config.json:/app/config.json:ro
-      - /opt/configs/artex/dev/jwt.key:/app/jwt.key:ro
-      - /opt/configs/artex/dev/data:/app/data
+      - type: bind
+        source: /var/lib/vps/credentials/artex/config.json
+        target: /app/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/vps/credentials/artex/jwt.key
+        target: /app/jwt.key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/artex/data
+        target: /app/data
+        bind:
+          create_host_path: false
       - ../ARTEX/skills:/app/skills
     networks:
       - artex

@@ -48,14 +48,14 @@ class B1IngressContract(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("docker"), "Docker Compose required for full model render")
     def test_full_native_compose_model_parity(self):
-        raw = (ROOT / "b1-docker-compose.yml").read_text()
+        raw = (ROOT / "compose/b1.yml").read_text()
         keys = set(re.findall(r"\$\{([A-Z_a-z0-9]+)", raw))
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("VPS_OP_", "VPS_RESOLVED_", "COMPOSE_"))}
         env.update({key: "synthetic-fixture" for key in keys})
         env["COMPOSE_DISABLE_ENV_FILE"] = "1"
         base = ["docker", "compose", "--project-name", "ingress-contract",
-                "-f", str(ROOT / "b1-docker-compose.yml")]
+                "--project-directory", str(ROOT), "-f", str(ROOT / "compose/b1.yml")]
         def render(extra):
             p = subprocess.run(base + extra + ["config", "--no-env-resolution", "--format", "json"],
                                env=env, capture_output=True, text=True, timeout=30)

@@ -9,9 +9,16 @@ from unittest.mock import patch
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/observability"))
 import health_check as health
+import health_network
 
 
 class HealthTests(unittest.TestCase):
+    def test_shared_fixed_role_network_validation(self):
+        self.assertEqual(health_network.served_address("edge","observability-qualification"),"100.122.41.16")
+        self.assertEqual(health_network.served_address("gateway","vps"),"100.69.166.78")
+        with self.assertRaises(ValueError): health_network.served_address("edge","vps")
+        with self.assertRaises(ValueError): health_network.served_address("edge","unknown")
+
     def setUp(self):
         self.expiry = patch.object(
             health, "served_address", return_value="100.122.41.16"

@@ -1,7 +1,7 @@
 configs/home/minio/credentials.env
-observability/home-grafana.env
-observability/home-legacy-collector.env
-observability/home-gateway.env
+configs/home/observability/home-grafana.env
+configs/home/observability/home-legacy-collector.env
+configs/home/observability/home-gateway.env
 configs/home/ramjet-python/credentials.env
 configs/home/glider/credentials.env
 configs/common/go-ramjet/credentials.env

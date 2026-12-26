@@ -2,7 +2,7 @@
 
 This downstream build pins Tailscale v1.102.5 and applies the manual certificate
 reload patch in patches/cert.go. Build from the repository root with
-`docker build -f derper/Dockerfile .`. The image build runs the DERPer Go
+`docker build -f docker/derper/Dockerfile .`. The image build runs the DERPer Go
 unit tests; see tests/README.md for isolated integration fixtures.
 
 Manual mode retains upstream startup acceptance for expired or not-yet-valid

@@ -1,6 +1,6 @@
 """E2E regression for the glider image's file and env config modes.
 
-Usage: python3 glider/test_env_compatibility.py CANDIDATE_IMAGE LEGACY_IMAGE
+Usage: python3 docker/glider/test_env_compatibility.py CANDIDATE_IMAGE LEGACY_IMAGE
 Uses only synthetic data, an internal network, and disposable containers.
 """
 import base64
@@ -164,7 +164,7 @@ try:
             run_mode(image, mode, config)
         check_forward_parity(Path(td))
         # Historical offline sh: unchanged unauthenticated public listener.
-        sh_config = Path(__file__).resolve().parents[2] / "configs/sh/glider/glider.conf"
+        sh_config = Path(__file__).resolve().parent / "testdata/sh-legacy.conf"
         run_mode(LEGACY, "legacy-file", sh_config, 17777)
         run_mode(CANDIDATE, "new-file", sh_config, 17777)
         for payload, expected in ((CONFIG, b"requires a tmpfs mount"),
