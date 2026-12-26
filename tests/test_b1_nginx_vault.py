@@ -17,7 +17,7 @@ class B1NginxVaultTests(unittest.TestCase):
         self.assertNotRegex(fmt, r"(?m)^\s*(server|location|proxy_pass|listen|auth_basic)\b")
         include = "include /etc/nginx/ingress-observability/*.conf;"
         diagnostic_include = "include /etc/nginx/conf.d/private-diagnostics.inc;"
-        diagnostic_servers = {"graphql.conf": 2, "mcp.conf": 4, "sso.conf": 2}
+        diagnostic_servers = {"graphql.conf": 2, "mcp.conf": 4, "sso.conf": 2, "chat.conf": 4, "cv.conf": 2}
         self.assertEqual((ROOT / "configs/b1/nginx/private-diagnostics.inc").read_text().splitlines()[2:], [
             "location = /metrics { return 404; }", "location ^~ /metrics/ { return 404; }",
             "location = /pprof { return 404; }", "location ^~ /pprof/ { return 404; }",

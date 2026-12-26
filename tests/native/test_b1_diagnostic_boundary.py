@@ -16,7 +16,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 CONF = ROOT / "configs/b1/nginx"
 IMAGES = (os.getenv("VPS_INGRESS_TEST_NGINX"),) if os.getenv("VPS_INGRESS_TEST_NGINX") else ("nginx:1.30.7", "nginx:1.30.8")
-HOSTS = ("sso.laisky.com", "gq.laisky.com", "gq-dev.laisky.com", "mcp.laisky.com", "mcp2.laisky.com")
+HOSTS = ("sso.laisky.com", "gq.laisky.com", "gq-dev.laisky.com", "mcp.laisky.com", "mcp2.laisky.com", "cv.laisky.com", "chat.laisky.com", "chat2.laisky.com")
 BLOCKED = ("/metrics", "/metrics?x=synthetic", "/metrics/", "/pprof", "/pprof/", "/pprof/goroutine", "/debug/pprof", "/debug/pprof/", "/%6detrics", "//pprof/")
 
 
@@ -63,8 +63,8 @@ class TestDiagnosticBoundary(unittest.TestCase):
                 upstream = ip_of(backend, network)
                 conf, logs, www = root / "conf", root / "logs", root / "www"
                 conf.mkdir(); logs.mkdir(); www.mkdir()
-                for fname in ("graphql.conf", "mcp.conf", "sso.conf"):
-                    content = (CONF/fname).read_text().replace("100.122.41.16:17800", upstream + ":17800").replace("100.75.198.70:17800", upstream + ":17800")
+                for fname in ("graphql.conf", "mcp.conf", "sso.conf", "chat.conf", "cv.conf"):
+                    content = (CONF/fname).read_text().replace("100.122.41.16:17800", upstream + ":17800").replace("100.75.198.70:17800", upstream + ":17800").replace("100.122.41.16:24456", upstream + ":17800").replace("100.75.198.70:25173", upstream + ":17800")
                     for path in re.findall(r"(?m)^\s*(?:access_log|error_log)\s+(/var/log/[^; ]+)", content):
                         (logs/path.removeprefix("/var/log/")).parent.mkdir(parents=True, exist_ok=True)
                     (conf/fname).write_text(content)
@@ -89,7 +89,7 @@ class TestDiagnosticBoundary(unittest.TestCase):
                                 self.assertEqual(status,404)
                                 self.assertNotIn(b"fixture upstream",body)
                         for path in ("/api/fixture?keep=1", "/metrics-help", "/pprof-guide"):
-                            upstream_path = "/mcp" + path if host in ("mcp.laisky.com", "mcp2.laisky.com") else path
+                            upstream_path = "/mcp" + path if host in ("mcp.laisky.com", "mcp2.laisky.com") else ("/gptchat" + path if host == "chat.laisky.com" else path)
                             self.assertEqual(request(ip,host,path,cert),(200,("fixture upstream "+upstream_path).encode()))
                     # The private backend itself is intentionally unaffected.
                     direct = http.client.HTTPConnection(upstream,17800,timeout=4)
@@ -99,7 +99,7 @@ class TestDiagnosticBoundary(unittest.TestCase):
                         self.assertEqual((native.status,native.read()), (200,b"fixture upstream /metrics"))
                     finally:
                         direct.close()
-                    for host in ("sso.laisky.com","mcp.laisky.com","mcp2.laisky.com"):
+                    for host in ("sso.laisky.com","mcp.laisky.com","mcp2.laisky.com","cv.laisky.com","chat.laisky.com","chat2.laisky.com"):
                         self.assertEqual(request(ip,host,"/metrics")[0],404)
                         self.assertEqual(request(ip,host,"/api/fixture")[0],301)
         finally:
