@@ -1,4 +1,4 @@
-# B1 privacy-minimized ingress telemetry (attended, additive)
+# B1 privacy-minimized ingress telemetry
 
 The existing Nginx access logs are file-based. They were not visible in
 VictoriaLogs when investigating a browser asset preload failure. This adds a
@@ -8,7 +8,9 @@ Default/redirect-only contexts without explicit access logging and stream
 protocols are outside this initial scope. SWAG continues handling public certs;
 no changes to SWAG, public endpoints or Home are required.
 
-The optional wildcard include is inert without the separate activation overlay.
+The wildcard include is inert before the initial coordinated deployment.
+The canonical B1 Compose model now retains both dedicated mounts and the private
+collector for subsequent routine releases.
 Each selected request emits a fixed server name, UTC timestamp, epoch,
 status/upstream status, request and upstream elapsed seconds, and route family.
 Generated static assets keep a bounded filename matching the existing asset
@@ -45,20 +47,16 @@ environment credential.
   are intentionally retained to allow recovery after collector outages.
   Observe disk use and oldest unread file; capacity is finite, not a guarantee
   during unbounded outage or traffic.
-- The overlay `compose/overlays/b1/ingress-telemetry.yml` is not enabled by the
-  ordinary launcher while awaiting coordinated rollout. Privately validate
-  the fully resolved model using the existing B1 manifest-aware launcher,
-  with this overlay and an exact existing Nginx image override when needed.
-  Assert every existing service and Nginx credential/network mount is unchanged,
-  only the two dedicated Nginx mounts and collector are added; no host ports.
-  Start only the collector and verify its config/edge token prior to Nginx
-  recreation. In a quiet maintenance window validate native Nginx config with
-  existing auth controls and recreate only Nginx with no dependencies/orphans.
-  Do not restart the Go Fluentd edge or other services.
-- After acceptance, always include the overlay in any Nginx recreation while
-  this transitional mode is used; a subsequent canonical Compose integration
-  must be coordinated so routine up cannot silently remove telemetry. This
-  is a deliberately independent draft, not a production cutover.
+- The canonical `compose/b1.yml` includes the ingress collector and both
+  Nginx mounts. Privately validate the fully resolved model using the existing
+  B1 manifest-aware launcher, with an exact existing Nginx image override when
+  needed. Assert every existing service and Nginx credential/network mount is
+  unchanged except the two dedicated mounts and new private collector. Start
+  only the collector and validate its authenticated export before Nginx
+  recreation. Recreate only Nginx with no dependencies or orphans after native
+  syntax and ordinary-service preflight checks. Do not restart the B1 edge.
+- Once accepted, normal `scripts/vps-compose b1` operations retain this
+  telemetry configuration. A separate activation overlay is no longer required.
 
 ## Acceptance and recovery
 Run `python3 tests/test_b1_ingress_native.py` on a test machine with
@@ -78,9 +76,9 @@ The receiver retries downstream failure; no async exporter queue sits in front
 of the edge's durable admission. Ambiguous ACK or abrupt crash can still
 duplicate records, and files deleted after retention cannot be recovered.
 
-If startup/health degrades, stop the separate collector and use the original
-Nginx model/image without the optional overlay. The wildcard include remains
-inert. Preserve the new sanitized file and collector state until accepted;
+If startup or health degrades, revert to the exact previous canonical
+source and restore the original Nginx model/image. Stop only the new collector.
+The wildcard include remains inert in the original model. Preserve the new sanitized file and collector state until accepted;
 no old legacy logs, existing queues, secret files or data are deleted.
 
 Primary references:

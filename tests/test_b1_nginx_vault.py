@@ -50,6 +50,14 @@ class B1NginxVaultTests(unittest.TestCase):
         previous = json.loads((ROOT / "tests/fixtures/b1-nginx-before.json").read_text())
         current = yaml.safe_load((ROOT / "compose/b1.yml").read_text())["services"]["nginx"]
         old, new = previous.pop("volumes"), current.pop("volumes")
+        self.assertEqual(new[-2:], [
+            {"type": "bind", "source": "./configs/b1/observability/b1-ingress-access.conf",
+             "target": "/etc/nginx/ingress-observability/access.conf", "read_only": True,
+             "bind": {"create_host_path": False}},
+            {"type": "bind", "source": "/var/lib/vps/observability/ingress/logs",
+             "target": "/var/log/nginx-ingress", "bind": {"create_host_path": False}},
+        ])
+        new = new[:-2]
         self.assertEqual(previous, current)
         self.assertEqual(old[:3], new[:3])
         # Coordinated state migration preserves the same in-container lineage;

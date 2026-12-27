@@ -37,6 +37,14 @@ class B1SWAGStateTests(unittest.TestCase):
                              "target": "/etc/hysteria/server.yaml", "read_only": True,
                              "bind": {"create_host_path": False}}
                 expected_noncert.append(mount)
+            if name == "nginx":
+                expected_noncert.extend([
+                    {"type": "bind", "source": "./configs/b1/observability/b1-ingress-access.conf",
+                     "target": "/etc/nginx/ingress-observability/access.conf", "read_only": True,
+                     "bind": {"create_host_path": False}},
+                    {"type": "bind", "source": "/var/lib/vps/observability/ingress/logs",
+                     "target": "/var/log/nginx-ingress", "bind": {"create_host_path": False}},
+                ])
             self.assertEqual(original, expected_noncert, name)
             cert_mounts = [m for m in s["volumes"] if "/var/lib/swag/b1" in str(m)]
             target = "/opt/configs/swag/b1/etc/letsencrypt" if name == "nginx" else "/etc/letsencrypt"
