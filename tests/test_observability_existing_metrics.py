@@ -21,8 +21,35 @@ class ExistingMetricsTests(unittest.TestCase):
         allowed = re.compile(job["metric_relabel_configs"][0]["regex"])
         for name in ["go_goroutines", "process_resident_memory_bytes", "mcp_auth_decisions_total", "mcp_user_image_claims_due", "mcp_user_image_object_deletes_total", "fileio_atomic_retained_receipts", "http_request_body_inflight_bytes"]:
             self.assertIsNotNone(allowed.fullmatch(name), name)
-        for name in ["gin_requests_total", "gin_request_duration_seconds_bucket", "unexpected_new_metric"]:
+        for name in ["gin_requests_total", "gin_request_duration_seconds_bucket", "gin_request_size_bytes_count"]:
+            self.assertIsNotNone(allowed.fullmatch(name), name)
+        for name in ["gin_unknown_metric", "ramjet_queued_job_duration_seconds_count", "unexpected_new_metric"]:
             self.assertIsNone(allowed.fullmatch(name), name)
+
+    def test_ramjet_single_private_bounded_scrape(self):
+        job = self.jobs["go-ramjet-b1"]
+        self.assertEqual(job["static_configs"], [{
+            "targets": ["100.122.41.16:24456"],
+            "labels": {"service_name": "go-ramjet", "host_name": "b1",
+                       "deployment_environment_name": "production"},
+        }])
+        self.assertLessEqual(job["sample_limit"], 2000)
+        self.assertLessEqual(job["series_limit"], 2000)
+        targets = [target for scrape in self.jobs.values()
+                   for group in scrape["static_configs"] for target in group["targets"]]
+        self.assertEqual(targets.count("100.122.41.16:17800"), 1)
+        self.assertEqual(targets.count("100.122.41.16:24456"), 1)
+        allowed = re.compile(job["metric_relabel_configs"][0]["regex"])
+        for name in ["go_goroutines", "gin_requests_total", "ramjet_queued_job_duration_seconds_bucket",
+                     "ramjet_queued_job_duration_seconds_sum", "ramjet_queued_job_duration_seconds_count"]:
+            self.assertIsNotNone(allowed.fullmatch(name), name)
+        for name in ["gin_unknown_metric", "ramjet_queued_job_duration_seconds", "unexpected_new_metric"]:
+            self.assertIsNone(allowed.fullmatch(name), name)
+        # Shared anchored rules must resolve identically in both producer jobs.
+        shared = [r for r in self.jobs["graphql-b1"]["metric_relabel_configs"]
+                  if r.get("if", "").startswith('{__name__=~"gin_') or r.get("if", "").startswith('{__name__="gin_')]
+        self.assertTrue(shared)
+        self.assertGreaterEqual(sum(r in job["metric_relabel_configs"] for r in shared), 12)
 
     def test_node_exporter_private_bounded(self):
         job = self.jobs["node-home"]
