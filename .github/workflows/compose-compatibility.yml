@@ -52,3 +52,15 @@ jobs:
         run: |
           python3 .github/scripts/check_observability_boundary.py
           python3 -m unittest discover -s tests
+
+  bounded-app-metrics-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify actual VictoriaMetrics metric relabeling
+        run: |
+          python3 -m pip install --disable-pip-version-check 'PyYAML==6.0.3'
+          python3 tests/native/test_bounded_app_metrics.py

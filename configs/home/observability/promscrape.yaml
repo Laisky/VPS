@@ -23,9 +23,11 @@ scrape_configs:
       - source_labels: [__name__]
         regex: 'gofluentd_logging_(pending_upper_bound|recovery_ready|filesystem_available_bytes|filesystem_free_inodes|admission_rejected_total|codec_admission_rejected_total|scan_budget_rejected_total|shared_budget_rejected_total)'
         action: keep
-  # Already exposed privately by GraphQL. Collect bounded native runtime and
-  # subsystem metrics; gin_* contains raw URL-labelled request series and is
-  # deliberately excluded pending route-template instrumentation upstream.
+  # GraphQL and Go Ramjet expose the same pinned Gin metric schema. The
+  # positive route/host/method/status allowlists are rollback safety guards:
+  # url is a route template only when it exactly matches the reviewed list.
+  # Unknown/dynamic routes fail closed. After validation, rename url to route
+  # and keep only canonical schema labels (never persist handler/raw url).
   - job_name: graphql-b1
     scrape_interval: 30s
     scrape_timeout: 5s
@@ -40,18 +42,138 @@ scrape_configs:
           deployment_environment_name: production
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: '(go_.*|process_.*|fileio_atomic_.*|http_request_body_.*|mcp_auth_.*|mcp_user_image_.*|oneapi_rest_calls_.*|promhttp_metric_handler_.*)'
+        regex: '(go_.*|process_.*|fileio_atomic_.*|http_request_body_.*|mcp_auth_.*|mcp_user_image_.*|oneapi_rest_calls_.*|promhttp_metric_handler_.*|gin_(requests_total|request_duration_seconds_(bucket|sum|count)|(request|response)_size_bytes_(sum|count)))'
         action: keep
-      - source_labels: [url, user_id, project, query, token, api_key, email, handler, host]
-        regex: ';;;;;;;;'
+      - &app_non_gin_private
+        if: '{__name__!~"gin_.*"}'
+        source_labels: [url, user_id, project, query, token, api_key, email, handler, host, customer_id, request_id, session_id, job_id]
+        regex: '(?s)(.*[^;].*|;{13,})'
+        action: drop
+      - if: '{__name__!~"gin_.*",path!~"(|compensation|reconciler)"}'
+        regex: '.*'
+        action: drop
+      - if: '{__name__!~"gin_.*",route!~"(|token_balance|token_consume)"}'
+        regex: '.*'
+        action: drop
+      - if: '{__name__=~"gin_requests_total|gin_request_duration_seconds_(bucket|sum|count)",url!~"(/|/\\.well\\-known/mcp|/agent/auth|/api|/api/oneapi/balance|/api/v1|/health|/query|/query/|/query/v2|/query/v2/|/runtime\\-config\\.json|/sso/code|/sso/token|/status|/tools/ask_user|/tools/ask_user/\\*path|/tools/call_log/api|/tools/call_log/api/\\*path|/tools/file_io/api|/tools/file_io/api/\\*path|/tools/get_user_requests/api|/tools/get_user_requests/api/\\*path|/ui|/ui/|/v1|/v2|/webhook/gcp/alerts/cloud\\-monitoring|unmatched)"}'
+        regex: '.*'
+        action: drop
+      - if: '{__name__="gin_requests_total",host!~"(gq\\-dev\\.laisky\\.com|gq\\.laisky\\.com|gq_v2\\.laisky\\.com|mcp\\.laisky\\.com|other|sso\\.laisky\\.com)"}'
+        regex: '.*'
+        action: drop
+      - &gin_safe_dimensions
+        if: '{__name__=~"gin_.*"}'
+        source_labels: [path, user_id, project, query, token, api_key, email, route, customer_id, request_id, session_id, job_id]
+        regex: '(?s)(.*[^;].*|;{12,})'
+        action: drop
+      - &gin_code
+        if: '{__name__=~"gin_requests_total|gin_request_duration_seconds_(bucket|sum|count)",code!~"[1-5][0-9][0-9]"}'
+        regex: '.*'
+        action: drop
+      - &gin_method
+        if: '{__name__=~"gin_requests_total|gin_request_duration_seconds_(bucket|sum|count)",method!~"(GET|HEAD|POST|PUT|PATCH|DELETE|CONNECT|OPTIONS|TRACE|OTHER)"}'
+        regex: '.*'
+        action: drop
+      - &gin_duration_no_counter_dimensions
+        if: '{__name__=~"gin_request_duration_seconds_(bucket|sum|count)"}'
+        source_labels: [host, handler]
+        regex: '(?s)(.*[^;].*|;{2,})'
+        action: drop
+      - &gin_bucket
+        if: '{__name__="gin_request_duration_seconds_bucket",le!~"(\\+Inf|0\\.005|0\\.01|0\\.025|0\\.05|0\\.1|0\\.25|0\\.5|1|10|2\\.5|5)"}'
+        regex: '.*'
+        action: drop
+      - &gin_scalar_no_bucket
+        if: '{__name__=~"gin_request_duration_seconds_(sum|count)"}'
+        source_labels: [le]
+        regex: '(?s)(.*[^;].*|;{1,})'
+        action: drop
+      - &gin_counter_no_bucket
+        if: '{__name__="gin_requests_total"}'
+        source_labels: [le]
+        regex: '(?s)(.*[^;].*|;{1,})'
+        action: drop
+      - &gin_size_no_dimensions
+        if: '{__name__=~"gin_(request|response)_size_bytes_(sum|count)"}'
+        source_labels: [url, code, method, host, handler, le, quantile]
+        regex: '(?s)(.*[^;].*|;{7,})'
+        action: drop
+      - &gin_rename_route
+        if: '{__name__=~"gin_requests_total|gin_request_duration_seconds_(bucket|sum|count)"}'
+        source_labels: [url]
+        regex: '(.+)'
+        action: replace
+        target_label: route
+      - &gin_counter_schema
+        if: '{__name__="gin_requests_total"}'
+        regex: '(__name__|job|instance|service_name|host_name|deployment_environment_name|code|method|route|host)'
+        action: labelkeep
+      - &gin_duration_schema
+        if: '{__name__=~"gin_request_duration_seconds_(bucket|sum|count)"}'
+        regex: '(__name__|job|instance|service_name|host_name|deployment_environment_name|code|method|route|le)'
+        action: labelkeep
+      - &gin_size_schema
+        if: '{__name__=~"gin_(request|response)_size_bytes_(sum|count)"}'
+        regex: '(__name__|job|instance|service_name|host_name|deployment_environment_name)'
+        action: labelkeep
+  # Already published on the Tailnet; one scrape per producer, no duplicate
+  # HTTP series or port/network changes. Job histogram groups are finite
+  # compiled task package names from Go Ramjet #136.
+  - job_name: go-ramjet-b1
+    scrape_interval: 30s
+    scrape_timeout: 5s
+    max_scrape_size: 4MB
+    sample_limit: 2000
+    series_limit: 2000
+    static_configs:
+      - targets: ["100.122.41.16:24456"]
+        labels:
+          service_name: go-ramjet
+          host_name: b1
+          deployment_environment_name: production
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: '(go_.*|process_.*|promhttp_metric_handler_.*|gin_(requests_total|request_duration_seconds_(bucket|sum|count)|(request|response)_size_bytes_(sum|count))|ramjet_queued_job_duration_seconds_(bucket|sum|count))'
         action: keep
-      # Unlike a raw path, the image deletion path is a fixed enum in GraphQL.
-      - source_labels: [path]
-        regex: '(|compensation|reconciler)'
-        action: keep
-      - source_labels: [route]
-        regex: '(|token_balance|token_consume)'
-        action: keep
+      - *app_non_gin_private
+      - if: '{__name__!~"gin_.*"}'
+        source_labels: [path, route]
+        regex: '(?s)(.*[^;].*|;{2,})'
+        action: drop
+      - if: '{__name__=~"gin_requests_total|gin_request_duration_seconds_(bucket|sum|count)",url!~"(/|/\\.well\\-known/agent\\-card\\.json|/\\.well\\-known/agent\\-instructions|/\\.well\\-known/agent\\-instructions\\.md|/\\.well\\-known/agent\\-rules\\.md|/\\.well\\-known/agents\\.md|/\\.well\\-known/agents\\.txt|/\\.well\\-known/ai\\-catalog\\.json|/\\.well\\-known/api\\-catalog|/\\.well\\-known/api\\-catalog\\.json|/\\.well\\-known/api\\-catalog\\.md|/\\.well\\-known/cli\\.md|/\\.well\\-known/http\\-message\\-signatures\\-directory|/\\.well\\-known/llms\\.txt|/\\.well\\-known/llms/api\\.txt|/\\.well\\-known/llms/cv\\.txt|/\\.well\\-known/mcp\\.json|/\\.well\\-known/mcp/server\\-card\\.json|/\\.well\\-known/oauth\\-authorization\\-server|/\\.well\\-known/oauth\\-protected\\-resource|/AGENTS\\.md|/about|/agent\\-instructions|/agent\\-instructions\\.md|/agent\\-rules\\.md|/agent\\.md|/agent/auth|/agents\\.md|/agents\\.txt|/api|/api/llms\\.txt|/api/orank\\-probe\\-test|/api/v1|/api/v1/batch|/api/v1/cv|/api/v1/cv\\.md|/api/v1/jobs|/api/v1/jobs/:job_id|/api/v1/orank\\-probe\\-test|/api/v1/sandbox|/api/v1/sandbox/cv|/api/v1/webhooks|/api/versioning|/api/versioning\\.md|/arweave/alias/:name|/arweave/dns/|/arweave/dns/:name|/arweave/gateway/\\*fileKey|/arweave/proxy|/ask|/assets/\\*filepath|/auditlog/log|/auditlog/normal\\-log|/auth\\.md|/cli|/cli\\.md|/contact|/crawler/search|/cv/auth/session|/cv/content|/cv/content/history|/cv/content/version|/cv/llms\\.txt|/cv/meta|/cv/pdf|/cv/pdf/preview|/developer|/developer/llms\\.txt|/docs|/docs/llms\\.txt|/es/rollover|/gitlab/file|/gptchat/api|/gptchat/audio/transcriptions|/gptchat/audio/tts|/gptchat/audit/conservation|/gptchat/chat/oneshot|/gptchat/create\\-payment\\-intent|/gptchat/deepresearch|/gptchat/deepresearch/:task_id|/gptchat/favicon\\.ico|/gptchat/files/chat|/gptchat/images/edits|/gptchat/images/generations|/gptchat/oneapi/\\*any|/gptchat/ramjet/\\*any|/gptchat/user/config|/gptchat/user/me|/gptchat/version|/health|/heartbeat|/index\\.md|/jav/search|/llms\\.md|/llms\\.txt|/mcp|/mcp\\.json|/mcp/server\\-card\\.json|/mcp/sse|/nlweb/ask|/openapi\\.json|/openapi\\.json\\.md|/orank\\-probe\\-test|/pricing|/pricing\\.md|/privacy|/robots\\.txt|/sandbox|/sandbox\\.md|/sitemap\\.xml|/v1|/webhooks|/webhooks\\.md|unmatched)"}'
+        regex: '.*'
+        action: drop
+      - if: '{__name__="gin_requests_total",host!~"(app\\.laisky\\.com|argw\\.laisky\\.com|ario\\.laisky\\.com|chat\\.laisky\\.com|chat2\\.laisky\\.com|cv\\.laisky\\.com|liteseed\\.laisky\\.com|other)"}'
+        regex: '.*'
+        action: drop
+      - *gin_safe_dimensions
+      - *gin_code
+      - *gin_method
+      - *gin_duration_no_counter_dimensions
+      - *gin_bucket
+      - *gin_scalar_no_bucket
+      - *gin_counter_no_bucket
+      - *gin_size_no_dimensions
+      - *gin_rename_route
+      - *gin_counter_schema
+      - *gin_duration_schema
+      - *gin_size_schema
+      - if: '{__name__=~"ramjet_queued_job_duration_seconds_(bucket|sum|count)",task!~"(arweave|auditlog|blog|crawler|cv|elasticsearch|fluentd|gitlab|gptchat|heartbeat|jav|logrotate|monitor|other|pieverse|postgres|sites|sso|store|telegram|twitter|zipkin)"}'
+        regex: '.*'
+        action: drop
+      - if: '{__name__=~"ramjet_queued_job_duration_seconds_(bucket|sum|count)",outcome!~"(success|panic|interrupted)"}'
+        regex: '.*'
+        action: drop
+      - if: '{__name__="ramjet_queued_job_duration_seconds_bucket",le!~"(\\+Inf|0\\.01|0\\.05|0\\.1|0\\.25|0\\.5|1|10|120|1800|2\\.5|30|300|5|60|900)"}'
+        regex: '.*'
+        action: drop
+      - if: '{__name__=~"ramjet_queued_job_duration_seconds_(sum|count)"}'
+        source_labels: [le]
+        regex: '(?s)(.*[^;].*|;{1,})'
+        action: drop
+      - if: '{__name__=~"ramjet_queued_job_duration_seconds_(bucket|sum|count)"}'
+        regex: '(__name__|job|instance|service_name|host_name|deployment_environment_name|task|outcome|le)'
+        action: labelkeep
   # Node exporter is on a different Docker network; use the already published
   # Tailnet-only address and do not add a port or attach either network.
   - job_name: node-home
