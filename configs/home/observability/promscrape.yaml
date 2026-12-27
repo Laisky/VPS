@@ -23,3 +23,55 @@ scrape_configs:
       - source_labels: [__name__]
         regex: 'gofluentd_logging_(pending_upper_bound|recovery_ready|filesystem_available_bytes|filesystem_free_inodes|admission_rejected_total|codec_admission_rejected_total|scan_budget_rejected_total|shared_budget_rejected_total)'
         action: keep
+  # Already exposed privately by GraphQL. Collect bounded native runtime and
+  # subsystem metrics; gin_* contains raw URL-labelled request series and is
+  # deliberately excluded pending route-template instrumentation upstream.
+  - job_name: graphql-b1
+    scrape_interval: 30s
+    scrape_timeout: 5s
+    max_scrape_size: 4MB
+    sample_limit: 2000
+    series_limit: 2000
+    static_configs:
+      - targets: ["100.122.41.16:17800"]
+        labels:
+          service_name: graphql
+          host_name: b1
+          deployment_environment_name: production
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: '(go_.*|process_.*|fileio_atomic_.*|http_request_body_.*|mcp_auth_.*|mcp_user_image_.*|oneapi_rest_calls_.*|promhttp_metric_handler_.*)'
+        action: keep
+      - source_labels: [url, user_id, project, query, token, api_key, email, handler, host]
+        regex: ';;;;;;;;'
+        action: keep
+      # Unlike a raw path, the image deletion path is a fixed enum in GraphQL.
+      - source_labels: [path]
+        regex: '(|compensation|reconciler)'
+        action: keep
+      - source_labels: [route]
+        regex: '(|token_balance|token_consume)'
+        action: keep
+  # Node exporter is on a different Docker network; use the already published
+  # Tailnet-only address and do not add a port or attach either network.
+  - job_name: node-home
+    scrape_interval: 30s
+    scrape_timeout: 5s
+    max_scrape_size: 2MB
+    sample_limit: 2000
+    series_limit: 2000
+    static_configs:
+      - targets: ["100.69.166.78:9100"]
+        labels:
+          service_name: node-exporter
+          host_name: home
+          deployment_environment_name: production
+    metric_relabel_configs:
+      # Resource counters and capacity gauges, not host inventory, network
+      # addresses, asset tags, disk serials, or other hardware identifiers.
+      - source_labels: [__name__]
+        regex: 'node_(cpu_seconds_total|load(1|5|15)|memory_(MemAvailable|MemTotal|SwapTotal|SwapFree)_bytes|filesystem_(avail_bytes|size_bytes|files|files_free|readonly|device_error)|disk_(read_bytes_total|written_bytes_total|io_time_seconds_total|reads_completed_total|writes_completed_total)|network_(receive_bytes_total|transmit_bytes_total|receive_errs_total|transmit_errs_total|receive_drop_total|transmit_drop_total)|boot_time_seconds|time_seconds|scrape_collector_(success|duration_seconds))'
+        action: keep
+      - source_labels: [serial, wwn, address, ip, broadcast, board_asset_tag, chassis_asset_tag]
+        regex: ';;;;;;'
+        action: keep
