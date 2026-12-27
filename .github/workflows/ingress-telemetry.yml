@@ -1,10 +1,10 @@
 name: Native ingress telemetry
 on:
   pull_request:
-    paths: ['configs/b1/nginx/**', 'configs/b1/observability/b1-ingress*', 'compose/overlays/b1/ingress-telemetry.yml', 'tests/test_b1_ingress_contract.py', 'tests/test_b1_ingress_native.py', '.github/workflows/ingress-telemetry.yml']
+    paths: ['configs/b1/nginx/**', 'configs/b1/observability/b1-ingress*', 'compose/overlays/b1/ingress-telemetry.yml', 'tests/test_b1_ingress_contract.py', 'tests/test_b1_ingress_native.py', 'tests/native/test_b1_diagnostic_boundary.py', '.github/workflows/ingress-telemetry.yml']
   push:
     branches: [master]
-    paths: ['configs/b1/nginx/**', 'configs/b1/observability/b1-ingress*', 'compose/overlays/b1/ingress-telemetry.yml', 'tests/test_b1_ingress_contract.py', 'tests/test_b1_ingress_native.py', '.github/workflows/ingress-telemetry.yml']
+    paths: ['configs/b1/nginx/**', 'configs/b1/observability/b1-ingress*', 'compose/overlays/b1/ingress-telemetry.yml', 'tests/test_b1_ingress_contract.py', 'tests/test_b1_ingress_native.py', 'tests/native/test_b1_diagnostic_boundary.py', '.github/workflows/ingress-telemetry.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,3 +23,4 @@ jobs:
           persist-credentials: false
       - run: docker pull "$VPS_INGRESS_TEST_NGINX" && docker pull otel/opentelemetry-collector-contrib:0.161.0
       - run: python3 tests/test_b1_ingress_native.py
+      - run: VPS_RUN_NATIVE_NGINX_DIAGNOSTICS=1 python3 -m unittest discover -s tests/native -p test_b1_diagnostic_boundary.py
