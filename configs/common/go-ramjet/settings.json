@@ -558,9 +558,11 @@
           },
           "port": 5432,
           "user": {
-            "$ref": "SECRET_TASKS_POSTGRES_ENCRYPTED_DBS_0_USER"
+            "$ref": "SECRET_TASKS_POSTGRES_DBS_0_USER"
           },
-          "password": "",
+          "password": {
+            "$ref": "SECRET_TASKS_POSTGRES_DBS_0_PASSWORD"
+          },
           "database": {
             "$ref": "META_TASKS_POSTGRES_ENCRYPTED_DBS_0_DATABASE"
           },

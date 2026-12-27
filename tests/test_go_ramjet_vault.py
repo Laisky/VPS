@@ -101,7 +101,12 @@ class GoRamjetVaultTests(unittest.TestCase):
         self.assertFalse(any("CONFIG_JSON" in k for k in inputs))
         backup = config["tasks"]["postgres"]["encrypted_dbs"]
         self.assertEqual(len(backup), 1)
-        self.assertEqual(backup[0]["password"], "")
+        ordinary = config["tasks"]["postgres"]["dbs"][0]
+        self.assertEqual(backup[0]["user"], ordinary["user"])
+        self.assertEqual(backup[0]["password"], ordinary["password"])
+        self.assertNotEqual(backup[0]["backup_encryption_password"], ordinary["password"])
+        self.assertEqual(backup[0]["backup_encryption_password"],
+                         {"$ref": "SECRET_TASKS_POSTGRES_ENCRYPTED_DBS_0_BACKUP_ENCRYPTION_PASSWORD"})
         for host in ("b1", "home"):
             paths = (ROOT / f"configs/{host}/env-files.txt").read_text().splitlines()
             self.assertEqual(paths.count(REFS), 1)
