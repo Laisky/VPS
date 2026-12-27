@@ -277,6 +277,17 @@ services:
       DOH_SERVER_TIMEOUT: "10"
       DOH_SERVER_TRIES: "3"
       DOH_SERVER_VERBOSE: "true"
+    # The upstream image contains curl, not the wget used by its inherited probe.
+    # Require a successful DNS response, not merely a successful HTTP response.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          port=$${DOH_SERVER_LISTEN##*:};
+          body=$$(curl -fsS --max-time 25 -H 'Accept: application/dns-json'
+          "http://127.0.0.1:$${port}$${DOH_HTTP_PREFIX}?name=google.com&type=A") || exit 1;
+          printf '%s' "$$body" | grep -Eq '"Status"[[:space:]]*:[[:space:]]*0([[:space:]]*[,}])' &&
+          printf '%s' "$$body" | grep -Eq '"Answer"[[:space:]]*:[[:space:]]*\[[[:space:]]*\{'
 
   # ramjet:
   #   image: ppcelery/ramjet:latest

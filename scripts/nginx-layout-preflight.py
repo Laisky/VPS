@@ -50,6 +50,12 @@ def main():
         if args.phase != "canonical" or legacy.readlink() != Path(f"../configs/{args.host}/nginx") or legacy.resolve() != canonical:
             raise ValueError("unexpected legacy alias or phase")
         inventory(canonical)
+    elif not legacy.exists():
+        # Final layout has no compatibility alias. Still require a real
+        # canonical configuration tree and the exact live readonly bind below.
+        if args.phase != "canonical" or canonical.resolve() != canonical:
+            raise ValueError("expected final canonical layout")
+        inventory(canonical)
     elif inventory(legacy) != inventory(canonical):
         raise ValueError("legacy and canonical bind trees differ")
     if not args.expected_image.startswith("sha256:") or len(args.expected_image) != 71:
