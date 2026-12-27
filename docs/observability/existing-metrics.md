@@ -27,10 +27,18 @@ no production data is needed.
 - Resolve the canonical Home deployment only, confirm no other service model
   changes. Check the existing Home gateway and storage. Do not publish ports,
   recreate exporters or change retention. Ensure the selected VM container's
-  read-only bind actually sees the new bytes; a replaced file inode may require
-  the established selected-service recreate rather than a reload. No blanket
-  compose up. If its live bind contains the intended bytes use the existing
-  native reload mechanism, monitor availability and revert the config on failure.
+  read-only bind actually sees the new bytes. A checkout can replace the
+  pathname while the container keeps the old inode. The opt-in native test
+  demonstrates that a reload alone will not update such a bind. To avoid a
+  needless restart, retain a temporary hard link to the original regular
+  file before a clean, exact-revision checkout, verify its bytes and inode,
+  and (only when periodic config checking is disabled) write the complete
+  validated candidate to that inode, fsync, and restore the canonical path
+  with an atomic replace. Verify the canonical and live file digests match
+  before signaling SIGHUP. On any failure restore the original complete bytes,
+  original canonical checkout and reload; confirm existing targets recover.
+  If the inode cannot safely be retained, use a qualified selected-service
+  recreate with the same image and storage instead. No blanket compose up.
 - Read `/api/v1/targets` privately; exactly the two new jobs should be up in
   addition to the five original jobs. Use aggregated queries such as
   `up{job="graphql-b1"}`, `up{job="node-home"}`,

@@ -91,8 +91,39 @@ class TestNativeMetrics(unittest.TestCase):
                     job["scrape_interval"] = "1s"
                     job["scrape_timeout"] = "800ms"
                 cfg = Path(tmp) / "scrape.yml"
-                cfg.write_text(yaml.safe_dump({"scrape_configs": jobs}))
+                initial = yaml.safe_dump({"scrape_configs": jobs[:1]}).encode()
+                expanded = yaml.safe_dump({"scrape_configs": jobs}).encode()
+                cfg.write_bytes(initial)
                 subprocess.run(["docker", "run", "-d", "--rm", "--pull", "never", "--network", "host", "--name", name, "-v", f"{cfg}:/scrape.yml:ro", "--tmpfs", "/storage", IMAGE, f"-httpListenAddr=127.0.0.1:{vm_port}", "-storageDataPath=/storage", "-promscrape.config=/scrape.yml", "-retentionPeriod=1d", "-search.latencyOffset=0s"], check=True, stdout=subprocess.DEVNULL)
+                wait('up{job="graphql-b1"}', 1)
+                self.assertEqual(query('up{job="node-home"}'), [])
+                # Actual file bind follows its inode, not an atomic replacement
+                # of the pathname. Hold the original inode, simulate checkout,
+                # and prove the stale config does not gain the second target.
+                original_inode = cfg.stat().st_ino
+                retained = cfg.with_suffix(".retained")
+                replacement = cfg.with_suffix(".candidate")
+                os.link(cfg, retained)
+                replacement.write_bytes(expanded)
+                os.replace(replacement, cfg)
+                self.assertNotEqual(cfg.stat().st_ino, original_inode)
+                subprocess.run(["docker", "kill", "--signal", "HUP", name],
+                               check=True, stdout=subprocess.DEVNULL)
+                time.sleep(2.2)
+                self.assertEqual(query('up{job="node-home"}'), [])
+                # No periodic config reloader is enabled. Update the mounted
+                # inode with complete validated bytes before signaling reload,
+                # then restore the canonical pathname to that same inode.
+                with retained.open("r+b") as file:
+                    file.write(expanded)
+                    file.truncate()
+                    file.flush()
+                    os.fsync(file.fileno())
+                os.replace(retained, cfg)
+                self.assertEqual(cfg.stat().st_ino, original_inode)
+                self.assertEqual(cfg.read_bytes(), expanded)
+                subprocess.run(["docker", "kill", "--signal", "HUP", name],
+                               check=True, stdout=subprocess.DEVNULL)
                 wait('up{job="graphql-b1"}', 1)
                 wait('up{job="node-home"}', 1)
                 wait('go_goroutines{service_name="graphql",host_name="b1"}', 12)
@@ -109,6 +140,24 @@ class TestNativeMetrics(unittest.TestCase):
                 wait('up{job="node-home"}', 0)
                 state["/node"] = True
                 wait('up{job="node-home"}', 1)
+                # Recovery can restore the previous complete bytes and reload
+                # the same VM process; existing job remains accessible.
+                with cfg.open("r+b") as file:
+                    file.write(initial)
+                    file.truncate()
+                    file.flush()
+                    os.fsync(file.fileno())
+                subprocess.run(["docker", "kill", "--signal", "HUP", name],
+                               check=True, stdout=subprocess.DEVNULL)
+                deadline = time.monotonic() + 10
+                while time.monotonic() < deadline:
+                    with urllib.request.urlopen(base + "/api/v1/targets", timeout=2) as response:
+                        active = {t["labels"]["job"] for t in json.load(response)["data"]["activeTargets"]}
+                    if active == {"graphql-b1"}:
+                        break
+                    time.sleep(.3)
+                self.assertEqual(active, {"graphql-b1"})
+                wait('up{job="graphql-b1"}', 1)
         finally:
             subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             server.shutdown()
