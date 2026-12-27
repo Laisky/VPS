@@ -9,18 +9,15 @@ import math
 import os
 from pathlib import Path
 import socket
-import ssl
 import stat
 import tempfile
 import time
 from urllib.parse import urlencode
-from health_network import served_address
 
 STATE = Path("/home/laisky/observability-health")
 HOME = "100.69.166.78"
 EDGE = "100.122.41.16"
 EDGE_PRIVATE = "172.19.255.250"
-CA = Path("/opt/configs/observability/secrets/ca.crt")
 SCOPE = 'service_name="one-api",host_name="b1",deployment_environment_name="production"'
 
 
@@ -52,27 +49,6 @@ def metric(query):
     return value
 
 
-def tls(host, port, dns):
-    """Verify mounted trust/SAN, expiry and unauthenticated receiver refusal."""
-    ctx = ssl.create_default_context(cafile=str(CA))
-    with socket.create_connection((host, port), timeout=5) as plain:
-        with ctx.wrap_socket(plain, server_hostname=dns) as c:
-            days = (
-                ssl.cert_time_to_seconds(c.getpeercert()["notAfter"]) - time.time()
-            ) / 86400
-            c.sendall(
-                (
-                    "POST /v1/logs HTTP/1.1\r\nHost: "
-                    + dns
-                    + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-                ).encode()
-            )
-            first = c.recv(1024).split(b"\r\n", 1)[0].split()
-            if len(first) < 2 or first[1] not in (b"401", b"403") or days < 7:
-                raise ValueError("Receiver TLS/auth/expiry gate failed")
-            return round(days, 2)
-
-
 def private_auth_refused(host, port):
     """Check only the two exact private receivers, sending no credentials or payload."""
     if (host, port) not in ((EDGE_PRIVATE, 4319), (HOME, 14328)):
@@ -95,7 +71,7 @@ def edge_recovery_ready():
 
 
 
-def checks(retired_tls=()):
+def checks():
     """Collect fixed reason codes only; never echo caught endpoint responses."""
     out = {"checked_at_unix": time.time(), "checks": {}, "failures": []}
     probes = {
@@ -110,12 +86,6 @@ def checks(retired_tls=()):
         "edge_private_auth": lambda: private_auth_refused(EDGE_PRIVATE, 4319),
         "home_private_auth": lambda: private_auth_refused(HOME, 14328),
         "edge_recovery_ready": edge_recovery_ready,
-        "edge_tls_remaining_days": lambda: tls(
-            served_address("edge", "observability-qualification"),
-            14319,
-            "b1.snake-carp.ts.net",
-        ),
-        "home_tls_remaining_days": lambda: tls(HOME, 14318, "home2.snake-carp.ts.net"),
         "app_metric_age_seconds": lambda: metric(
             "time()-max(tlast_over_time(oneapi_app_log_export_queue_records{"
             + SCOPE
@@ -125,26 +95,15 @@ def checks(retired_tls=()):
             "max(otelcol_exporter_queue_size/otelcol_exporter_queue_capacity)"
         ),
     }
-    # Explicit host-role readiness is an operator-declared post-cutover state.
-    # Continue checking all remaining TLS listeners and both private receivers.
-    for role in retired_tls:
-        if role not in ("edge", "home"):
-            raise ValueError("Unexpected retired TLS role")
-        probes.pop(role + "_tls_remaining_days", None)
     for name, fn in probes.items():
         try:
             value = fn()
-            good = (
-                value is True
-                if name in ("business_health", "home_grafana_database", "edge_private_auth", "home_private_auth", "edge_recovery_ready")
-                else (
-                    value <= 180
-                    if name == "app_metric_age_seconds"
-                    else (
-                        value < 0.8 if name == "home_max_queue_fraction" else value >= 7
-                    )
-                )
-            )
+            if name == "app_metric_age_seconds":
+                good = value <= 180
+            elif name == "home_max_queue_fraction":
+                good = value < 0.8
+            else:
+                good = value is True
             out["checks"][name] = value
             if not good:
                 out["failures"].append(name)
@@ -153,7 +112,6 @@ def checks(retired_tls=()):
             OSError,
             KeyError,
             TypeError,
-            ssl.SSLError,
             http.client.HTTPException,
         ):
             out["checks"][name] = None
@@ -202,12 +160,19 @@ def persist(result):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--persist", action="store_true")
-    p.add_argument("--retired-tls", action="append", choices=("edge", "home"), default=[], help="Skip only a TLS listener independently verified retired")
+    # The installed cron still supplies these flags. Accept them as no-ops so
+    # the code and cron can be updated independently after both roles retired.
+    p.add_argument(
+        "--retired-tls",
+        action="append",
+        choices=("edge", "home"),
+        help=argparse.SUPPRESS,
+    )
     a = p.parse_args()
     try:
         if os.getuid() != 1000 or socket.gethostname().split(".")[0] != "b1":
             raise ValueError("Health checker must run on b1 as existing account")
-        result = checks(retired_tls=a.retired_tls)
+        result = checks()
         if a.persist:
             persist(result)
         print(json.dumps(result, sort_keys=True))

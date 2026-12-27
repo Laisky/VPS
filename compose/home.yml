@@ -545,7 +545,7 @@ services:
       - /var/lib/grafana:/var/lib/grafana
       - /var/log/grafana:/var/log/grafana
 
-  # Home observability; credentials come from per-service env files in /opt/configs/env/home.
+  # Home observability; credentials come from canonical per-service 1Password env references.
   observability-gateway:
     restart: unless-stopped
     security_opt:

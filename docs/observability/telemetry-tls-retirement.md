@@ -1,5 +1,10 @@
 # Retire obsolete internal TLS listeners
 
+> Historical migration procedure. Both roles have now retired. The active B1
+> health checker performs only private-HTTP/freshness checks, without a CA
+> file or legacy checkout. Existing retirement flags are accepted as no-ops
+> for independent cron migration. Use the current operational README.
+
 This final stage assumes the already-deployed dual-transport transition (#42/#45)
 and native private receivers, plus **actual** completed #50 and all producers
 using the private Docker alias. It is not permission to recreate either service
