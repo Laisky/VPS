@@ -83,6 +83,11 @@ class GoRamjetVaultTests(unittest.TestCase):
                     new["environment"] = [v for v in new["environment"] if not v.startswith("RAMJET__")]
                 else:
                     new["environment"] = {k: v for k, v in cfg.items() if not k.startswith("RAMJET__")}
+                if host == "b1":
+                    # The native trace opt-in is the only deliberate change to
+                    # the existing protected B1 Go Ramjet environment.
+                    at = old["environment"].index("APP_LOG_OTLP_ENDPOINT=http://observability-edge:4319") + 1
+                    old["environment"].insert(at, "APP_TRACE_OTLP_ENABLED=true")
                 self.assertEqual(new, old)
 
     def test_public_template_and_reference_only_host_manifests(self):
