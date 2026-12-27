@@ -1,6 +1,7 @@
 """Static isolation contract; native payload/restart fixture runs separately."""
 from pathlib import Path
 import json
+import configparser
 import os
 import re
 import shutil
@@ -12,13 +13,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class B1IngressContract(unittest.TestCase):
-    def test_only_scoped_overlay_and_private_mounts(self):
-        overlay = yaml.safe_load((ROOT / "compose/overlays/b1/ingress-telemetry.yml").read_text())["services"]
-        self.assertEqual(set(overlay), {"nginx", "ingress-collector"})
-        self.assertEqual(set(overlay["nginx"]), {"volumes"})
-        self.assertEqual({m["target"] for m in overlay["nginx"]["volumes"]},
-                         {"/etc/nginx/ingress-observability/access.conf", "/var/log/nginx-ingress"})
-        c = overlay["ingress-collector"]
+    def test_default_compose_has_scoped_ingress_and_private_mounts(self):
+        services = yaml.safe_load((ROOT / "compose/b1.yml").read_text())["services"]
+        self.assertTrue("ingress-collector" in services, "routine B1 up must retain ingress telemetry")
+        self.assertFalse((ROOT / "compose/overlays/b1/ingress-telemetry.yml").exists())
+        added = {m["target"]: (m["source"], m.get("read_only", False), m["bind"]["create_host_path"])
+                 for m in services["nginx"]["volumes"] if isinstance(m, dict)
+                 and m["target"] in {"/etc/nginx/ingress-observability/access.conf", "/var/log/nginx-ingress"}}
+        self.assertEqual(added, {
+            "/etc/nginx/ingress-observability/access.conf": ("./configs/b1/observability/b1-ingress-access.conf", True, False),
+            "/var/log/nginx-ingress": ("/var/lib/vps/observability/ingress/logs", False, False),
+        })
+        c = services["ingress-collector"]
         self.assertNotIn("ports", c)
         self.assertNotIn("network_mode", c)
         self.assertTrue(c["read_only"])
@@ -30,6 +36,24 @@ class B1IngressContract(unittest.TestCase):
             "/state": ("/var/lib/vps/observability/ingress/state", False),
             "/run/observability/edge-token": ("/var/lib/vps/credentials/observability/edge-token", True),
         })
+
+    def test_dedicated_hourly_logrotate(self):
+        config = ROOT / "configs/b1/observability"
+        service = configparser.ConfigParser()
+        timer = configparser.ConfigParser()
+        self.assertTrue(service.read(config / "vps-ingress-logrotate.service"))
+        self.assertTrue(timer.read(config / "vps-ingress-logrotate.timer"))
+        self.assertEqual(timer["Timer"]["OnCalendar"], "hourly")
+        self.assertEqual(timer["Timer"]["Unit"], "vps-ingress-logrotate.service")
+        self.assertEqual(timer["Timer"]["Persistent"], "true")
+        self.assertEqual(timer["Install"]["WantedBy"], "timers.target")
+        self.assertEqual(service["Service"]["Type"], "oneshot")
+        self.assertEqual(service["Service"]["ExecStart"].split(), [
+            "/usr/sbin/logrotate", "--state",
+            "/var/lib/vps/observability/ingress/logrotate.status",
+            "/home/laisky/repo/VPS/configs/b1/observability/b1-ingress.logrotate",
+        ])
+        self.assertNotIn("/etc/logrotate.d", service["Service"]["ExecStart"])
 
     def test_persistence_and_authenticated_private_edge(self):
         cfg = yaml.safe_load((ROOT / "configs/b1/observability/b1-ingress-collector.yaml").read_text())
@@ -47,27 +71,23 @@ class B1IngressContract(unittest.TestCase):
             self.assertNotIn(forbidden, f)
 
     @unittest.skipUnless(shutil.which("docker"), "Docker Compose required for full model render")
-    def test_full_native_compose_model_parity(self):
+    def test_default_native_compose_model_includes_ingress(self):
         raw = (ROOT / "compose/b1.yml").read_text()
         keys = set(re.findall(r"\$\{([A-Z_a-z0-9]+)", raw))
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("VPS_OP_", "VPS_RESOLVED_", "COMPOSE_"))}
         env.update({key: "synthetic-fixture" for key in keys})
         env["COMPOSE_DISABLE_ENV_FILE"] = "1"
-        base = ["docker", "compose", "--project-name", "ingress-contract",
-                "--project-directory", str(ROOT), "-f", str(ROOT / "compose/b1.yml")]
-        def render(extra):
-            p = subprocess.run(base + extra + ["config", "--no-env-resolution", "--format", "json"],
-                               env=env, capture_output=True, text=True, timeout=30)
-            self.assertEqual(p.returncode, 0, "Synthetic B1 model must render")
-            return json.loads(p.stdout)
-        before = render([])
-        after = render(["-f", str(ROOT / "compose/overlays/b1/ingress-telemetry.yml")])
-        collector = after["services"].pop("ingress-collector")
+        args = ["docker", "compose", "--project-name", "ingress-contract",
+                "--project-directory", str(ROOT), "-f", str(ROOT / "compose/b1.yml"),
+                "config", "--no-env-resolution", "--format", "json"]
+        p = subprocess.run(args, env=env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(p.returncode, 0, "Synthetic B1 model must render")
+        services = json.loads(p.stdout)["services"]
+        self.assertTrue("ingress-collector" in services, "canonical model omits ingress collector")
+        collector = services["ingress-collector"]
         self.assertNotIn("ports", collector)
         self.assertEqual(collector["networks"], {"default": None})
-        after["services"]["nginx"]["volumes"] = [
-            mount for mount in after["services"]["nginx"]["volumes"]
-            if mount["target"] not in ("/etc/nginx/ingress-observability/access.conf",
-                                        "/var/log/nginx-ingress")]
-        self.assertEqual(before, after)
+        self.assertEqual({m["target"] for m in services["nginx"]["volumes"]}
+                         & {"/etc/nginx/ingress-observability/access.conf", "/var/log/nginx-ingress"},
+                         {"/etc/nginx/ingress-observability/access.conf", "/var/log/nginx-ingress"})

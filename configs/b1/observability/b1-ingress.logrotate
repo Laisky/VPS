@@ -1,4 +1,4 @@
-# Install as /etc/logrotate.d/vps-ingress-observability only during activation.
+# Invoked by the dedicated hourly vps-ingress-logrotate.timer.
 /var/lib/vps/observability/ingress/logs/access.log {
     daily
     maxsize 25M
