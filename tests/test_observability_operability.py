@@ -1,58 +1,37 @@
 """Synthetic independent-health tests; no firewall or boot helper is owned here."""
 
-import os
 import json
-import tempfile
 from pathlib import Path
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/observability"))
 import health_check as health
-import health_network
 
 
 class HealthTests(unittest.TestCase):
-    def test_shared_fixed_role_network_validation(self):
-        self.assertEqual(health_network.served_address("edge","observability-qualification"),"100.122.41.16")
-        self.assertEqual(health_network.served_address("gateway","vps"),"100.69.166.78")
-        with self.assertRaises(ValueError): health_network.served_address("edge","vps")
-        with self.assertRaises(ValueError): health_network.served_address("edge","unknown")
-
     def setUp(self):
-        self.expiry = patch.object(
-            health, "served_address", return_value="100.122.41.16"
-        )
-        self.expiry.start()
         for name in ("private_auth_refused", "edge_recovery_ready"):
             probe = patch.object(health, name, return_value=True)
             probe.start()
             self.addCleanup(probe.stop)
-        self.addCleanup(self.expiry.stop)
 
-    def test_edge_tls_probe_uses_tailscale_address_and_preserves_failure_visibility(
-        self,
-    ):
+    def test_default_health_does_not_probe_retired_tls_or_require_old_ca(self):
         with patch.object(
             health, "read", return_value={"success": True, "database": "ok"}
-        ), patch.object(health, "metric", side_effect=[10, 0]), patch.object(
-            health, "tls", return_value=80
-        ) as tls_probe:
-            self.assertTrue(health.checks()["passed"])
-        tls_probe.assert_any_call("100.122.41.16", 14319, "b1.snake-carp.ts.net")
-        with patch.object(
-            health, "served_address", side_effect=ValueError("private sentinel")
-        ), patch.object(
-            health, "read", return_value={"success": True, "database": "ok"}
-        ), patch.object(
-            health, "metric", side_effect=[10, 0]
-        ), patch.object(
-            health, "tls", return_value=80
-        ):
+        ), patch.object(health, "metric", side_effect=[10, 0]), patch(
+            "ssl.create_default_context", side_effect=FileNotFoundError("retired-ca")
+        ) as tls_context, patch.object(
+            health, "private_auth_refused", return_value=True
+        ) as private_auth:
             result = health.checks()
-        self.assertIsNone(result["checks"]["edge_tls_remaining_days"])
-        self.assertIn("edge_tls_remaining_days", result["failures"])
-        self.assertNotIn("private sentinel", json.dumps(result))
+        self.assertTrue(result["passed"], result["failures"])
+        self.assertEqual(private_auth.call_args_list, [
+            call(health.EDGE_PRIVATE, 4319), call(health.HOME, 14328)
+        ])
+        tls_context.assert_not_called()
+        self.assertNotIn("edge_tls_remaining_days", result["checks"])
+        self.assertNotIn("home_tls_remaining_days", result["checks"])
 
     def test_home_down_is_failure_visible_without_notifications(self):
         def read(host, port, path):
@@ -60,9 +39,7 @@ class HealthTests(unittest.TestCase):
                 raise OSError("synthetic-private-sentinel")
             return {"success": True}
 
-        with patch.object(health, "read", side_effect=read), patch.object(
-            health, "tls", return_value=80
-        ):
+        with patch.object(health, "read", side_effect=read):
             result = health.checks()
         self.assertFalse(result["passed"])
         self.assertIn("home_grafana_database", result["failures"])
@@ -80,9 +57,7 @@ class HealthTests(unittest.TestCase):
 
             with patch.object(
                 health, "read", return_value={"success": True, "database": "ok"}
-            ), patch.object(health, "tls", return_value=80), patch.object(
-                health, "metric", side_effect=metric
-            ):
+            ), patch.object(health, "metric", side_effect=metric):
                 result = health.checks()
             self.assertFalse(result["passed"])
             self.assertIn("app_metric_age_seconds", result["failures"])
@@ -91,36 +66,46 @@ class HealthTests(unittest.TestCase):
     def test_high_queue_pressure_is_failure_visible(self):
         with patch.object(
             health, "read", return_value={"success": True, "database": "ok"}
-        ), patch.object(health, "tls", return_value=80), patch.object(
-            health, "metric", side_effect=[10, 0.9]
-        ):
+        ), patch.object(health, "metric", side_effect=[10, 0.9]):
             result = health.checks()
         self.assertEqual(result["failures"], ["home_max_queue_fraction"])
 
     def test_private_failures_reported(self):
-        with patch.object(health, "read", return_value={"success": True, "database": "ok"}), patch.object(health, "metric", side_effect=[10, 0]), patch.object(health, "tls", return_value=80), patch.object(health, "private_auth_refused", side_effect=[False, True]), patch.object(health, "edge_recovery_ready", return_value=False):
+        with patch.object(
+            health, "read", return_value={"success": True, "database": "ok"}
+        ), patch.object(
+            health, "metric", side_effect=[10, 0]
+        ), patch.object(
+            health, "private_auth_refused", side_effect=[False, True]
+        ), patch.object(health, "edge_recovery_ready", return_value=False):
             result = health.checks()
         self.assertEqual(result["failures"], ["edge_private_auth", "edge_recovery_ready"])
 
-    def test_independent_retirement_preserves_private_health_and_remaining_tls_probe(self):
-        for retired, expected_port in ((["edge"], 14318), (["home"], 14319), (["edge","home"], None)):
-            with self.subTest(retired=retired), patch.object(
-                health, "read", return_value={"success": True, "database": "ok"}
-            ), patch.object(health, "metric", side_effect=[10, 0]), patch.object(
-                health, "tls", return_value=80
-            ) as tls_probe, patch.object(health, "private_auth_refused", return_value=True) as auth:
-                result=health.checks(retired_tls=retired)
-                self.assertTrue(result["passed"])
-                self.assertEqual(auth.call_count,2)
-                self.assertEqual([c.args[1] for c in tls_probe.call_args_list], [] if expected_port is None else [expected_port])
-                for role in retired:
-                    self.assertNotIn(role+"_tls_remaining_days",result["checks"])
-    def test_retired_tls_does_not_skip_private_failure(self):
-        with patch.object(health, "read", return_value={"success": True, "database": "ok"}), patch.object(
-            health, "metric", side_effect=[10, 0]), patch.object(health, "tls") as tls_probe, patch.object(
-            health,"private_auth_refused",side_effect=[False,True]
-        ):
-            result=health.checks(retired_tls=["edge","home"])
-        self.assertFalse(result["passed"])
-        self.assertIn("edge_private_auth",result["failures"])
-        tls_probe.assert_not_called()
+    def test_existing_cron_flags_are_accepted_and_private_checks_still_run(self):
+        # Exercise main with the exact legacy cron arguments and the new
+        # flag-free invocation. The old command must not fail after upgrade.
+        for healthy in (True, False):
+            for flags in ([], ["--retired-tls", "edge", "--retired-tls", "home"]):
+                with self.subTest(healthy=healthy, flags=flags), patch.object(
+                    sys, "argv", ["health_check.py", "--persist", *flags]
+                ), patch.object(health.os, "getuid", return_value=1000), patch.object(
+                    health.socket, "gethostname", return_value="b1.laisky.com"
+                ), patch.object(
+                    health, "read", return_value={"success": True, "database": "ok"}
+                ), patch.object(
+                    health, "metric", side_effect=[10, 0]
+                ), patch.object(
+                    health, "private_auth_refused", side_effect=[healthy, True]
+                ) as auth, patch.object(health, "persist") as persist, patch(
+                    "builtins.print"
+                ) as output:
+                    self.assertEqual(health.main(), 0 if healthy else 2)
+                    self.assertEqual(auth.call_count, 2)
+                    result = persist.call_args.args[0]
+                    expected_failures = [] if healthy else ["edge_private_auth"]
+                    self.assertEqual(result["failures"], expected_failures)
+                    self.assertNotIn("edge_tls_remaining_days", result["checks"])
+                    self.assertNotIn("home_tls_remaining_days", result["checks"])
+                    self.assertEqual(
+                        json.loads(output.call_args.args[0])["passed"], healthy
+                    )
