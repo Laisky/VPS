@@ -1,10 +1,10 @@
 name: Native ingress telemetry
 on:
   pull_request:
-    paths: ['configs/b1/nginx/**', 'configs/b1/observability/b1-ingress*', 'compose/b1.yml', 'tests/test_b1_ingress_contract.py', 'tests/test_b1_ingress_native.py', 'tests/native/test_b1_diagnostic_boundary.py', '.github/workflows/ingress-telemetry.yml']
+    paths: ['configs/b1/nginx/**', 'configs/b1/observability/b1-ingress*', 'configs/b1/observability/vps-ingress-logrotate.*', 'compose/b1.yml', 'tests/test_b1_ingress_contract.py', 'tests/test_b1_ingress_native.py', 'tests/native/test_b1_diagnostic_boundary.py', '.github/workflows/ingress-telemetry.yml']
   push:
     branches: [master]
-    paths: ['configs/b1/nginx/**', 'configs/b1/observability/b1-ingress*', 'compose/b1.yml', 'tests/test_b1_ingress_contract.py', 'tests/test_b1_ingress_native.py', 'tests/native/test_b1_diagnostic_boundary.py', '.github/workflows/ingress-telemetry.yml']
+    paths: ['configs/b1/nginx/**', 'configs/b1/observability/b1-ingress*', 'configs/b1/observability/vps-ingress-logrotate.*', 'compose/b1.yml', 'tests/test_b1_ingress_contract.py', 'tests/test_b1_ingress_native.py', 'tests/native/test_b1_diagnostic_boundary.py', '.github/workflows/ingress-telemetry.yml']
   workflow_dispatch:
 permissions:
   contents: read

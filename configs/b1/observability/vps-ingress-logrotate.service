@@ -1,0 +1,8 @@
+[Unit]
+Description=Rotate sanitized B1 ingress logs
+After=docker.service
+ConditionPathExists=/var/lib/vps/observability/ingress/logs/access.log
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/logrotate --state /var/lib/vps/observability/ingress/logrotate.status /home/laisky/repo/VPS/configs/b1/observability/b1-ingress.logrotate

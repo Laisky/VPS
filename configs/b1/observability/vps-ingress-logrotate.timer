@@ -1,0 +1,11 @@
+[Unit]
+Description=Check sanitized B1 ingress log rotation hourly
+
+[Timer]
+OnCalendar=hourly
+AccuracySec=1min
+Persistent=true
+Unit=vps-ingress-logrotate.service
+
+[Install]
+WantedBy=timers.target

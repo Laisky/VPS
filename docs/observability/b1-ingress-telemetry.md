@@ -40,10 +40,14 @@ environment credential.
 - Prepare dedicated host paths under `/var/lib/vps/observability/ingress/`
   (`logs` owner root:1000 mode0750, `state` owner1000:1000 mode0700).
   Create `logs/access.log` mode0640 owner101:1000 **only if absent**; never
-  truncate existing state or logs. Prepare logrotate from the checked-in
-  `b1-ingress.logrotate` file after substituting verified worker UID/name if
-  necessary. Ensure the host's existing logrotate scheduler runs at least
-  hourly so maxsize checks occur during bursts; seven uncompressed rotations
+  truncate existing state or logs. Verify the checked-in worker UID and exact
+  Nginx container name. Use the canonical `b1-ingress.logrotate` and install
+  the checked-in `vps-ingress-logrotate.service` and
+  `vps-ingress-logrotate.timer` into /etc/systemd/system after validating
+  with systemd-analyze verify and logrotate dry-run. Enable the dedicated
+  hourly timer after the collector and Nginx are accepted. Its separate state
+  file prevents interaction with the host's ordinary daily logrotate; do not
+  install the same config into /etc/logrotate.d. Seven uncompressed rotations
   are intentionally retained to allow recovery after collector outages.
   Observe disk use and oldest unread file; capacity is finite, not a guarantee
   during unbounded outage or traffic.

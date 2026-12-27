@@ -1,6 +1,7 @@
 """Static isolation contract; native payload/restart fixture runs separately."""
 from pathlib import Path
 import json
+import configparser
 import os
 import re
 import shutil
@@ -35,6 +36,24 @@ class B1IngressContract(unittest.TestCase):
             "/state": ("/var/lib/vps/observability/ingress/state", False),
             "/run/observability/edge-token": ("/var/lib/vps/credentials/observability/edge-token", True),
         })
+
+    def test_dedicated_hourly_logrotate(self):
+        config = ROOT / "configs/b1/observability"
+        service = configparser.ConfigParser()
+        timer = configparser.ConfigParser()
+        self.assertTrue(service.read(config / "vps-ingress-logrotate.service"))
+        self.assertTrue(timer.read(config / "vps-ingress-logrotate.timer"))
+        self.assertEqual(timer["Timer"]["OnCalendar"], "hourly")
+        self.assertEqual(timer["Timer"]["Unit"], "vps-ingress-logrotate.service")
+        self.assertEqual(timer["Timer"]["Persistent"], "true")
+        self.assertEqual(timer["Install"]["WantedBy"], "timers.target")
+        self.assertEqual(service["Service"]["Type"], "oneshot")
+        self.assertEqual(service["Service"]["ExecStart"].split(), [
+            "/usr/sbin/logrotate", "--state",
+            "/var/lib/vps/observability/ingress/logrotate.status",
+            "/home/laisky/repo/VPS/configs/b1/observability/b1-ingress.logrotate",
+        ])
+        self.assertNotIn("/etc/logrotate.d", service["Service"]["ExecStart"])
 
     def test_persistence_and_authenticated_private_edge(self):
         cfg = yaml.safe_load((ROOT / "configs/b1/observability/b1-ingress-collector.yaml").read_text())
