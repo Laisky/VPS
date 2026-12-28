@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Native VictoriaMetrics scrape/relabel regression; isolated synthetic targets only."""
 import json
+import os
+import re
 from pathlib import Path
 import socket
 import subprocess
@@ -17,7 +19,19 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "configs/home/observability/promscrape.yaml"
-IMAGE = "victoriametrics/victoria-metrics:v1.132.0@sha256:6bf82afbd51dcdadf5f908d80e38c78be01232aa94f945ce93fae99daa84d0d9"
+def image_for_role(role):
+    if role == "legacy":
+        return "victoriametrics/victoria-metrics:v1.132.0@sha256:6bf82afbd51dcdadf5f908d80e38c78be01232aa94f945ce93fae99daa84d0d9"
+    if role != "active":
+        raise ValueError("Unknown VictoriaMetrics test role")
+    compose = yaml.safe_load((ROOT / "compose/home.yml").read_text())
+    image = compose["services"]["observability-victoria-metrics"]["image"]
+    if not re.fullmatch(r"victoriametrics/victoria-metrics(?::[A-Za-z0-9_.-]+)?@sha256:[a-f0-9]{64}", image):
+        raise ValueError("Active VictoriaMetrics image must be immutable")
+    return image
+
+
+IMAGE = image_for_role(os.environ.get("VPS_VM_TEST_ROLE", "active"))
 JOBS = ("graphql-b1", "go-ramjet-b1")
 GIN_DIMS = {"__name__", "job", "instance", "service_name", "host_name",
             "deployment_environment_name", "code", "method", "route", "host", "le"}

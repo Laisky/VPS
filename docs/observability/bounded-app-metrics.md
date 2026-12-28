@@ -48,8 +48,10 @@ do not widen the expressions to path prefixes or wildcard host patterns.
 
 ## Acceptance
 
-The exact VictoriaMetrics v1.132.0 deployed manifest
-`sha256:6bf82afbd51dcdadf5f908d80e38c78be01232aa94f945ce93fae99daa84d0d9`
+The native CI matrix qualifies both the active immutable Home image from
+`compose/home.yml` (v1.153.0 at the original release) and the explicitly pinned
+v1.132.0 historical compatibility image. The active role is the default and
+tracks the Compose pin rather than a duplicated fixture tag. Each role
 runs a network-disabled full-config dry-run and actual scrape/storage
 regression against two isolated synthetic loopback targets in
 `tests/native/test_bounded_app_metrics.py`. The regression covers
