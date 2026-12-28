@@ -166,7 +166,7 @@ Run the B1 acceptance with only disposable synthetic fixture data:
 The corrected Docker stdin tests exercise a fresh image and actual 17.6 core upgrade,
 released custom 17.11 image -> B1 17.12, exact vector0.8.1/pgcrypto1.3, HNSW/IVFFlat/
 GIN index queries, composite/JSONB/bytea row hash, role/ACL, independent logical restore,
-verified full physical rollback, and native named-point WAL recovery.
+verified online physical backup, independent clean cold rollback that retains a\ncommit made after the online backup, and native named-point WAL recovery.
 Historical tokenizer custom configs were previously reproduced as missing from plain
 pg_dump, despite successful restore; explicit fixture configuration reconstruction
 or physical PITR recovered their behavior. B1 does not install tokenizer, so this is
@@ -179,7 +179,11 @@ and fixed-length char(n)) and GIN candidates are triage, not proof of corruption
 Follow upstream conditional REINDEX/TOAST guidance and reserve lock/disk budget.
 Prove fresh full physical backup and isolated restore; never downgrade modified
 PGDATA to the earlier minor after new composite/schema DDL. Preserve old image plus
-pre-upgrade physical snapshot and explicit write-freeze/replay/recovery criteria.
+a clean cold snapshot taken after the final pre-stop commit; the native test
+proves that a prior online base backup omits a later commit, while this cold
+snapshot retains it. Before serving new writes, validate the candidate under
+an approved write-hold boundary. Rollback to the cold snapshot after accepting
+new writes loses those writes; never make that decision automatically.
 This candidate does not alter production DDL, images, or runtime.
 
 For bounded PITR, use full base backups and continuous WAL archival to encrypted
