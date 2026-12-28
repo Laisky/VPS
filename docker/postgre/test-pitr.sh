@@ -30,18 +30,18 @@ docker run -d --network none --name "$source" -e POSTGRES_PASSWORD=synthetic-pit
 ready "$source"
 docker exec -u root "$source" chown postgres:postgres /archive /base
 sql "$source" <<'SQL'
-CREATE EXTENSION pg_tokenizer;
-SELECT tokenizer_catalog.create_tokenizer('pitr_bert', $$model = "bert_base_uncased"$$);
-CREATE TABLE pitr_probe(id integer PRIMARY KEY, payload text);
-INSERT INTO pitr_probe VALUES (1,'before backup');
+CREATE EXTENSION vector;
+CREATE EXTENSION pgcrypto;
+CREATE TABLE pitr_probe(id integer PRIMARY KEY, payload text, embedding vector(3));
+INSERT INTO pitr_probe VALUES (1,'before backup','[1,2,3]');
 SQL
 docker exec -u postgres -e PGPASSWORD=synthetic-pitr-only "$source" \
   pg_basebackup -h localhost -U postgres -D /base -X stream --checkpoint=fast
 docker exec -u postgres "$source" pg_verifybackup /base
 sql "$source" <<'SQL'
-INSERT INTO pitr_probe VALUES (2,'before recovery target');
+INSERT INTO pitr_probe VALUES (2,'before recovery target','[2,3,4]');
 SELECT pg_create_restore_point('vps_fixture_target');
-INSERT INTO pitr_probe VALUES (3,'after recovery target');
+INSERT INTO pitr_probe VALUES (3,'after recovery target','[3,4,5]');
 SQL
 segment="$(sql "$source" <<< 'SELECT pg_walfile_name(pg_current_wal_lsn());')"
 sql "$source" <<< 'SELECT pg_switch_wal();' >/dev/null
@@ -62,5 +62,6 @@ for _ in $(seq 1 90); do
 done
 [[ "$(sql "$replay" <<< 'SELECT pg_is_in_recovery();')" == f ]]
 [[ "$(sql "$replay" <<< 'SELECT string_agg(id::text,$$,$$ ORDER BY id) FROM pitr_probe;')" == 1,2 ]]
-[[ -n "$(sql "$replay" <<< "SELECT tokenizer_catalog.tokenize('alpha','pitr_bert')::text;")" ]]
-echo "Native PITR: pre-target row retained, post-target row excluded, tokenizer configuration preserved"
+[[ "$(sql "$replay" <<< "SELECT id FROM pitr_probe ORDER BY embedding <-> '[2,3,4]' LIMIT 1;")" == 2 ]]
+[[ -n "$(sql "$replay" <<< "SELECT encode(digest('probe','sha256'),'hex');")" ]]
+echo "Native PITR: pre-target row retained, post-target row excluded, required vector and pgcrypto behavior preserved"

@@ -17,4 +17,4 @@ jobs:
           persist-credentials: false
       - name: Native synthetic database qualification (no registry publication)
         run: |
-          docker/postgre/test-image.sh
+          POSTGRES_TEST_PROFILE=b1 docker/postgre/test-image.sh

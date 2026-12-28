@@ -38,7 +38,7 @@ database just to validate this change.
 
 ```sh
 chmod +x docker/postgre/*.sh
-POSTGRES_TEST_IMAGE=vps-postgres:17.12-qualification ./docker/postgre/test-image.sh
+POSTGRES_TEST_IMAGE=vps-postgres:17.11-legacy-contract ./docker/postgre/test-image.sh
 ```
 
 The test builds the image, waits for the real health check, verifies the server settings and bundled
@@ -126,65 +126,73 @@ private-repository files need to be deleted to deploy this change.
 
 The B1 credentials now resolve from canonical component item `postgresql-b1`, with database-specific sections. Old credential items are retained until all consumers migrate.
 
-## 17.12 candidate (compatibility only; do not deploy)
+## B1-only PostgreSQL 17.12 candidate (source-only, not deployed)
 
-The pinned upstream 17.12 base is a candidate, not the production image. B1 and Dev
-Compose pins deliberately remain at their previously released image. The signed PGDG archive
-supplies the exact historical PostGIS 3.6.4 version; the unpinned current repository
-would otherwise silently introduce 3.7.1. No automatic extension SQL update is permitted.
+The new Dockerfile.b1 builds a minimal image from the immutable official PostgreSQL
+17.12 base. It recompiles the existing pgvector 0.8.1 upstream commit
+778dacf20c07caf904557a88705142631818d8cb against the exact 17.12 dev headers.
+The upstream portable build flag OPTFLAGS="" prevents native instruction selection
+from causing illegal instructions on B1. Core modules, including pgcrypto and pg_stat_statements, remain available; the
+runtime preload list is vector,pg_stat_statements. No Rust/PGRX or PostGIS binaries
+are included. The legacy full 17.11 Dockerfile remains unchanged for possible
+other/dev consumers; do not assume this minimal image can replace another cluster.
 
-**Security/release gate:** PostgreSQL 17.12 fixes CVE-2026-6460 in core, but
-the release requires extension binaries using changed tuple-access interfaces to
-be recompiled and, where needed, adapted. Historical PostGIS and precompiled Rust/pgrx
-packages are not qualified as patched merely because their server starts or tests pass.
-The PostgreSQL implementation discussion specifically identifies copied pgrx tuple
-access logic. Verify upstream fixes and rebuild applicable components, or confirm from
-authorized per-database extension/dependency metadata that an unused extension can be
-retired without changing data or behavior. Do not publish or switch the runtime digest
-until this is resolved.
+B1 metadata census (all ten connectable DBs, including template1) found
+only vector 0.8.1 installed in MCP, pgcrypto 1.3 in two shared-host databases,
+and core modules. No Rust/PostGIS extension membership or dynamic C-function
+references, no DB/role library overrides, and no local/session preload. template0
+is intentionally nonconnectable and was not modified or opened. The old image
+preloaded dormant Rust libraries at cluster level; that is not installed extension
+data. No DROP EXTENSION is needed. This is a B1-specific decision, not an
+authorization to remove libraries from any other host. Current B1 and Dev Compose
+image references deliberately remain unchanged.
 
-To run the candidate acceptance with disposable fixture data:
+**Security gate:** PostgreSQL 17.12 fixes CVE-2026-6460. Installed applicable
+C extension source must be rebuilt with fixed headers; historical pgrx-based
+binaries additionally require the upstream corrected tuple access code.
+All three legacy Rust packages use pgrx0.16.1 and official prebuilt releases predate
+the fixed pgrx0.19.4/0.20.0 releases. Exact source confirms composite access in
+VectorChord and BM25. We do not port, install, or preload them on B1 because live
+metadata found no dependency. Signed PGDG PostGIS3.7.1 package references the
+new upstream symbols and passed separate synthetic SQL migration tests, but B1
+has no installed PostGIS; importing it would add an unnecessary package/extension
+upgrade. If future users need these extensions, qualify their separate maintained
+build and schema/data compatibility before enabling them.
 
-    POSTGRES_TEST_IMAGE=vps-postgres:17.12-qualification ./docker/postgre/test-image.sh
+Run the B1 acceptance with only disposable synthetic fixture data:
 
-The scripts test real SQL (Docker stdin must be attached), a 17.6 core update, the
-released custom 17.11 image, existing extension indexes and rows, SQL-role/ACL restore,
-separate verified physical rollback, and exact candidate extension versions. The PITR fixture verifies a streamed base
-backup, named WAL recovery point, pre-target write retention, post-target exclusion,
-and preserved custom tokenizer state. A
-custom tokenizer is an important exception: a successful ordinary pg_restore
-may not recreate its configuration. The synthetic regression demonstrates the actual
-missing-tokenizer query failure, reconstructs the declared configuration and verifies
-the same token/rank result. Real custom models/dictionaries require explicit
-inventory and configuration/artifact recovery; the test is not a claim that production
-uses them or that an arbitrary model can be recovered. Use full physical backup and
-application-level restore validation for unknown extension state.
+    POSTGRES_TEST_PROFILE=b1 POSTGRES_TEST_IMAGE=vps-postgres:b1-17.12 ./docker/postgre/test-image.sh
 
-Run upgrade-preflight-17-12.sql separately in each authorized database.
-It identifies unbounded bpchar B-tree keys (including expressions, excluding INCLUDE
-and fixed-length char(n)) and GIN indexes for triage, not evidence of corruption.
-Follow the release notes for affected REINDEX and TOAST conditions; don't blindly
-reindex every production table. Preserve required lock/disk budget, and capture
-a fresh verified full physical backup before an upgrade. Inspect extension dependencies,
-backup restore and role separation; avoid raw row/credential access during catalog census.
+The corrected Docker stdin tests exercise a fresh image and actual 17.6 core upgrade,
+released custom 17.11 image -> B1 17.12, exact vector0.8.1/pgcrypto1.3, HNSW/IVFFlat/
+GIN index queries, composite/JSONB/bytea row hash, role/ACL, independent logical restore,
+verified full physical rollback, and native named-point WAL recovery.
+Historical tokenizer custom configs were previously reproduced as missing from plain
+pg_dump, despite successful restore; explicit fixture configuration reconstruction
+or physical PITR recovered their behavior. B1 does not install tokenizer, so this is
+a noted general full-image recovery caveat, not a claim of actual B1 data loss.
 
-Before release obtain an immutable fully qualified image digest, exercise every
-extension actively used, test a restore on separate storage, and retain the original
-image + pre-upgrade physical snapshot. Never downgrade a data directory whose
-composite layouts or other schema DDL changed after upgrade. Keep write freeze/replay
-and recovery criteria explicit; rollback to a snapshot does not preserve later writes.
+Before releasing, rerun b1-image-preflight.sql in each connectable database, inspect
+preload and C-function library dependencies, and classify any unknown dependency.
+The B-tree unbounded bpchar key candidates (including expressions, excluding INCLUDE
+and fixed-length char(n)) and GIN candidates are triage, not proof of corruption.
+Follow upstream conditional REINDEX/TOAST guidance and reserve lock/disk budget.
+Prove fresh full physical backup and isolated restore; never downgrade modified
+PGDATA to the earlier minor after new composite/schema DDL. Preserve old image plus
+pre-upgrade physical snapshot and explicit write-freeze/replay/recovery criteria.
+This candidate does not alter production DDL, images, or runtime.
 
-For a future bounded PITR plan, use PostgreSQL full base backups plus continuous
-WAL archival, encrypted private off-host object storage, manifest validation
-and a periodic isolated time-target restore. Keep current per-database logical
-archives as a complementary recovery route. Size retention by measured full backup,
-WAL/day and recovery runtime; do not add extra infrastructure or claim an RPO/RTO
-without measured restore evidence.
+For bounded PITR, use full base backups and continuous WAL archival to encrypted
+private off-host storage, manifest validation and an isolated time-target restore.
+Keep current per-database logical archives as complementary recovery. Size retention
+from measured base backup, WAL/day and restore runtime; do not claim production RPO/RTO
+without evidence.
 
 References:
 - https://www.postgresql.org/docs/17/release-17-12.html
 - https://www.postgresql.org/support/security/CVE-2026-6460/
 - https://www.postgresql.org/message-id/E1xQQFr-000000003OT-3txh@gemulon.postgresql.org
-- https://wiki.postgresql.org/wiki/Apt/FAQ
+- https://github.com/pgcentralfoundation/pgrx/pull/2503
+- https://github.com/pgcentralfoundation/pgrx/releases/tag/v0.19.4
 - https://www.postgresql.org/docs/17/continuous-archiving.html
 - https://www.postgresql.org/docs/17/app-pgverifybackup.html

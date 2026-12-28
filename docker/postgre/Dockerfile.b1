@@ -1,0 +1,28 @@
+# B1 candidate: only installed/required extension code. Do not use on an
+# unchecked PostgreSQL cluster; read README and run catalog preflight.
+FROM postgres:17.12-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8 AS vector-build
+ARG PGVECTOR_COMMIT=778dacf20c07caf904557a88705142631818d8cb
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential git ca-certificates postgresql-server-dev-17=$PG_VERSION \
+    && git clone --branch v0.8.1 --depth 1 https://github.com/pgvector/pgvector.git /pgvector \
+    && test "$(git -C /pgvector rev-parse HEAD)" = "$PGVECTOR_COMMIT" \
+    && make -C /pgvector OPTFLAGS="" \
+    && make -C /pgvector OPTFLAGS="" DESTDIR=/artifacts install
+
+FROM postgres:17.12-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+COPY --from=vector-build /artifacts/ /
+ENV VPS_POSTGRES_PRELOAD_LIBRARIES=vector,pg_stat_statements
+COPY docker/postgre/observability-entrypoint.sh /usr/local/bin/observability-entrypoint
+COPY docker/postgre/enable-pg-stat-statements.sh /usr/local/bin/enable-pg-stat-statements
+RUN chmod 0755 /usr/local/bin/observability-entrypoint /usr/local/bin/enable-pg-stat-statements \
+    && ln -s /usr/local/bin/enable-pg-stat-statements /docker-entrypoint-initdb.d/20-enable-pg-stat-statements.sh \
+    && postgres --version | grep -Eq 'PostgreSQL\) 17\.12([.]| |$)' \
+    && test -f "$(pg_config --pkglibdir)/vector.so" \
+    && test -f "$(pg_config --pkglibdir)/pgcrypto.so" \
+    && test -f "$(pg_config --pkglibdir)/pg_stat_statements.so"
+ENTRYPOINT ["/usr/local/bin/observability-entrypoint"]
+CMD ["postgres"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=5 \
+    CMD pg_isready --username "${POSTGRES_USER:-postgres}" \
+        --dbname "${POSTGRES_DB:-${POSTGRES_USER:-postgres}}" || exit 1
+EXPOSE 5432

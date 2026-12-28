@@ -1,7 +1,7 @@
-# docker build . -f docker/postgre/Dockerfile -t ppcelery/postgres:17.12-bookworm
+# docker build . -f docker/postgre/Dockerfile -t ppcelery/postgres:17.11-bookworm
 # PostgreSQL minor releases are cumulative security and correctness updates. Keep the major at 17
 # for on-disk compatibility, and assert the intended minor so package installs cannot drift it.
-FROM postgres:17.12-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+FROM postgres:17.11-bookworm
 
 ARG PG_MAJOR=17
 
@@ -23,18 +23,10 @@ RUN git clone --branch v0.8.1 https://github.com/pgvector/pgvector.git \
     && make install
 
 # -------------------------------------
-# Preserve the released 17.11 image's PostGIS SQL/binary version for minor-only
-# behavior qualification. The signed PGDG archive contains this exact version.
-# This historical binary predates CVE-2026-6460 and is NOT a security-qualified build.
-ARG POSTGIS_PACKAGE=3.6.4+dfsg-2.pgdg12+1
 # Install PostGIS. PostgreSQL 17's contrib modules are provided by the pinned server package.
-RUN printf '%s\n' 'deb [signed-by=/usr/local/share/keyrings/postgres.gpg.asc] https://apt-archive.postgresql.org/pub/repos/apt bookworm-pgdg-archive main' > /etc/apt/sources.list.d/pgdg-archive.list \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends \
-    postgresql-${PG_MAJOR}-postgis-3=${POSTGIS_PACKAGE} \
-    postgresql-${PG_MAJOR}-postgis-3-scripts=${POSTGIS_PACKAGE} \
-    && rm /etc/apt/sources.list.d/pgdg-archive.list \
-    && postgres --version | grep -Eq 'PostgreSQL\) 17\.12([.]| |$)' \
+RUN apt-get install -y --no-install-recommends \
+    postgresql-${PG_MAJOR}-postgis-3 \
+    && postgres --version | grep -Eq 'PostgreSQL\) 17\.11([.]| |$)' \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

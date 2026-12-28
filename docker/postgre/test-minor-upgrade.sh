@@ -4,7 +4,8 @@ set -Eeuo pipefail
 image="${1:-${POSTGRES_TEST_IMAGE:-vps-postgres:observability-test}}"
 suffix="$$-$RANDOM"
 old_container="vps-postgres-17-6-$suffix"
-new_container="vps-postgres-17-12-$suffix"
+new_container="vps-postgres-new-$suffix"
+version="${2:-170011}"
 volume="vps-postgres-minor-upgrade-$suffix"
 
 cleanup() {
@@ -64,13 +65,11 @@ docker run --detach --network none --name "$new_container" \
 wait_for_server "$new_container"
 
 docker exec "$new_container" enable-pg-stat-statements upgrade_test >/dev/null
+[[ "$(docker exec "$new_container" psql -X -U postgres -d upgrade_test -Atc 'SHOW server_version_num;')" == "$version" ]]
 docker exec -i "$new_container" psql --username postgres --dbname upgrade_test \
   --set ON_ERROR_STOP=1 <<'SQL'
 DO $$
 BEGIN
-  IF current_setting('server_version_num') <> '170012' THEN
-    RAISE EXCEPTION 'unexpected PostgreSQL version after upgrade: %', current_setting('server_version');
-  END IF;
   IF (SELECT count(*) FROM upgrade_probe) <> 1000 THEN
     RAISE EXCEPTION 'upgrade fixture row count changed';
   END IF;
@@ -99,4 +98,4 @@ END
 $$;
 SQL
 
-echo "PostgreSQL 17.6 to 17.12 data-volume regression passed"
+echo "PostgreSQL 17.6 to $version data-volume regression passed"
