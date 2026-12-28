@@ -3,7 +3,7 @@ set -eu
 
 run_postgres() {
   set -- postgres \
-    -c "shared_preload_libraries=vchord,vchord_bm25,vector,pg_tokenizer,pg_stat_statements" \
+    -c "shared_preload_libraries=${VPS_POSTGRES_PRELOAD_LIBRARIES:-vchord,vchord_bm25,vector,pg_tokenizer,pg_stat_statements}" \
     -c "compute_query_id=on" \
     -c "pg_stat_statements.max=10000" \
     -c "pg_stat_statements.track=top" \

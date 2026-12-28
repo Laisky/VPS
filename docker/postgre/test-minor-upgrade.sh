@@ -4,11 +4,12 @@ set -Eeuo pipefail
 image="${1:-${POSTGRES_TEST_IMAGE:-vps-postgres:observability-test}}"
 suffix="$$-$RANDOM"
 old_container="vps-postgres-17-6-$suffix"
-new_container="vps-postgres-17-11-$suffix"
+new_container="vps-postgres-new-$suffix"
+version="${2:-170011}"
 volume="vps-postgres-minor-upgrade-$suffix"
 
 cleanup() {
-  docker rm -f "$old_container" "$new_container" >/dev/null 2>&1 || true
+  docker rm -fv "$old_container" "$new_container" >/dev/null 2>&1 || true
   docker volume rm "$volume" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -20,7 +21,7 @@ wait_for_server() {
   for _ in $(seq 1 90); do
     if [[ "$require_init_complete" == "false" ]] || \
       docker logs "$container" 2>&1 | grep -q 'PostgreSQL init process complete'; then
-      if docker exec "$container" pg_isready --username postgres --dbname upgrade_test \
+      if docker exec "$container" pg_isready --host localhost --username postgres --dbname upgrade_test \
         >/dev/null 2>&1; then
         return
       fi
@@ -39,14 +40,14 @@ wait_for_server() {
 docker image inspect "$image" >/dev/null
 docker volume create "$volume" >/dev/null
 
-docker run --detach --name "$old_container" \
+docker run --detach --network none --name "$old_container" \
   --env POSTGRES_PASSWORD=minor-upgrade-test \
   --env POSTGRES_DB=upgrade_test \
   --volume "$volume:/var/lib/postgresql/data" \
   postgres:17.6-bookworm >/dev/null
 wait_for_server "$old_container" true
 
-docker exec "$old_container" psql --username postgres --dbname upgrade_test \
+docker exec -i "$old_container" psql --username postgres --dbname upgrade_test \
   --set ON_ERROR_STOP=1 <<'SQL'
 CREATE TABLE upgrade_probe (id bigint PRIMARY KEY, payload text NOT NULL);
 INSERT INTO upgrade_probe
@@ -56,7 +57,7 @@ SQL
 docker stop --time 90 "$old_container" >/dev/null
 docker rm "$old_container" >/dev/null
 
-docker run --detach --name "$new_container" \
+docker run --detach --network none --name "$new_container" \
   --env POSTGRES_PASSWORD=minor-upgrade-test \
   --env POSTGRES_DB=upgrade_test \
   --volume "$volume:/var/lib/postgresql/data" \
@@ -64,13 +65,11 @@ docker run --detach --name "$new_container" \
 wait_for_server "$new_container"
 
 docker exec "$new_container" enable-pg-stat-statements upgrade_test >/dev/null
-docker exec "$new_container" psql --username postgres --dbname upgrade_test \
+[[ "$(docker exec "$new_container" psql -X -U postgres -d upgrade_test -Atc 'SHOW server_version_num;')" == "$version" ]]
+docker exec -i "$new_container" psql --username postgres --dbname upgrade_test \
   --set ON_ERROR_STOP=1 <<'SQL'
 DO $$
 BEGIN
-  IF current_setting('server_version') !~ '^17[.]11([.]|$)' THEN
-    RAISE EXCEPTION 'unexpected PostgreSQL version after upgrade: %', current_setting('server_version');
-  END IF;
   IF (SELECT count(*) FROM upgrade_probe) <> 1000 THEN
     RAISE EXCEPTION 'upgrade fixture row count changed';
   END IF;
@@ -99,4 +98,4 @@ END
 $$;
 SQL
 
-echo "PostgreSQL 17.6 to 17.11 data-volume regression passed"
+echo "PostgreSQL 17.6 to $version data-volume regression passed"
