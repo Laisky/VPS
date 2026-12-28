@@ -38,16 +38,16 @@ database just to validate this change.
 
 ```sh
 chmod +x docker/postgre/*.sh
-POSTGRES_TEST_IMAGE=ppcelery/postgres:17.11-bookworm ./docker/postgre/test-image.sh
+POSTGRES_TEST_IMAGE=vps-postgres:17.12-qualification ./docker/postgre/test-image.sh
 ```
 
 The test builds the image, waits for the real health check, verifies the server settings and bundled
 extensions, creates a fixture query, and proves that `pg_stat_statements` captured buffer activity.
-It then initializes a real 17.6 data volume, writes a checksum fixture, starts 17.11 over that same
+It then initializes a real 17.6 data volume, writes a checksum fixture, starts the candidate over that same
 volume, and verifies the data and statement statistics. Temporary containers and volumes are removed
 automatically.
 
-## Production upgrade from 17.6
+## Historical production upgrade from 17.6 to 17.11 (not a 17.12 release runbook)
 
 1. Verify a current logical and storage-level backup before replacing the container.
 2. Inventory installed extensions and logical decoding slots:
@@ -125,3 +125,66 @@ The original database mount and initialization behavior are preserved. No old
 private-repository files need to be deleted to deploy this change.
 
 The B1 credentials now resolve from canonical component item `postgresql-b1`, with database-specific sections. Old credential items are retained until all consumers migrate.
+
+## 17.12 candidate (compatibility only; do not deploy)
+
+The pinned upstream 17.12 base is a candidate, not the production image. B1 and Dev
+Compose pins deliberately remain at their previously released image. The signed PGDG archive
+supplies the exact historical PostGIS 3.6.4 version; the unpinned current repository
+would otherwise silently introduce 3.7.1. No automatic extension SQL update is permitted.
+
+**Security/release gate:** PostgreSQL 17.12 fixes CVE-2026-6460 in core, but
+the release requires extension binaries using changed tuple-access interfaces to
+be recompiled and, where needed, adapted. Historical PostGIS and precompiled Rust/pgrx
+packages are not qualified as patched merely because their server starts or tests pass.
+The PostgreSQL implementation discussion specifically identifies copied pgrx tuple
+access logic. Verify upstream fixes and rebuild applicable components, or confirm from
+authorized per-database extension/dependency metadata that an unused extension can be
+retired without changing data or behavior. Do not publish or switch the runtime digest
+until this is resolved.
+
+To run the candidate acceptance with disposable fixture data:
+
+    POSTGRES_TEST_IMAGE=vps-postgres:17.12-qualification ./docker/postgre/test-image.sh
+
+The scripts test real SQL (Docker stdin must be attached), a 17.6 core update, the
+released custom 17.11 image, existing extension indexes and rows, SQL-role/ACL restore,
+separate verified physical rollback, and exact candidate extension versions. The PITR fixture verifies a streamed base
+backup, named WAL recovery point, pre-target write retention, post-target exclusion,
+and preserved custom tokenizer state. A
+custom tokenizer is an important exception: a successful ordinary pg_restore
+may not recreate its configuration. The synthetic regression demonstrates the actual
+missing-tokenizer query failure, reconstructs the declared configuration and verifies
+the same token/rank result. Real custom models/dictionaries require explicit
+inventory and configuration/artifact recovery; the test is not a claim that production
+uses them or that an arbitrary model can be recovered. Use full physical backup and
+application-level restore validation for unknown extension state.
+
+Run upgrade-preflight-17-12.sql separately in each authorized database.
+It identifies unbounded bpchar B-tree keys (including expressions, excluding INCLUDE
+and fixed-length char(n)) and GIN indexes for triage, not evidence of corruption.
+Follow the release notes for affected REINDEX and TOAST conditions; don't blindly
+reindex every production table. Preserve required lock/disk budget, and capture
+a fresh verified full physical backup before an upgrade. Inspect extension dependencies,
+backup restore and role separation; avoid raw row/credential access during catalog census.
+
+Before release obtain an immutable fully qualified image digest, exercise every
+extension actively used, test a restore on separate storage, and retain the original
+image + pre-upgrade physical snapshot. Never downgrade a data directory whose
+composite layouts or other schema DDL changed after upgrade. Keep write freeze/replay
+and recovery criteria explicit; rollback to a snapshot does not preserve later writes.
+
+For a future bounded PITR plan, use PostgreSQL full base backups plus continuous
+WAL archival, encrypted private off-host object storage, manifest validation
+and a periodic isolated time-target restore. Keep current per-database logical
+archives as a complementary recovery route. Size retention by measured full backup,
+WAL/day and recovery runtime; do not add extra infrastructure or claim an RPO/RTO
+without measured restore evidence.
+
+References:
+- https://www.postgresql.org/docs/17/release-17-12.html
+- https://www.postgresql.org/support/security/CVE-2026-6460/
+- https://www.postgresql.org/message-id/E1xQQFr-000000003OT-3txh@gemulon.postgresql.org
+- https://wiki.postgresql.org/wiki/Apt/FAQ
+- https://www.postgresql.org/docs/17/continuous-archiving.html
+- https://www.postgresql.org/docs/17/app-pgverifybackup.html
