@@ -56,6 +56,12 @@ jobs:
   bounded-app-metrics-native:
     runs-on: ubuntu-latest
     timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        vm-role: [active, legacy]
+    env:
+      VPS_VM_TEST_ROLE: ${{ matrix.vm-role }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

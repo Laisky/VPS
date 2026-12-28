@@ -1,6 +1,9 @@
 """Bound new native scrape targets without changing existing collectors."""
 from pathlib import Path
 import re
+import os
+import runpy
+from unittest.mock import patch
 import unittest
 
 import yaml
@@ -66,3 +69,25 @@ class ExistingMetricsTests(unittest.TestCase):
         for name, target in [("otel-gateway", "gateway:8888"), ("victoria-metrics", "victoria-metrics:8428"), ("victoria-logs", "victoria-logs:9428"), ("victoria-traces", "victoria-traces:10428")]:
             self.assertEqual(self.jobs[name], {"job_name": name, "static_configs": [{"targets": [target]}]})
         self.assertEqual(self.jobs["go-fluentd-b1"], {"job_name": "go-fluentd-b1", "scrape_interval": "30s", "scrape_timeout": "5s", "static_configs": [{"targets": ["100.122.41.16:18088"]}], "metric_relabel_configs": [{"source_labels": ["__name__"], "regex": "gofluentd_logging_(pending_upper_bound|recovery_ready|filesystem_available_bytes|filesystem_free_inodes|admission_rejected_total|codec_admission_rejected_total|scan_budget_rejected_total|shared_budget_rejected_total)", "action": "keep"}]})
+
+
+class NativeMetricsImageContract(unittest.TestCase):
+    def test_default_native_image_is_exact_active_compose_image(self):
+        with patch.dict(os.environ, {"VPS_VM_TEST_ROLE": "active"}):
+            native = runpy.run_path(str(ROOT / "tests/native/test_bounded_app_metrics.py"))
+        compose = yaml.safe_load((ROOT / "compose/home.yml").read_text())
+        self.assertEqual(native["IMAGE"], compose["services"]["observability-victoria-metrics"]["image"])
+
+    def test_hosted_runs_active_and_legacy_roles(self):
+        workflow = yaml.safe_load((ROOT / ".github/workflows/compose-compatibility.yml").read_text())
+        job = workflow["jobs"]["bounded-app-metrics-native"]
+        self.assertEqual(set(job["strategy"]["matrix"]["vm-role"]), {"active", "legacy"})
+        self.assertEqual(job["env"]["VPS_VM_TEST_ROLE"], "${{ matrix.vm-role }}")
+
+    def test_legacy_role_stays_explicit_and_unknown_role_fails_closed(self):
+        with patch.dict(os.environ, {"VPS_VM_TEST_ROLE": "legacy"}):
+            native = runpy.run_path(str(ROOT / "tests/native/test_bounded_app_metrics.py"))
+        self.assertEqual(native["IMAGE"], "victoriametrics/victoria-metrics:v1.132.0@sha256:6bf82afbd51dcdadf5f908d80e38c78be01232aa94f945ce93fae99daa84d0d9")
+        with patch.dict(os.environ, {"VPS_VM_TEST_ROLE": "unknown"}):
+            with self.assertRaisesRegex(ValueError, "Unknown VictoriaMetrics test role"):
+                runpy.run_path(str(ROOT / "tests/native/test_bounded_app_metrics.py"))
