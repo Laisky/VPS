@@ -20,7 +20,7 @@ class GraphQLB1EnvContract(unittest.TestCase):
     def test_refs_and_runtime_paths(self):
         known = env_rows("configs/b1/graphql/credentials.env")
         native = env_rows("configs/b1/graphql/runtime.env")
-        self.assertEqual(len(native), 155)
+        self.assertEqual(len(native), 158)
         self.assertTrue(all(k.startswith("LAISKY_BLOG_GRAPHQL_") for k in native))
         self.assertTrue(all(re.fullmatch(r"op://configs/[A-Za-z0-9_/-]+", v) for v in known.values()))
         linked = {}
@@ -32,6 +32,15 @@ class GraphQLB1EnvContract(unittest.TestCase):
                 self.assertRegex(value, r"^(?:true|false|-?[0-9]+(?:\.[0-9]+)?|[A-Za-z][A-Za-z0-9_-]{0,40})$")
                 self.assertNotRegex(key, r"(?i)(?:SECRET|PASSW|__KEY|__TOKEN|__WALLET)")
         self.assertEqual(set(linked), set(known))
+        # The scoped journal's values must never be literals or a caller
+        # selected identity. Keep the three protected fields separate.
+        journal = "GRAPHQL_SETTINGS__TELEGRAM__ALERT_JOURNAL__"
+        for suffix in ("ALERT_ID", "OWNER_UID", "READER_KEY_HASH"):
+            key = "VPS_OP_" + journal + suffix
+            self.assertIn(key, known)
+            self.assertEqual(linked[key], "LAISKY_BLOG_" + journal + suffix)
+        self.assertEqual(len({known["VPS_OP_" + journal + suffix]
+                              for suffix in ("ALERT_ID", "OWNER_UID", "READER_KEY_HASH")}), 3)
         manifest = (ROOT / "configs/b1/env-files.txt").read_text().splitlines()
         self.assertEqual(manifest.count("configs/b1/graphql/credentials.env"), 1)
         model = yaml.safe_load((ROOT / "compose/b1.yml").read_text())
