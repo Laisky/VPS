@@ -18,12 +18,12 @@ REQUIRED = "configs/home/ramjet-python/runtime.env"
 PREFIX = "RAMJET_PYTHON_"
 CONFIG = "configs/home/ramjet-python/settings.json"
 EXPECTED_KEYS = {
-    "AWS_ACCESS_KEY", "AWS_SECRET_KEY", "MONGO_ADMIN_PASSWD", "MONGO_PASSWD",
+    "AWS_ACCESS_KEY", "AWS_SECRET_KEY",
     "OPENAI_TOKEN", "S3_SECRET", "SECRET_KEY", "TENCENT_CLOUD_SECRET_KEY",
     "TWITTER_ACCESS_TOKEN", "TWITTER_ACCESS_TOKEN_SECRET", "TWITTER_BEARER_TOKEN",
     "TWITTER_CLIENT_SECRET", "TWITTER_CONSUMER_SECRET", "AZURE_SPEECH_KEY",
-    "S3_KEY", "MONGO_HOST", "MONGO_PORT", "MONGO_DB", "MONGO_USER",
-    "MONGO_ADMIN_USER", "AKORD_APIKEYS", "TENCENT_CLOUD_SECRET_ID",
+    "S3_KEY",
+    "AKORD_APIKEYS", "TENCENT_CLOUD_SECRET_ID",
     "TENCENT_CLOUD_UID", "TENCENT_CLOUD_SIGNATURE", "TWITTER_CONSUMER_KEY",
     "TWITTER_CLIENT_ID",
 }
@@ -71,10 +71,17 @@ class HomePythonRamjetTests(unittest.TestCase):
             name = "RAMJET_SETTINGS_JSON" if key == "SETTINGS_JSON" else "RAMJET_VALUE_" + key
             self.assertTrue(required[name].startswith(chr(36) + "{VPS_RESOLVED_" + PREFIX + key + ":?"))
 
+    def test_gptchat_deployment_has_no_mongo_credentials(self):
+        service = yaml.safe_load((ROOT / "compose/home.yml").read_text())["services"][SERVICE]
+        self.assertEqual(service["command"], "python -m ramjet -t gptchat --debug")
+        self.assertFalse(any("MONGO_" in key for key in read_env(ROOT / REFS)))
+        self.assertFalse(any("MONGO_" in key for key in read_env(ROOT / REQUIRED)))
+        self.assertFalse(any("MONGO_" in key for key in json.loads((ROOT / CONFIG).read_text())))
+
     def test_missing_metadata_or_opaque_settings_never_executes(self):
         script = ROOT / "scripts/vault-compose-env.py"
         env = {k:v for k,v in os.environ.items() if not k.startswith(("VPS_OP_","VPS_RESOLVED_"))}
-        for key in ("VPS_OP_RAMJET_PYTHON_MONGO_USER", "VPS_OP_RAMJET_PYTHON_SETTINGS_JSON"):
+        for key in ("VPS_OP_RAMJET_PYTHON_OPENAI_TOKEN", "VPS_OP_RAMJET_PYTHON_SETTINGS_JSON"):
             result = subprocess.run([sys.executable, str(script), sys.executable, "-c", "print('EXECUTED')"],
                                     env={**env,key:"PRIVATE_SYNTHETIC_MARKER"}, capture_output=True, text=True)
             self.assertNotEqual(result.returncode,0)
@@ -97,7 +104,6 @@ class HomePythonRamjetTests(unittest.TestCase):
             if isinstance(v,list):return [resolve(w) for w in v]
             return v
         resolved = resolve(template)
-        values["MONGO_PORT"] = "27017"
         values["AKORD_APIKEYS"] = '["a","b"]'
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("VPS_OP_", "VPS_RESOLVED_"))}
