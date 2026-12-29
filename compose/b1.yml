@@ -1,6 +1,6 @@
 services:
   accounting:
-    image: ghcr.io/laisky/accounting@sha256:f2d4711732cc6aefd735f459989444b0410d0a84559c946cb1930864617adffd
+    image: ghcr.io/laisky/accounting@sha256:5a36bbadf1835d311adb1e72adbf1ab367f71a9a501f8df88b9177b2ac2106e3
     restart: unless-stopped
     init: true
     stop_grace_period: 30s
@@ -15,6 +15,8 @@ services:
       - 127.0.0.1:18084:8080
     environment:
       ACCOUNTING_ADDR: ":8080"
+      # Host-mode Nginx reaches the loopback publish through the verified B1 bridge gateway.
+      ACCOUNTING_TRUSTED_PROXIES: 172.19.0.1
       ACCOUNTING_WEB_DIST_DIR: /app/web/dist
       ACCOUNTING_PERSISTENCE_DRIVER: postgres
       ACCOUNTING_DATABASE_URL: ${VPS_RESOLVED_ACCOUNTING_DATABASE_URL:?Resolve dedicated Accounting database}

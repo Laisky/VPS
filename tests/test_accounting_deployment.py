@@ -104,6 +104,7 @@ class AccountingReleaseTests(unittest.TestCase):
         self.assertNotIn("networks", service)
         self.assertRegex(service["image"], r"^ghcr\.io/laisky/accounting@sha256:[0-9a-f]{64}$")
         env = service["environment"]
+        self.assertEqual(env["ACCOUNTING_TRUSTED_PROXIES"], "172.19.0.1")
         self.assertEqual(env["ACCOUNTING_PERSISTENCE_DRIVER"], "postgres")
         self.assertEqual(env["ACCOUNTING_AUTH_EXTERNAL_SSO_CLIENT_ID"], "accounting")
         self.assertEqual(env["ACCOUNTING_AUTH_EXTERNAL_SSO_CALLBACK_URL"],

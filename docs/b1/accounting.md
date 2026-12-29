@@ -60,7 +60,7 @@ port/network checks:
 The exact immutable image and role must be verified. Confirm loopback
 `http://127.0.0.1:18084/readyz` has `database: ok`, SPA and static assets serve,
 and unauthenticated data routes deny. Do not test with real financial records.
-The standard B1 project uses the existing default network for the dedicated PostgreSQL service and trusted edge. Target only Accounting during initial deployment; do not recreate unrelated containers.
+The standard B1 project uses the existing default network for the dedicated PostgreSQL service and trusted edge. Trust only the verified host-side bridge gateway (172.19.0.1) for forwarded client identity; host-mode Nginx overwrites that header and the app remains loopback-published. Target only Accounting during initial deployment; do not recreate unrelated containers.
 
 Only after the isolated service is healthy, validate **the actual running Nginx**
 configuration and reload the existing container (no recreation). Test the apex
