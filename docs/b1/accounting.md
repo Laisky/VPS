@@ -17,7 +17,7 @@ diagnostics. The service is part of the standard B1 Compose project and host cre
    verify connection isolation without reading unrelated databases. Do not
    reinitialize the cluster. Check any existing Accounting data for migration
    before first startup; never silently replace an existing database.
-3. Put database name, username and password in the **existing** b1-postgre
+3. Put database name, username and password in the **existing** postgresql-b1
    resource item, under its Accounting section; the app encryption key belongs
    only in the separate `vps-b1-accounting` resource. The checked-in env file
    contains references, not values. Verify nonempty exact references with the

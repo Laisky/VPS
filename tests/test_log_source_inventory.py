@@ -13,7 +13,7 @@ class LogInventoryTest(unittest.TestCase):
         inventory = json.loads((ROOT / 'tests/log_source_inventory.json').read_text())
         files = {str(p.relative_to(ROOT)) for p in (ROOT/"compose").glob("*.yml")}
         self.assertEqual(files, set(inventory), 'review new or removed host manifests')
-        allowed = {'needs_classification', 'configured_graphql', 'proposed_ramjet', 'oneapi_route_review', 'configured_ingress', 'ingress_relay'}
+        allowed = {'needs_classification', 'configured_graphql', 'configured_accounting', 'proposed_ramjet', 'oneapi_route_review', 'configured_ingress', 'ingress_relay'}
         for name, sources in inventory.items():
             with self.subTest(manifest=name):
                 services = yaml.safe_load((ROOT / name).read_text())['services']

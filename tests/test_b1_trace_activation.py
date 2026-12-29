@@ -28,15 +28,22 @@ class TestB1TraceActivation(unittest.TestCase):
         models = json.loads(p.stdout)["services"]
         enabled = {name for name, spec in models.items()
                    if spec.get("environment", {}).get("APP_TRACE_OTLP_ENABLED") == "true"}
-        self.assertEqual(enabled, {"graphql", "go-ramjet"})
+        self.assertEqual(enabled, {"graphql", "go-ramjet", "accounting"})
         for name in enabled:
             spec = models[name]
             values = spec["environment"]
             self.assertEqual(values["APP_LOG_OTLP_ENDPOINT"], "http://observability-edge:4319")
-            self.assertEqual(values["APP_LOG_OTLP_TOKEN_FILE"], "/run/observability/edge-token")
+            if name == "accounting":
+                self.assertEqual(values["APP_LOG_OTLP_TOKEN"], "synthetic-fixture")
+                self.assertNotIn("APP_LOG_OTLP_TOKEN_FILE", values)
+                self.assertEqual(values["ACCOUNTING_OTEL_METRICS_ENABLED"], "false")
+            else:
+                self.assertEqual(values["APP_LOG_OTLP_TOKEN_FILE"], "/run/observability/edge-token")
             self.assertEqual(values["APP_LOG_OTLP_ALLOW_PRIVATE_HTTP"], "true")
             self.assertEqual(values["APP_LOG_OTLP_HOST"], "b1")
             self.assertEqual(values["APP_LOG_OTLP_ENV"], "production")
+            if name == "accounting":
+                continue
             mounts = [m for m in spec["volumes"] if m["target"] == "/run/observability/edge-token"]
             self.assertEqual(len(mounts), 1)
             self.assertTrue(mounts[0]["read_only"])
