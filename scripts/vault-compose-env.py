@@ -113,6 +113,11 @@ def compose_accounting_database_url(env):
     name, user, password = (env.pop(prefix + key) for key in required)
     if name != "accounting" or user != "accounting":
         raise ValueError("Accounting must use its dedicated database role")
+    pin = Path(__file__).resolve().parents[1] / "configs/b1/sso/issuer-public-key.pem"
+    public_key = pin.read_text(encoding="ascii")
+    if not public_key.startswith("-----BEGIN PUBLIC KEY-----\n") or "PRIVATE KEY" in public_key:
+        raise ValueError("invalid Accounting issuer public key")
+    env[RESOLVED + "ACCOUNTING_SSO_PUBLIC_KEY_PEM"] = public_key
     env[RESOLVED + "ACCOUNTING_DATABASE_URL"] = (
         f"postgres://{quote(user, safe='')}:{quote(password, safe='')}"
         f"@postgre:5432/{quote(name, safe='')}?sslmode=disable"

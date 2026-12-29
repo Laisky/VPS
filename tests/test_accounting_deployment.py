@@ -19,7 +19,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 RESOLVER = ROOT / "scripts/vault-compose-env.py"
-OVERLAY = ROOT / "compose/overlays/b1/accounting.yml"
+COMPOSE = ROOT / "compose/b1.yml"
 NGINX = ROOT / "configs/b1/nginx/accounting.conf"
 
 
@@ -39,7 +39,7 @@ class AccountingReleaseTests(unittest.TestCase):
                                  "import json,os;print(json.dumps({k:v for k,v in os.environ.items() if k.startswith('VPS_RESOLVED_ACCOUNTING')}))"],
                                 env=self.fixture_env(), capture_output=True, text=True, check=True)
         resolved = json.loads(result.stdout)
-        self.assertEqual(set(resolved), {"VPS_RESOLVED_ACCOUNTING_DATABASE_URL", "VPS_RESOLVED_ACCOUNTING_SECRET_KEY"})
+        self.assertEqual(set(resolved), {"VPS_RESOLVED_ACCOUNTING_DATABASE_URL", "VPS_RESOLVED_ACCOUNTING_SECRET_KEY", "VPS_RESOLVED_ACCOUNTING_SSO_PUBLIC_KEY_PEM"})
         url = urlparse(resolved["VPS_RESOLVED_ACCOUNTING_DATABASE_URL"])
         self.assertEqual((url.scheme, url.hostname, url.port, url.username, url.path),
                          ("postgres", "postgre", 5432, "accounting", "/accounting"))
@@ -93,14 +93,16 @@ class AccountingReleaseTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "")
 
-    def test_isolated_service_and_private_ingress(self):
-        model = yaml.safe_load(OVERLAY.read_text())
-        self.assertEqual(set(model["services"]), {"accounting"})
+    def test_canonical_service_and_private_ingress(self):
+        model = yaml.safe_load(COMPOSE.read_text())
+        self.assertIn("postgre", model["services"])
+        self.assertIn("accounting", model["services"])
         service = model["services"]["accounting"]
         self.assertEqual(service["ports"], ["127.0.0.1:18084:8080"])
         self.assertTrue(service["read_only"])
         self.assertEqual(service["cap_drop"], ["ALL"])
-        self.assertEqual(model["networks"]["b1"], {"external": True, "name": "vps_default"})
+        self.assertNotIn("networks", service)
+        self.assertRegex(service["image"], r"^ghcr\.io/laisky/accounting@sha256:[0-9a-f]{64}$")
         env = service["environment"]
         self.assertEqual(env["ACCOUNTING_PERSISTENCE_DRIVER"], "postgres")
         self.assertEqual(env["ACCOUNTING_AUTH_EXTERNAL_SSO_CLIENT_ID"], "accounting")
@@ -109,8 +111,12 @@ class AccountingReleaseTests(unittest.TestCase):
         self.assertEqual(env["ACCOUNTING_AUTH_SESSION_COOKIE_SECURE"], "true")
         self.assertEqual(env["ACCOUNTING_AUTH_EMAIL_REGISTER_ENABLED"], "false")
         self.assertEqual(env["ACCOUNTING_AUTH_EMAIL_LOGIN_ENABLED"], "false")
-        self.assertNotIn("accounting", yaml.safe_load((ROOT / "compose/b1.yml").read_text())["services"])
-        self.assertNotIn("accounting", (ROOT / "configs/b1/env-files.txt").read_text())
+        self.assertIn("configs/b1/accounting/credentials.env", (ROOT / "configs/b1/env-files.txt").read_text())
+        self.assertIn("configs/b1/observability/edge-server.env", (ROOT / "configs/b1/env-files.txt").read_text())
+        self.assertNotIn("accounting", (ROOT / "configs/home/env-files.txt").read_text())
+        self.assertEqual(env["APP_LOG_OTLP_ENDPOINT"], "http://observability-edge:4319")
+        self.assertEqual(env["APP_LOG_OTLP_TOKEN"], "${VPS_RESOLVED_GO_FLUENTD_OTLP_TOKEN:?Resolve canonical B1 observability edge token}")
+        self.assertEqual(env["APP_TRACE_OTLP_ENABLED"], "true")
         refs = (ROOT / "configs/b1/accounting/credentials.env").read_text()
         self.assertEqual(len(re.findall(r"(?m)^VPS_OP_.*=op://configs/", refs)), 4)
         text = NGINX.read_text()
@@ -124,21 +130,33 @@ class AccountingReleaseTests(unittest.TestCase):
         self.assertNotIn("Access-Control-Allow-Origin", text)
 
     @unittest.skipUnless(shutil.which("docker"), "Docker Compose unavailable")
-    def test_native_compose_only_one_service(self):
+    def test_native_compose_targeted_service(self):
         env = self.fixture_env()
-        env.update(ACCOUNTING_IMAGE="ghcr.io/laisky/accounting@sha256:" + "a" * 64,
-                   ACCOUNTING_SSO_PUBLIC_KEY_PEM="synthetic-public-key")
-        result = subprocess.run([sys.executable, str(RESOLVER), "docker", "compose", "-p",
-                                 "vps-accounting", "--project-directory", str(ROOT), "-f", str(OVERLAY),
-                                 "config", "--format", "json"],
-                                env=env, capture_output=True, text=True, timeout=30)
-        self.assertEqual(result.returncode, 0)
-        model = json.loads(result.stdout)
-        self.assertEqual(set(model["services"]), {"accounting"})
-        self.assertEqual(model["services"]["accounting"]["ports"][0]["host_ip"], "127.0.0.1")
-        actual = model["services"]["accounting"]["environment"]["ACCOUNTING_DATABASE_URL"]
-        self.assertEqual(unquote(urlparse(actual).password), env["VPS_OP_ACCOUNTING_DB_PASSWORD"])
-        self.assertNotIn("VPS_OP_ACCOUNTING_DB_PASSWORD", result.stdout)
+        env["VPS_OP_GO_FLUENTD_OTLP_TOKEN"] = "synthetic-canonical-edge-token"
+        model = yaml.safe_load(COMPOSE.read_text())
+        # Use exactly the canonical targeted service; unrelated required credentials
+        # are supplied by the existing host manifest in normal B1 deployment.
+        with tempfile.TemporaryDirectory() as td:
+            selected = Path(td) / "compose.json"
+            selected.write_text(json.dumps({"services":{"accounting":model["services"]["accounting"]}}))
+            result = subprocess.run([sys.executable, str(RESOLVER), "docker", "compose", "-p",
+                                     "vps", "--project-directory", str(ROOT), "-f", str(selected),
+                                     "config", "--format", "json", "accounting"],
+                                    env=env, capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            service = json.loads(result.stdout)["services"]["accounting"]
+            self.assertEqual(service["ports"][0]["host_ip"], "127.0.0.1")
+            self.assertEqual(unquote(urlparse(service["environment"]["ACCOUNTING_DATABASE_URL"]).password),
+                             env["VPS_OP_ACCOUNTING_DB_PASSWORD"])
+            self.assertEqual(service["environment"]["APP_LOG_OTLP_TOKEN"],
+                             env["VPS_OP_GO_FLUENTD_OTLP_TOKEN"])
+            self.assertEqual(service["environment"]["ACCOUNTING_AUTH_EXTERNAL_SSO_PUBLIC_KEY_PEM"],
+                             (ROOT / "configs/b1/sso/issuer-public-key.pem").read_text())
+            self.assertNotIn("VPS_OP_ACCOUNTING_DB_PASSWORD", result.stdout)
+            # A direct invocation without resolved credentials cannot launch it.
+            direct = subprocess.run(["docker","compose","-p","vps","-f",str(selected),"config","--quiet"],
+                                    env=env, capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(direct.returncode, 0)
 
     @unittest.skipUnless(shutil.which("nginx") and shutil.which("openssl"), "Native Nginx unavailable")
     def test_native_ingress_routing_and_confidential_callback(self):
@@ -248,19 +266,12 @@ class AccountingReleaseTests(unittest.TestCase):
         result = subprocess.run(["openssl", "pkey", "-pubin", "-in", str(pin), "-text", "-noout"],
                                 capture_output=True, check=True)
         self.assertIn(b"ED25519 Public-Key", result.stdout)
-        self.assertIn("configs/b1/sso/issuer-public-key.pem", (ROOT / "scripts/vps-accounting").read_text())
+        self.assertIn("configs/b1/sso/issuer-public-key.pem", RESOLVER.read_text())
 
-    def test_launcher_rejects_floating_image_and_unsafe_commands(self):
-        env = dict(os.environ, ACCOUNTING_IMAGE="ghcr.io/laisky/accounting:latest")
-        result = subprocess.run([str(ROOT / "scripts/vps-accounting"), "config", "--quiet"],
-                                env=env, capture_output=True, text=True)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("immutable", result.stderr)
-        env["ACCOUNTING_IMAGE"] = "ghcr.io/laisky/accounting@sha256:" + "a" * 64
-        result = subprocess.run([str(ROOT / "scripts/vps-accounting"), "config"],
-                                env=env, capture_output=True, text=True)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Unsupported", result.stderr)
+    def test_canonical_launcher_only(self):
+        self.assertFalse((ROOT / "scripts/vps-accounting").exists())
+        self.assertFalse((ROOT / "compose/overlays/b1/accounting.yml").exists())
+        self.assertIn("compose/$host.yml", (ROOT / "scripts/vps-compose").read_text())
 
 
 if __name__ == "__main__":

@@ -1,9 +1,8 @@
-# Accounting: isolated first release on B1
+# Accounting: canonical first release on B1
 
 Accounting is a private financial-record application. The public HTTPS host serves
 the authentication shell and authenticated application, never the raw database or
-diagnostics. This change intentionally does not enable a service in the default
-B1 project or resolve new secrets during unrelated deployments.
+diagnostics. The service is part of the standard B1 Compose project and host credential manifest. Provision only the dedicated references before merging/synchronizing the source.
 
 ## Prerequisites (verify in order)
 
@@ -52,18 +51,16 @@ From current canonical VPS source on B1, after all prerequisites and endpoint
 port/network checks:
 
 ```sh
-export ACCOUNTING_IMAGE='ghcr.io/laisky/accounting@sha256:<verified digest>'
-./scripts/vps-accounting config --quiet
-./scripts/vps-accounting pull accounting
-./scripts/vps-accounting up -d --no-deps accounting
-./scripts/vps-accounting ps
+./scripts/vps-compose b1 config --quiet
+./scripts/vps-compose b1 pull accounting
+./scripts/vps-compose b1 up -d --no-deps accounting
+./scripts/vps-compose b1 ps accounting
 ```
 
 The exact immutable image and role must be verified. Confirm loopback
 `http://127.0.0.1:18084/readyz` has `database: ok`, SPA and static assets serve,
 and unauthenticated data routes deny. Do not test with real financial records.
-The standalone `vps-accounting` project uses the existing `vps_default` network
-only for the dedicated PostgreSQL service; it must never remove other containers.
+The standard B1 project uses the existing default network for the dedicated PostgreSQL service and trusted edge. Target only Accounting during initial deployment; do not recreate unrelated containers.
 
 Only after the isolated service is healthy, validate **the actual running Nginx**
 configuration and reload the existing container (no recreation). Test the apex
@@ -74,15 +71,10 @@ Never log the authorization code, cookie or finance data. Do not publish the
 Accounting card on the apex until its route and registered SSO are accepted.
 
 In case of failure, restore pre-release ingress immediately, reload Nginx and verify
-the old sibling behavior, then stop only the Accounting service with the isolated
-launcher. Preserve the database and encryption key for diagnosis. Do not roll back
+the old sibling behavior, then stop only Accounting with `scripts/vps-compose b1 stop accounting`. Preserve the database and encryption key for diagnosis. Do not roll back
 the shared database cluster or delete any user data.
 
 ## Observability
 
-The app exposes health, readiness and Prometheus metrics on its private loopback
-address. Public Nginx rejects metrics/pprof. Logging is bounded, native request
-logging uses sanitized SSO paths; Nginx never logs callback query strings. The
-authenticated OTLP bridge requires separate end-to-end qualification; initial
-boot does not claim central traces are collected. Do not enable the existing edge
-gateway by weakening authentication or putting a bearer in public config.
+The app exposes health and readiness on its private loopback address. Public Nginx rejects metrics/pprof. Native logs, RED and domain metrics, and traces use the authenticated B1 OTLP edge once (no duplicate Prometheus scrape). Logging is bounded, native request
+logging uses sanitized SSO paths; Nginx never logs callback query strings. The existing authenticated B1 observations edge is the sole telemetry push destination. Its canonical 1Password reference is reused, not duplicated. Validate actual private log/metric/trace receipt with synthetic markers only; never export financial data, cookies, raw URLs or arbitrary identifiers.
