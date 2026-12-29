@@ -1,0 +1,9 @@
+{
+  "host": "postgre",
+  "port": 5432,
+  "user": {"$ref": "SECRET_USER"},
+  "password": {"$ref": "SECRET_PASSWORD"},
+  "database": "accounting",
+  "backup_file_prefix": "backup/postgre/prod/accounting/",
+  "backup_encryption_password": {"$ref": "SECRET_ARCHIVE_PASSPHRASE"}
+}
