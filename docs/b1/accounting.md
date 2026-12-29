@@ -35,7 +35,11 @@ B1 project or resolve new secrets during unrelated deployments.
    registered authorization code + S256 PKCE and local signature validation.
    Email/password login and registration are disabled in production; only trusted
    SSO identities are auto-provisioned. Verify TLS and DNS without touching other
-   domains. Supply the verified public key as `ACCOUNTING_SSO_PUBLIC_KEY_PEM`.
+   domains. The verified public Ed25519 key is pinned centrally at
+   `configs/b1/sso/issuer-public-key.pem`; the launcher reads it directly, not
+   an extra credential. Issuer rotation must update this public pin in a normal
+   source review before changing signing authority; mismatched signatures fail
+   closed. No automatic trust fallback.
 5. Add an encrypted Accounting backup/restore acceptance to existing operator
    database backup scheduling and private MinIO storage before taking real financial
    data. Exercise an isolated restore with synthetic records and explicitly
@@ -49,7 +53,6 @@ port/network checks:
 
 ```sh
 export ACCOUNTING_IMAGE='ghcr.io/laisky/accounting@sha256:<verified digest>'
-# Set ACCOUNTING_SSO_PUBLIC_KEY_PEM from the verified issuer public key.
 ./scripts/vps-accounting config --quiet
 ./scripts/vps-accounting pull accounting
 ./scripts/vps-accounting up -d --no-deps accounting

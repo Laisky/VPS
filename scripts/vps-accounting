@@ -4,12 +4,17 @@ set -euo pipefail
 root="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 cd "$root"
 if [[ $# -eq 0 ]]; then
-    echo "Usage: ACCOUNTING_IMAGE=ghcr.io/laisky/accounting@sha256:<digest> ACCOUNTING_SSO_PUBLIC_KEY_PEM=... scripts/vps-accounting {config|pull|up|ps|stop}" >&2
+    echo "Usage: ACCOUNTING_IMAGE=ghcr.io/laisky/accounting@sha256:<digest> scripts/vps-accounting {config|pull|up|ps|stop}" >&2
     exit 2
 fi
 if [[ ! "${ACCOUNTING_IMAGE:-}" =~ ^ghcr\.io/laisky/accounting@sha256:[0-9a-f]{64}$ ]]; then
     echo "Set the qualified immutable Accounting image digest" >&2
     exit 2
+fi
+# Load the canonical public issuer pin. Keep rotation an explicit source update.
+export ACCOUNTING_SSO_PUBLIC_KEY_PEM="$(cat ./configs/b1/sso/issuer-public-key.pem)"
+if ! printf '%s\n' "$ACCOUNTING_SSO_PUBLIC_KEY_PEM" | openssl pkey -pubin -text -noout 2>/dev/null | grep -q "ED25519 Public-Key"; then
+    echo "Invalid SSO issuer public key" >&2; exit 2
 fi
 # Never print resolved env/config. Only the dedicated service lifecycle is allowed.
 case "$*" in

@@ -240,6 +240,16 @@ class AccountingReleaseTests(unittest.TestCase):
             backend.shutdown()
             backend.server_close()
 
+    @unittest.skipUnless(shutil.which("openssl"), "OpenSSL unavailable")
+    def test_canonical_issuer_public_key(self):
+        pin = ROOT / "configs/b1/sso/issuer-public-key.pem"
+        self.assertTrue(pin.read_text().startswith("-----BEGIN PUBLIC KEY-----"))
+        self.assertNotIn("PRIVATE KEY", pin.read_text())
+        result = subprocess.run(["openssl", "pkey", "-pubin", "-in", str(pin), "-text", "-noout"],
+                                capture_output=True, check=True)
+        self.assertIn(b"ED25519 Public-Key", result.stdout)
+        self.assertIn("configs/b1/sso/issuer-public-key.pem", (ROOT / "scripts/vps-accounting").read_text())
+
     def test_launcher_rejects_floating_image_and_unsafe_commands(self):
         env = dict(os.environ, ACCOUNTING_IMAGE="ghcr.io/laisky/accounting:latest")
         result = subprocess.run([str(ROOT / "scripts/vps-accounting"), "config", "--quiet"],
