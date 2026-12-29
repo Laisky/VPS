@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import os
+import posixpath
 import re
 import sys
 from urllib.parse import quote
@@ -48,11 +49,31 @@ def load_settings_template(env, prefix, relative_path):
     return resolve(document)
 
 
+def append_accounting_backup(document, env):
+    """B1-only typed addition; Home retains its exact common backup settings."""
+    prefix = RESOLVED + "RAMJET_GO_ACCOUNTING_BACKUP_"
+    if not any(key.startswith(prefix) for key in env):
+        return
+    backup = load_settings_template(env, prefix, "configs/b1/accounting/backup.json")
+    if (backup["user"] != "accounting_backup" or not backup["password"]
+            or len(backup["backup_encryption_password"]) < 32
+            or backup["password"] == backup["backup_encryption_password"]):
+        raise ValueError("invalid Accounting backup configuration")
+    postgres = document["tasks"]["postgres"]
+    for existing in postgres["dbs"] + postgres["encrypted_dbs"]:
+        if (existing["database"] == backup["database"]
+                or posixpath.normpath(existing["backup_file_prefix"].lstrip("/"))
+                == posixpath.normpath(backup["backup_file_prefix"].lstrip("/"))):
+            raise ValueError("duplicate Accounting backup destination")
+    postgres["encrypted_dbs"].append(backup)
+
+
 def compose_ramjet_json(env):
     prefix = RESOLVED + "RAMJET_GO_"
     if not any(key.startswith(prefix) for key in env):
         return
     document = load_settings_template(env, prefix, "configs/common/go-ramjet/settings.json")
+    append_accounting_backup(document, env)
     outputs = {}
     for key, value in document.items():
         if not re.fullmatch(r"[a-z][a-z0-9_]*", key):
