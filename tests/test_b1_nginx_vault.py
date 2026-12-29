@@ -12,7 +12,7 @@ class B1NginxVaultTests(unittest.TestCase):
     def test_frozen_actual_live_routes(self):
         expected = json.loads((ROOT / "tests/fixtures/b1-nginx-live-route-digests.json").read_text())
         format_name = "00-ingress-observability-format.conf"
-        self.assertEqual({x.name for x in (ROOT / "configs/b1/nginx").glob("*.conf")}, set(expected) | {format_name})
+        self.assertEqual({x.name for x in (ROOT / "configs/b1/nginx").glob("*.conf")}, set(expected) | {format_name, "landing.conf"})
         fmt = (ROOT / "configs/b1/nginx" / format_name).read_text()
         self.assertNotRegex(fmt, r"(?m)^\s*(server|location|proxy_pass|listen|auth_basic)\b")
         include = "include /etc/nginx/ingress-observability/*.conf;"
@@ -43,6 +43,14 @@ class B1NginxVaultTests(unittest.TestCase):
                 elif line.strip().startswith("access_log ") and line.strip() != "access_log off;":
                     self.assertLess(index + 1, len(lines), name)
                     self.assertEqual(lines[index + 1].strip(), include, name)
+            if name == "blog.conf":
+                # The two wildcard listeners intentionally relinquish the
+                # exact apex. Restore precisely those lines for old-route
+                # parity; all other historical behavior remains frozen.
+                self.assertEqual(sum(line.strip() == "server_name *.laisky.com;" for line in lines), 2)
+                self.assertFalse(any(line.strip() == "server_name *.laisky.com laisky.com;" for line in lines))
+                lines = [line.replace("server_name *.laisky.com;", "server_name *.laisky.com laisky.com;")
+                         if line.strip() == "server_name *.laisky.com;" else line for line in lines]
             meaningful = "\n".join(line for line in lines if line.strip() not in {include, diagnostic_include}) + "\n"
             self.assertEqual(hashlib.sha256(meaningful.encode()).hexdigest(), digest, name)
 

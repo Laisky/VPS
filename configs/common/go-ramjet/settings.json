@@ -685,6 +685,17 @@
           "$ref": "META_WEB_SITES_1_OG_IMAGE"
         },
         "theme_color": "#fdfbf6"
+      },
+      {
+        "id": "landing",
+        "hosts": [
+          "laisky.com"
+        ],
+        "theme": "landing",
+        "title": "Laisky | Matrix Universe",
+        "favicon": "/landing-icon.png",
+        "description": "Meet Laisky and explore my writing, projects, tools, and infrastructure.",
+        "theme_color": "#111820"
       }
     ],
     "pieverse_alert": {
