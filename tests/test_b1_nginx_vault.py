@@ -12,7 +12,7 @@ class B1NginxVaultTests(unittest.TestCase):
     def test_frozen_actual_live_routes(self):
         expected = json.loads((ROOT / "tests/fixtures/b1-nginx-live-route-digests.json").read_text())
         format_name = "00-ingress-observability-format.conf"
-        self.assertEqual({x.name for x in (ROOT / "configs/b1/nginx").glob("*.conf")}, set(expected) | {format_name, "landing.conf"})
+        self.assertEqual({x.name for x in (ROOT / "configs/b1/nginx").glob("*.conf")}, set(expected) | {format_name, "landing.conf", "accounting.conf"})
         fmt = (ROOT / "configs/b1/nginx" / format_name).read_text()
         self.assertNotRegex(fmt, r"(?m)^\s*(server|location|proxy_pass|listen|auth_basic)\b")
         include = "include /etc/nginx/ingress-observability/*.conf;"

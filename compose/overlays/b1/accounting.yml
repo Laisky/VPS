@@ -1,0 +1,51 @@
+# Isolated project: do not load this into the default B1 Compose lifecycle.
+services:
+  accounting:
+    image: ${ACCOUNTING_IMAGE:?Set qualified immutable Accounting digest}
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - 127.0.0.1:18084:8080
+    networks:
+      - b1
+    environment:
+      ACCOUNTING_ADDR: ":8080"
+      ACCOUNTING_WEB_DIST_DIR: /app/web/dist
+      ACCOUNTING_PERSISTENCE_DRIVER: postgres
+      ACCOUNTING_DATABASE_URL: ${VPS_RESOLVED_ACCOUNTING_DATABASE_URL:?Resolve dedicated Accounting database}
+      ACCOUNTING_SECRET_KEY: ${VPS_RESOLVED_ACCOUNTING_SECRET_KEY:?Resolve Accounting encryption key}
+      ACCOUNTING_AUTH_EMAIL_LOGIN_ENABLED: "false"
+      ACCOUNTING_AUTH_EMAIL_REGISTER_ENABLED: "false"
+      ACCOUNTING_AUTH_EMAIL_VERIFICATION_REQUIRED: "true"
+      ACCOUNTING_AUTH_EXTERNAL_SSO_ENABLED: "true"
+      ACCOUNTING_AUTH_EXTERNAL_SSO_CLIENT_ID: accounting
+      ACCOUNTING_AUTH_EXTERNAL_SSO_LOGIN_URL: https://sso.laisky.com/
+      ACCOUNTING_AUTH_EXTERNAL_SSO_TOKEN_URL: https://sso.laisky.com/sso/token
+      ACCOUNTING_AUTH_EXTERNAL_SSO_CALLBACK_URL: https://accounting.laisky.com/api/v1/auth/sso/callback
+      ACCOUNTING_AUTH_EXTERNAL_SSO_PUBLIC_KEY_PEM: ${ACCOUNTING_SSO_PUBLIC_KEY_PEM:?Set verified issuer public key PEM}
+      ACCOUNTING_AUTH_EXTERNAL_SSO_AUTO_PROVISION_ENABLED: "true"
+      ACCOUNTING_AUTH_SESSION_COOKIE_SECURE: "true"
+      ACCOUNTING_AUTH_PASSKEY_RP_ID: accounting.laisky.com
+      ACCOUNTING_AUTH_PASSKEY_RP_ORIGIN: https://accounting.laisky.com
+      ACCOUNTING_DEBUG: "false"
+      ACCOUNTING_ENABLE_PPROF: "false"
+      ACCOUNTING_OTEL_ENVIRONMENT: production
+      ACCOUNTING_OTEL_METRICS_ENABLED: "true"
+      ACCOUNTING_OTEL_ENABLED: "false"
+    logging:
+      driver: json-file
+      options:
+        max-size: 50m
+        max-file: "3"
+networks:
+  b1:
+    external: true
+    name: vps_default

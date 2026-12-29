@@ -5,6 +5,7 @@ from pathlib import Path
 import os
 import re
 import sys
+from urllib.parse import quote
 
 INPUT = "VPS_OP_"
 RESOLVED = "VPS_RESOLVED_"
@@ -101,6 +102,50 @@ def render_glider_configs(env):
             env[prefix + "CONFIG"] = token.sub(resolve, template)
 
 
+def compose_accounting_database_url(env):
+    """Build one dedicated PostgreSQL URL with encoded component values."""
+    prefix = RESOLVED + "ACCOUNTING_DB_"
+    required = ("NAME", "USER", "PASSWORD")
+    if not any(key.startswith(prefix) for key in env):
+        return
+    if set(key[len(prefix):] for key in env if key.startswith(prefix)) != set(required):
+        raise ValueError("incomplete Accounting database tuple")
+    name, user, password = (env.pop(prefix + key) for key in required)
+    if name != "accounting" or user != "accounting":
+        raise ValueError("Accounting must use its dedicated database role")
+    env[RESOLVED + "ACCOUNTING_DATABASE_URL"] = (
+        f"postgres://{quote(user, safe='')}:{quote(password, safe='')}"
+        f"@postgre:5432/{quote(name, safe='')}?sslmode=disable"
+    )
+
+
+def register_accounting_sso_client(env):
+    """Add the exact Accounting callback without rewriting any existing client's policy."""
+    key = RESOLVED + "GRAPHQL__SETTINGS__WEB__SSO__CLIENTS"
+    if key not in env:
+        return
+    source = Path(__file__).resolve().parents[1] / "configs/b1/accounting/sso-client.json"
+    def unique(pairs):
+        result = {}
+        for name, value in pairs:
+            if name in result:
+                raise ValueError("duplicate SSO client or field")
+            result[name] = value
+        return result
+    clients = json.loads(env[key], object_pairs_hook=unique)
+    entry = json.loads(source.read_text(encoding="utf-8"), object_pairs_hook=unique)
+    expected = {
+        "redirect_uris": ["https://accounting.laisky.com/api/v1/auth/sso/callback"],
+        "legacy_token_redirect": "deny",
+    }
+    if not isinstance(clients, dict) or entry != expected:
+        raise ValueError("invalid registered Accounting SSO mapping")
+    if "accounting" in clients and clients["accounting"] != entry:
+        raise ValueError("conflicting Accounting SSO mapping")
+    clients["accounting"] = entry
+    env[key] = json.dumps(clients, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+
 def main(args):
     """Validate op-run inputs and execute the original command with mapped env."""
     if not args:
@@ -129,6 +174,12 @@ def main(args):
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
         # JSON parser errors can include input text or private settings.
         print("Invalid Ramjet configuration or unavailable vault input", file=sys.stderr)
+        return 2
+    try:
+        compose_accounting_database_url(env)
+        register_accounting_sso_client(env)
+    except (OSError, ValueError, KeyError, TypeError):
+        print("Invalid Accounting database configuration or unavailable vault input", file=sys.stderr)
         return 2
     try:
         render_glider_configs(env)

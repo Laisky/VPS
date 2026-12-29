@@ -1,0 +1,4 @@
+{
+  "redirect_uris": ["https://accounting.laisky.com/api/v1/auth/sso/callback"],
+  "legacy_token_redirect": "deny"
+}
