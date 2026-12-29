@@ -1,5 +1,6 @@
 {
   "compose/b1.yml": {
+    "accounting": "configured_accounting",
     "blog-v2": "needs_classification",
     "channel_boardcast": "needs_classification",
     "derper": "needs_classification",

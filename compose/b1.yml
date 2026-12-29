@@ -1,4 +1,56 @@
 services:
+  accounting:
+    image: ghcr.io/laisky/accounting@sha256:5a36bbadf1835d311adb1e72adbf1ab367f71a9a501f8df88b9177b2ac2106e3
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - 127.0.0.1:18084:8080
+    environment:
+      ACCOUNTING_ADDR: ":8080"
+      # Host-mode Nginx reaches the loopback publish through the verified B1 bridge gateway.
+      ACCOUNTING_TRUSTED_PROXIES: 172.19.0.1
+      ACCOUNTING_WEB_DIST_DIR: /app/web/dist
+      ACCOUNTING_PERSISTENCE_DRIVER: postgres
+      ACCOUNTING_DATABASE_URL: ${VPS_RESOLVED_ACCOUNTING_DATABASE_URL:?Resolve dedicated Accounting database}
+      ACCOUNTING_SECRET_KEY: ${VPS_RESOLVED_ACCOUNTING_SECRET_KEY:?Resolve Accounting encryption key}
+      ACCOUNTING_AUTH_EMAIL_LOGIN_ENABLED: "false"
+      ACCOUNTING_AUTH_EMAIL_REGISTER_ENABLED: "false"
+      ACCOUNTING_AUTH_EMAIL_VERIFICATION_REQUIRED: "true"
+      ACCOUNTING_AUTH_EXTERNAL_SSO_ENABLED: "true"
+      ACCOUNTING_AUTH_EXTERNAL_SSO_CLIENT_ID: accounting
+      ACCOUNTING_AUTH_EXTERNAL_SSO_LOGIN_URL: https://sso.laisky.com/
+      ACCOUNTING_AUTH_EXTERNAL_SSO_TOKEN_URL: https://sso.laisky.com/sso/token
+      ACCOUNTING_AUTH_EXTERNAL_SSO_CALLBACK_URL: https://accounting.laisky.com/api/v1/auth/sso/callback
+      ACCOUNTING_AUTH_EXTERNAL_SSO_PUBLIC_KEY_PEM: ${VPS_RESOLVED_ACCOUNTING_SSO_PUBLIC_KEY_PEM:?Load canonical issuer public key}
+      ACCOUNTING_AUTH_EXTERNAL_SSO_AUTO_PROVISION_ENABLED: "true"
+      ACCOUNTING_AUTH_SESSION_COOKIE_SECURE: "true"
+      ACCOUNTING_AUTH_PASSKEY_RP_ID: accounting.laisky.com
+      ACCOUNTING_AUTH_PASSKEY_RP_ORIGIN: https://accounting.laisky.com
+      ACCOUNTING_DEBUG: "false"
+      ACCOUNTING_ENABLE_PPROF: "false"
+      ACCOUNTING_OTEL_ENVIRONMENT: production
+      ACCOUNTING_OTEL_METRICS_ENABLED: "false"
+      ACCOUNTING_OTEL_ENABLED: "false"
+      APP_LOG_OTLP_ENDPOINT: http://observability-edge:4319
+      APP_LOG_OTLP_ALLOW_PRIVATE_HTTP: "true"
+      APP_LOG_OTLP_HOST: b1
+      APP_LOG_OTLP_ENV: production
+      APP_TRACE_OTLP_ENABLED: "true"
+      APP_LOG_OTLP_TOKEN: ${VPS_RESOLVED_GO_FLUENTD_OTLP_TOKEN:?Resolve canonical B1 observability edge token}
+    logging:
+      driver: json-file
+      options:
+        max-size: 50m
+        max-file: "3"
+
   derper:
     sysctls:
       net.mptcp.enabled: "0"

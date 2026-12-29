@@ -11,6 +11,7 @@ import unittest
 import yaml
 
 from go_ramjet_fixture import add_go_ramjet_synthetic_env
+from accounting_fixture import add_accounting_synthetic_env
 
 ROOT = Path(__file__).resolve().parents[1]
 ENV_PATHS = {
@@ -95,6 +96,7 @@ class B1ContractTests(unittest.TestCase):
                'COMPOSE_DISABLE_ENV_FILE': '1', 'SESSION_SECRET': 'synthetic-session',
                'SQL_DSN': 'synthetic-dsn', 'LOG_PUSH_TOKEN': 'synthetic-token', 'EDGE_TOKEN': 'synthetic-edge-token'}
         add_go_ramjet_synthetic_env(model, env)
+        add_accounting_synthetic_env(model, env)
         args = ['docker', 'compose', '-p', 'b1-contract', '-f', str(compose)]
         if override is not None:
             override_file = cls.path / f'{name}-override.yml'
@@ -158,6 +160,8 @@ class B1ContractTests(unittest.TestCase):
                         ix = command.index('-c')
                         if command[ix+1] == '/etc/go-ramjet/settings.yml':
                             command[ix:ix+2] = ['--config=']
+        if "accounting" not in base["services"]:
+            current["services"].pop("accounting", None)
         self.assertEqual(current, base)
 
     def test_oneapi_private_transport_and_token_canonical(self):
@@ -201,6 +205,8 @@ class B1ContractTests(unittest.TestCase):
                 if not candidate['extra_hosts']:
                     candidate.pop('extra_hosts')
                 candidate['volumes'] = [m for m in candidate['volumes'] if m.get('target') != '/run/observability/ca.crt']
+            if "accounting" not in old["services"]:
+                rendered["services"].pop("accounting", None)
             self.assertEqual(rendered, old)
 
 

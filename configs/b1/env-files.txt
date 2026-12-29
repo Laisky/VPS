@@ -7,3 +7,5 @@ configs/b1/pccs/credentials.env
 configs/common/go-ramjet/credentials.env
 configs/b1/graphql/credentials.env
 configs/b1/one-api/edge.env
+configs/b1/accounting/credentials.env
+configs/b1/observability/edge-server.env
