@@ -1,6 +1,6 @@
 services:
   accounting:
-    image: ghcr.io/laisky/accounting@sha256:5a36bbadf1835d311adb1e72adbf1ab367f71a9a501f8df88b9177b2ac2106e3
+    image: ghcr.io/laisky/accounting@sha256:41690290fdc8793e8937769d8deb49381f70bf7857c10b7ed0645b03f5aeed34
     restart: unless-stopped
     init: true
     stop_grace_period: 30s
