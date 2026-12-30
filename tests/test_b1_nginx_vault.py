@@ -29,7 +29,9 @@ class B1NginxVaultTests(unittest.TestCase):
                      if line.strip() and not line.lstrip().startswith("#")]
             # The only allowed additions are the optional telemetry include after
             # active access_log and the explicit diagnostic boundary in selected
-            # application vhosts. Every other historical route line stays frozen.
+            # application vhosts. The yt.conf fixture deliberately records the staged authenticated
+            # ingress policy, covered by test_metube_ingress. All other
+            # historical route lines stay frozen.
             self.assertEqual(sum(line.strip() == diagnostic_include for line in lines), diagnostic_servers.get(name, 0), name)
             for index, line in enumerate(lines):
                 if line.strip() == diagnostic_include:
