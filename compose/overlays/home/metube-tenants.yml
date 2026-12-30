@@ -13,14 +13,8 @@ services:
     stop_grace_period: 30s
     volumes: !override
       - type: bind
-        source: /var/lib/metube-quota-pool
+        source: /var/lib/metube-tenants
         target: /tenant
-        bind:
-          create_host_path: false
-      - type: bind
-        source: /run/metube-quota
-        target: /run/metube-quota
-        read_only: true
         bind:
           create_host_path: false
       - type: bind
@@ -39,7 +33,6 @@ services:
       - /downloads:size=1m,uid=1000,gid=1000,mode=0700
     environment:
       TENANT_ROOT: /tenant
-      TENANT_QUOTA_SOCKET: /run/metube-quota/allocator.sock
       TENANT_SCOPED_KEYS: "true"
       TENANT_SSO_PUBLIC_KEY_FILE: /run/metube/ordinary.pem
       TENANT_SCOPED_SSO_PUBLIC_KEY_FILE: /run/metube/scoped.pem

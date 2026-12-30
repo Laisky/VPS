@@ -30,19 +30,17 @@ class TenantOverlayTests(unittest.TestCase):
         self.assertEqual(target["cap_drop"], ["ALL"])
         self.assertFalse(target.get("privileged", False))
         self.assertEqual({v["target"] for v in target["volumes"]},
-                         {"/tenant", "/run/metube-quota", "/run/metube/ordinary.pem", "/run/metube/scoped.pem"})
+                         {"/tenant", "/run/metube/ordinary.pem", "/run/metube/scoped.pem"})
         self.assertTrue(all(v["bind"]["create_host_path"] is False for v in target["volumes"]))
-        self.assertEqual(len([v for v in target["volumes"] if v.get("read_only")]), 3)
+        self.assertEqual(len([v for v in target["volumes"] if v.get("read_only")]), 2)
         self.assertNotIn("/var/lib/ytdownload", json.dumps(target))
         env = target["environment"]
         if isinstance(env, list):
             env = dict(v.split("=", 1) for v in env)
         self.assertNotIn("TENANT_CAPACITY", env)
-        self.assertEqual(env["TENANT_QUOTA_SOCKET"], "/run/metube-quota/allocator.sock")
+        self.assertNotIn("TENANT_QUOTA_SOCKET", env)
         mounts = {v["target"]: v for v in target["volumes"]}
-        self.assertEqual(mounts["/tenant"]["source"], "/var/lib/metube-quota-pool")
-        self.assertEqual(mounts["/run/metube-quota"]["source"], "/run/metube-quota")
-        self.assertTrue(mounts["/run/metube-quota"]["read_only"])
+        self.assertEqual(mounts["/tenant"]["source"], "/var/lib/metube-tenants")
         self.assertEqual(env["TENANT_SCOPED_KEYS"], "true")
         self.assertEqual(env["ALLOW_PRIVATE_ADDRESSES"], "false")
 
