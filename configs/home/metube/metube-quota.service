@@ -1,0 +1,35 @@
+[Unit]
+Description=MeTube dedicated project-quota allocator
+RequiresMountsFor=/var/lib/metube-quota-pool
+After=local-fs.target
+ConditionPathIsMountPoint=/var/lib/metube-quota-pool
+
+[Service]
+Type=simple
+User=root
+Group=1000
+RuntimeDirectory=metube-quota
+RuntimeDirectoryMode=0750
+UMask=0077
+ExecStart=/usr/bin/python3 -I /usr/local/lib/metube/quota_allocator.py --root /var/lib/metube-quota-pool --socket /run/metube-quota/allocator.sock --worker-uid 1000 --worker-gid 1000
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+NoNewPrivileges=true
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/metube-quota-pool /run/metube-quota
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallFilter=~@module @reboot @swap @raw-io mount umount2 fsopen fsconfig fsmount fspick move_mount open_tree mount_setattr pivot_root chroot
+TasksMax=16
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target
