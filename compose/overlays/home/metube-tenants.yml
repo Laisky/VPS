@@ -33,7 +33,6 @@ services:
       - /downloads:size=1m,uid=1000,gid=1000,mode=0700
     environment:
       TENANT_ROOT: /tenant
-      TENANT_CAPACITY: "16"
       TENANT_SCOPED_KEYS: "true"
       TENANT_SSO_PUBLIC_KEY_FILE: /run/metube/ordinary.pem
       TENANT_SCOPED_SSO_PUBLIC_KEY_FILE: /run/metube/scoped.pem

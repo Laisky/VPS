@@ -37,7 +37,10 @@ class TenantOverlayTests(unittest.TestCase):
         env = target["environment"]
         if isinstance(env, list):
             env = dict(v.split("=", 1) for v in env)
-        self.assertEqual(env["TENANT_CAPACITY"], "16")
+        self.assertNotIn("TENANT_CAPACITY", env)
+        self.assertNotIn("TENANT_QUOTA_SOCKET", env)
+        mounts = {v["target"]: v for v in target["volumes"]}
+        self.assertEqual(mounts["/tenant"]["source"], "/var/lib/metube-tenants")
         self.assertEqual(env["TENANT_SCOPED_KEYS"], "true")
         self.assertEqual(env["ALLOW_PRIVATE_ADDRESSES"], "false")
 
