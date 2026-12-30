@@ -1,19 +1,21 @@
 # Authenticated MeTube: staged release only
 
 This is an opt-in deployment template, not an activated rollout. The currently
-qualified fork source is Laisky/metube#1, a86212e791b57faa6fffd96143dda591894cfafe.
-Hosted run 52456758336 passed quality and image tests. Publication has not yet
+qualified fork source is Laisky/metube#1, 965fb5f53880304c4f20fe4e3af4a78e0af24797.
+Hosted run 52804205736 passed quality and image tests. Publication has not yet
 occurred; the exact manifest digest and independent issuer public pins are
 deliberately absent. Do not change the default Home compose until these exist.
 
 ## Gates and sequence
 
-1. Qualify and publish the authoritative OneAPI and GraphQL SSO provider
-   changes first, including the registered metube client, exact callback
+1. Qualify the existing OneAPI authentication contract and publish GraphQL
+   SSO provider changes first (no OneAPI changes are required), including the registered metube client, exact callback
    https://yt.laisky.com/auth/sso/callback and API-key opt-in. Verify ordinary
    and independently signed scoped public keys using the trusted issuer.
    Only genuine provider private secrets belong in 1Password; MeTube consumes
-   two public PEM pins, not raw API credentials or signing keys.
+   two public PEM pins, not raw API credentials or signing keys. The independent
+   scoped Ed25519 signer is supplied by the existing GraphQL 1Password item
+   through the standard environment-only B1 launcher.
 2. Publish the reviewed fork via its release workflow, verify GHCR provenance,
    manifest digest and the Home architecture, and record the real
    version@sha256 reference in release.env. Do not substitute latest. Place
