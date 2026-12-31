@@ -406,7 +406,7 @@ services:
   #     - 100.69.166.78:23491:8888
 
   metube:
-    image: ghcr.io/laisky/metube:2026.12.31-aee1bd51828c-53023194994-1@sha256:b74e3c52c740e2fb12a39972b9b067ff9b27112f0a0833336799da5bcadb8a0f
+    image: ghcr.io/laisky/metube:2026.12.31-deb6266b0d46-53029548305-1@sha256:64a955eb03292aa08961a31044dbbe11be0e6de0d283f0527e906c6114cb68d4
     restart: unless-stopped
     logging:
       driver: "json-file"
