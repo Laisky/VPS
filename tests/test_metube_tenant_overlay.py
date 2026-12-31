@@ -1,4 +1,4 @@
-"""The optional MeTube deployment must not affect sibling services or legacy media."""
+"""The canonical MeTube deployment and candidate override must be tenant-safe."""
 import json
 import os
 from pathlib import Path
@@ -22,10 +22,14 @@ class TenantOverlayTests(unittest.TestCase):
     def test_only_target_changes(self):
         base = render("compose/home.yml")["services"]
         staged = render("compose/home.yml", "compose/overlays/home/metube-tenants.yml")["services"]
-        self.assertEqual(base.pop("metube")["volumes"][0]["source"], "/var/lib/ytdownload")
+        canonical = base.pop("metube")
+        self.assertRegex(canonical["image"], r"^ghcr[.]io/laisky/metube:[a-zA-Z0-9._-]+@sha256:[0-9a-f]{64}$")
+        self.assertNotIn("/var/lib/ytdownload", json.dumps(canonical))
         target = staged.pop("metube")
         self.assertEqual(base, staged)
         self.assertIn("METUBE_TENANT_IMAGE:?", target["image"])
+        self.assertEqual({k: v for k, v in canonical.items() if k != "image"},
+                         {k: v for k, v in target.items() if k != "image"})
         self.assertEqual(target["user"], "1000:1000")
         self.assertEqual(target["cap_drop"], ["ALL"])
         self.assertFalse(target.get("privileged", False))

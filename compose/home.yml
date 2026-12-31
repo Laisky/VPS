@@ -406,7 +406,7 @@ services:
   #     - 100.69.166.78:23491:8888
 
   metube:
-    image: ghcr.io/alexta69/metube:latest
+    image: ghcr.io/laisky/metube:2026.12.31-7f217cc12a66-52991353182-1@sha256:0252b3959e1a81f42ef9a3ceff5c75d77d7f320c693b8a69be4b39676754b04b
     restart: unless-stopped
     logging:
       driver: "json-file"
@@ -414,15 +414,56 @@ services:
         max-size: "10m"
     ports:
       - "100.69.166.78:22081:8081"
+    user: "1000:1000"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: 2
+    mem_limit: 1g
+    pids_limit: 256
+    stop_grace_period: 30s
     volumes:
-      - /var/lib/ytdownload:/downloads
+      - type: bind
+        source: /var/lib/metube-tenants
+        target: /tenant
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./configs/home/metube/sso-ordinary-public.pem
+        target: /run/metube/ordinary.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./configs/home/metube/sso-scoped-public.pem
+        target: /run/metube/scoped.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /downloads:size=1m,uid=1000,gid=1000,mode=0700
     environment:
-      DELETE_FILE_ON_TRASHCAN: true
-      # http_proxy: http://100.97.189.32:17777
-      # https_proxy: http://100.97.189.32:17777
-      # HTTP_PROXY: http://100.97.189.32:17777
-      # HTTPS_PROXY: http://100.97.189.32:17777
-      # NO_PROXY: localhost,127.0.0.1,100.64.0.0/10,192.168.0.0/16,10.0.0.0/8,127.0.0.0/8,snake-carp.ts.net,basebit.me
+      DELETE_FILE_ON_TRASHCAN: "true"
+      TENANT_ROOT: /tenant
+      TENANT_SCOPED_KEYS: "true"
+      TENANT_SSO_PUBLIC_KEY_FILE: /run/metube/ordinary.pem
+      TENANT_SCOPED_SSO_PUBLIC_KEY_FILE: /run/metube/scoped.pem
+      TENANT_SSO_CALLBACK: https://yt.laisky.com/auth/sso/callback
+      ALLOW_PRIVATE_ADDRESSES: "false"
+      ALLOW_YTDL_OPTIONS_OVERRIDES: "false"
+      ENABLE_ACCESSLOG: "false"
+      YTDL_OPTIONS: "{}"
+      CHOWN_DIRS: "false"
+      UMASK: "077"
+      LOGLEVEL: WARNING
+      MAX_CONCURRENT_DOWNLOADS: "2"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/auth/sign-in"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
 
   greptime:
     image: greptime/greptimedb:v0.11.2
