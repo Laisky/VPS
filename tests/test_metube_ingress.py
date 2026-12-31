@@ -93,6 +93,8 @@ class TenantIngressTests(unittest.TestCase):
                 for path in ("/", "/auth/sign-in", "/auth/sso/callback?code=fixture-sensitive-code",
                              "/api/history", "/download/fixture-opaque-id", "/custom-service-worker.js"):
                     self.assertEqual(request(path)[:2], (200, "private, no-store"))
+                digest = "abcd" + "0" * 60
+                self.assertEqual(request("/download/ab/cd/" + digest)[:2], (200, "public, max-age=3600, immutable"))
                 self.assertEqual(request("/main-ASDF1234.js")[:2], (200, "public, max-age=31536000, immutable"))
                 self.assertEqual(request("/styles-CACHED12.css")[:2], (304, "public, max-age=31536000, immutable"))
                 self.assertEqual(request("/chunk-ERROR123.js")[:2], (401, "private, no-store"))
