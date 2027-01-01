@@ -1,0 +1,21 @@
+# Supplemental config, never loaded by base Home model.
+extensions:
+  bearertokenauth/ramjet_python:
+    token: ${env:RAMJET_PYTHON_OTLP_TOKEN}
+receivers:
+  otlp/ramjet_python:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4320
+        max_request_body_size: 1048576
+        auth:
+          authenticator: bearertokenauth/ramjet_python
+service:
+  extensions: [bearertokenauth, file_storage, bearertokenauth/ramjet_python]
+  pipelines:
+    logs:
+      receivers: [otlp/private, otlp/ramjet_python]
+    traces:
+      receivers: [otlp/private, otlp/ramjet_python]
+    metrics:
+      receivers: [otlp/private, otlp/ramjet_python]

@@ -39,6 +39,10 @@ class HomePythonRamjetTests(unittest.TestCase):
         service = yaml.safe_load((ROOT / "compose/home.yml").read_text())["services"][SERVICE]
         old = json.loads((ROOT / "tests/fixtures/home-python-ramjet-before.json").read_text())
         self.assertEqual(service.pop("env_file"), ["./" + REQUIRED])
+        self.assertEqual(service.pop("networks"), {"default": {}, "ramjet-telemetry": {}})
+        self.assertEqual(set(service.pop("environment")), {
+            "APP_TELEMETRY_OTLP_ENABLED", "APP_LOG_OTLP_ENDPOINT", "APP_LOG_OTLP_ALLOW_PRIVATE_HTTP",
+            "APP_LOG_OTLP_TOKEN", "APP_LOG_OTLP_HOST", "APP_LOG_OTLP_ENV"})
         old["volumes"].remove("/opt/configs/ramjet/prd.py:/app/ramjet/settings/prd.py:ro")
         # Entire service model matches, including exact index mount, published
         # port, command, replica count and logging/restart policy.

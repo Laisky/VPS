@@ -198,6 +198,16 @@ services:
     #   - NO_PROXY=localhost,127.0.0.1,100.64.0.0/10,192.168.0.0/16,10.0.0.0/8,127.0.0.0/8,snake-carp.ts.net,basebit.me
     env_file:
       - ./configs/home/ramjet-python/runtime.env
+    environment:
+      APP_TELEMETRY_OTLP_ENABLED: "${VPS_RESOLVED_HOME_RAMJET_TELEMETRY_ENABLED:-false}"
+      APP_LOG_OTLP_ENDPOINT: http://observability-ramjet:4320
+      APP_LOG_OTLP_ALLOW_PRIVATE_HTTP: "true"
+      APP_LOG_OTLP_TOKEN: "${VPS_RESOLVED_HOME_RAMJET_TELEMETRY_TOKEN}"
+      APP_LOG_OTLP_HOST: home
+      APP_LOG_OTLP_ENV: production
+    networks:
+      default: {}
+      ramjet-telemetry: {}
     command: python -m ramjet -t gptchat --debug
 
   # elasticsearch:
@@ -608,8 +618,10 @@ services:
     - ./configs/home/observability/gateway-required.env
     environment:
       GOMEMLIMIT: 512MiB
+      RAMJET_PYTHON_OTLP_TOKEN: "${VPS_RESOLVED_HOME_RAMJET_TELEMETRY_TOKEN}"
     command:
     - --config=/etc/otelcol/config.yaml
+    - "--config=${VPS_RESOLVED_HOME_RAMJET_TELEMETRY_CONFIG:-/etc/otelcol/ramjet-python-disabled.yml}"
     ports:
     - 100.69.166.78:14328:4319
     - 100.69.166.78:18888:8888
@@ -617,6 +629,18 @@ services:
     - type: bind
       source: ./configs/home/observability/gateway.yaml
       target: /etc/otelcol/config.yaml
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ./configs/home/observability/ramjet-python-disabled.yml
+      target: /etc/otelcol/ramjet-python-disabled.yml
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ./configs/home/observability/ramjet-python-receiver.yml
+      target: /etc/otelcol/ramjet-python-receiver.yml
       read_only: true
       bind:
         create_host_path: false
@@ -634,6 +658,9 @@ services:
         aliases:
         - gateway
         - observability-qualification-gateway-1
+      ramjet-telemetry:
+        aliases:
+        - observability-ramjet
   observability-victoria-metrics:
     restart: unless-stopped
     security_opt:
@@ -802,3 +829,7 @@ networks:
   observability-home:
     external: true
     name: observability-qualification_default
+
+  ramjet-telemetry:
+    driver: bridge
+    internal: true

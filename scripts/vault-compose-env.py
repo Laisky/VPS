@@ -97,6 +97,28 @@ def compose_python_ramjet_json(env):
                                                allow_nan=False, separators=(",", ":"))
 
 
+def compose_home_ramjet_telemetry(env):
+    """Choose a fixed receiver config and enforce a dedicated optional bearer."""
+    prefix = RESOLVED + "HOME_RAMJET_TELEMETRY_"
+    enabled = env.get("VPS_HOME_RAMJET_TELEMETRY_ENABLED")
+    token = env.pop(prefix + "TOKEN", "")
+    if enabled is None:
+        return
+    if enabled == "false":
+        env[prefix + "TOKEN"] = ""
+        env[prefix + "ENABLED"] = "false"
+        env[prefix + "CONFIG"] = "/etc/otelcol/ramjet-python-disabled.yml"
+        return
+    if (enabled != "true" or not 16 <= len(token) <= 4096
+            or any(not 33 <= ord(ch) <= 126 for ch in token)
+            or not env.get(RESOLVED + "HOME_TOKEN")
+            or token == env[RESOLVED + "HOME_TOKEN"]):
+        raise ValueError("dedicated Home Python telemetry token unavailable")
+    env[prefix + "TOKEN"] = token
+    env[prefix + "ENABLED"] = "true"
+    env[prefix + "CONFIG"] = "/etc/otelcol/ramjet-python-receiver.yml"
+
+
 def render_glider_configs(env):
     """Render only explicit individual native directive values; no shell evaluation."""
     root = Path(__file__).resolve().parents[1]
@@ -182,6 +204,9 @@ def main(args):
     for key in tuple(env):
         if key.startswith(RESOLVED):
             del env[key]
+    if env.get("VPS_HOME_RAMJET_TELEMETRY_ENABLED") != "true":
+        # Disabled/non-Home invocations do not even inspect a stale optional input.
+        env.pop(INPUT + "HOME_RAMJET_TELEMETRY_TOKEN", None)
     for key in tuple(env):
         if not key.startswith(INPUT):
             continue
@@ -200,6 +225,11 @@ def main(args):
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
         # JSON parser errors can include input text or private settings.
         print("Invalid Ramjet configuration or unavailable vault input", file=sys.stderr)
+        return 2
+    try:
+        compose_home_ramjet_telemetry(env)
+    except (ValueError, KeyError):
+        print("Invalid Home Python telemetry configuration or unavailable dedicated vault input", file=sys.stderr)
         return 2
     try:
         compose_accounting_database_url(env)

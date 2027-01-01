@@ -46,11 +46,47 @@ while IFS= read -r path || [[ -n "$path" ]]; do
     echo "Invalid or missing credential reference in $manifest" >&2
     exit 2
   fi
+  if [[ "$path" == configs/home/ramjet-python/telemetry-credentials.env ]]; then
+    echo "Optional Home Python telemetry reference must not be in a default manifest" >&2
+    exit 2
+  fi
   refs+=("--env-file=./$path")
 done < "$manifest"
 if [[ ${#refs[@]} -eq 0 ]]; then
   echo "Empty host credential reference manifest: $manifest" >&2
   exit 2
+fi
+
+# Optional Home producer uses a checked-in nonsecret switch; never resolve its
+# credential on ordinary disabled deployments. Ignore inherited stale input.
+unset VPS_OP_HOME_RAMJET_TELEMETRY_TOKEN
+unset VPS_HOME_RAMJET_TELEMETRY_ENABLED
+if [[ "$host" == home ]]; then
+  export VPS_HOME_RAMJET_TELEMETRY_ENABLED
+  flag="configs/home/ramjet-python/telemetry-enabled.conf"
+  if [[ ! -f "$flag" ]]; then
+    echo "Missing Home Python telemetry switch" >&2
+    exit 2
+  fi
+  VPS_HOME_RAMJET_TELEMETRY_ENABLED="$(cat "$flag")"
+  case "$VPS_HOME_RAMJET_TELEMETRY_ENABLED" in
+    false) ;;
+    true)
+      optional="configs/home/ramjet-python/telemetry-credentials.env"
+      # Exactly one unquoted reference, no extra role values and no literals.
+      if [[ ! -f "$optional" ]] || ! awk '
+        /^[[:space:]]*($|#)/ { next }
+        /^VPS_OP_HOME_RAMJET_TELEMETRY_TOKEN=op:\/\/configs\/[^[:space:]]+$/ { n++; next }
+        { bad=1 }
+        END { exit !(n == 1 && !bad) }
+      ' "$optional"; then
+        echo "Dedicated Home Python telemetry reference unavailable" >&2
+        exit 2
+      fi
+      refs+=("--env-file=./$optional")
+      ;;
+    *) echo "Invalid Home Python telemetry switch" >&2; exit 2 ;;
+  esac
 fi
 
 # Host-managed wrapper loads only that host's own owner-only service-account token.

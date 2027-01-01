@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class LauncherTests(unittest.TestCase):
     def test_file_preparation_explicit_dispatch(self):
         with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
+            root = Path(td).resolve()
             scripts = root / "scripts"
             scripts.mkdir()
             shutil.copyfile(ROOT / "scripts/vps-compose", scripts / "vps-compose")
@@ -32,12 +32,15 @@ class LauncherTests(unittest.TestCase):
 
     def test_manifest_every_reference_and_exact_args(self):
         with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
+            root = Path(td).resolve()
             shutil.copytree(ROOT / "scripts", root / "scripts")
             for host in ("dev", "b1", "home", "fs"):
                 manifest = root / f"configs/{host}/env-files.txt"
                 manifest.parent.mkdir(parents=True)
                 shutil.copyfile(ROOT / f"configs/{host}/env-files.txt", manifest)
+            switch = root / "configs/home/ramjet-python/telemetry-enabled.conf"
+            switch.parent.mkdir(parents=True, exist_ok=True)
+            switch.write_text("false\n")
             home = root / "fake-home"
             bin_dir = home / ".local/bin"
             bin_dir.mkdir(parents=True)

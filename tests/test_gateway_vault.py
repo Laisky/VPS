@@ -11,9 +11,18 @@ class GatewayVaultTests(unittest.TestCase):
     def test_matches_frozen_legacy_model(self):
         networks = {"observability-home": {
             "external": True, "name": "observability-qualification_default",
-        }}
+        }, "ramjet-telemetry": {"driver": "bridge", "internal": True}}
         self.assertEqual(yaml.safe_load((ROOT / "compose/home.yml").read_text())["networks"], networks)
         def normalize_private_receiver(current, legacy):
+            self.assertEqual(current["environment"].pop("RAMJET_PYTHON_OTLP_TOKEN"), "")
+            self.assertEqual(current["command"].pop(), "--config=/etc/otelcol/ramjet-python-disabled.yml")
+            self.assertEqual(current["networks"].pop("ramjet-telemetry"), {"aliases": ["observability-ramjet"]})
+            for target in ("ramjet-python-disabled.yml", "ramjet-python-receiver.yml"):
+                mount = next(v for v in current["volumes"] if v["target"] == "/etc/otelcol/" + target)
+                self.assertTrue(mount["read_only"])
+                self.assertFalse(mount["bind"]["create_host_path"])
+                current["volumes"].remove(mount)
+
             # The sole approved additive differences are pinned by the native
             # receiver test and this exact rendered publish/path assertion.
             extra = [p for p in current["ports"] if p not in legacy["ports"]]
