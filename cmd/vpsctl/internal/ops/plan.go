@@ -1,7 +1,10 @@
 package ops
 
 import (
+	"encoding/json"
 	"errors"
+	"io"
+	"os"
 	"regexp"
 	"strings"
 )
@@ -82,4 +85,46 @@ func PlanRollback(t Target, ref, expected, source string) (ReleasePlan, error) {
 		"restore exact previously retained image without registry pull; verify direct/public health and siblings",
 		"retain durable recovery guard until reviewed canonical pin is restored",
 	}}, nil
+}
+
+// ReadPlan consumes a previously emitted plan, not executable instructions.
+// Recompute all derived fields from the compiled target registry before use.
+func ReadPlan(path string, rollback bool) (ReleasePlan, error) {
+	var raw ReleasePlan
+	st, err := os.Lstat(path)
+	if err != nil || !st.Mode().IsRegular() || st.Size() > 64<<10 {
+		return raw, errors.New("invalid release plan file")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return raw, errors.New("cannot open release plan")
+	}
+	defer f.Close()
+	opened, err := f.Stat()
+	if err != nil || !os.SameFile(st, opened) {
+		return raw, errors.New("release plan changed before open")
+	}
+	dec := json.NewDecoder(io.LimitReader(f, 64<<10))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&raw) != nil || dec.Decode(new(any)) != io.EOF {
+		return ReleasePlan{}, errors.New("invalid release plan JSON")
+	}
+	after, statErr := f.Stat()
+	if statErr != nil || after.Size() != st.Size() || !after.ModTime().Equal(st.ModTime()) {
+		return ReleasePlan{}, errors.New("release plan changed during read")
+	}
+	target, err := FindTarget(raw.Target.Host, raw.Target.Service)
+	if err != nil || target != raw.Target {
+		return ReleasePlan{}, errors.New("release plan target no longer matches registry")
+	}
+	if rollback {
+		if raw.Image != "" || raw.BudgetBytes != 0 || raw.RollbackRef == "" {
+			return ReleasePlan{}, errors.New("not a rollback plan")
+		}
+		return PlanRollback(target, raw.RollbackRef, raw.ExpectedCurrent, raw.ExpectedSource)
+	}
+	if raw.RollbackRef != "" || raw.Image == "" {
+		return ReleasePlan{}, errors.New("not an image release plan")
+	}
+	return Plan(target, raw.Image, raw.ExpectedCurrent, raw.BudgetBytes, raw.ExpectedSource)
 }

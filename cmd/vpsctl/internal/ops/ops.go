@@ -191,14 +191,15 @@ type Container struct {
 const inspectFormat = `[{{json .Id}},{{json .Name}},{{json .Image}},{{json .State.Status}},{{json .RestartCount}},{{json .State.StartedAt}},{{with index .State "Health"}}{{json (index . "Status")}}{{else}}""{{end}},{{with index .Config "Labels"}}{{json (index . "com.docker.compose.project")}}{{else}}""{{end}},{{with index .Config "Labels"}}{{json (index . "com.docker.compose.service")}}{{else}}""{{end}},{{json .Config.Image}},{{with index .Config "Labels"}}{{json (index . "com.docker.compose.config-hash")}}{{else}}""{{end}},{{with index .NetworkSettings "Ports"}}{{json (index . "4321/tcp")}}{{else}}null{{end}},{{with index .NetworkSettings "Ports"}}{{json (index . "1313/tcp")}}{{else}}null{{end}}]`
 
 type Engine struct {
-	Root     string
-	Runner   Runner
-	HostName func() (string, error)
-	Disk     func(string) (uint64, uint64, error)
-	Lock     func(string) (func(), error)
-	StateDir string
-	OpPath   func() (string, error)
-	Wait     func(context.Context, time.Duration) error
+	Root        string
+	Runner      Runner
+	HostName    func() (string, error)
+	HostAddress func(string) (bool, error)
+	Disk        func(string) (uint64, uint64, error)
+	Lock        func(string) (func(), error)
+	StateDir    string
+	OpPath      func() (string, error)
+	Wait        func(context.Context, time.Duration) error
 }
 
 func NewEngine(root string) Engine {
@@ -210,7 +211,7 @@ func NewEngine(root string) Engine {
 	if filepath.IsAbs(home) {
 		stateDir = filepath.Join(home, ".local/state/vpsctl")
 	}
-	return Engine{Root: root, Runner: ExecRunner{root}, HostName: os.Hostname, Disk: diskStat, Lock: Lock, StateDir: stateDir, OpPath: findOp, Wait: waitContext}
+	return Engine{Root: root, Runner: ExecRunner{root}, HostName: os.Hostname, HostAddress: hasHostAddress, Disk: diskStat, Lock: Lock, StateDir: stateDir, OpPath: findOp, Wait: waitContext}
 }
 func (e Engine) checkHost(host string) error {
 	if !ValidHost(host) {
@@ -220,7 +221,8 @@ func (e Engine) checkHost(host string) error {
 	if err != nil {
 		return errors.New("cannot identify execution host")
 	}
-	if actual != host && !strings.HasPrefix(actual, host+".") {
+	addressOK, addressErr := e.HostAddress(host)
+	if actual == "" || addressErr != nil || !addressOK {
 		return errors.New("refusing operation on mismatched host; run on the named host")
 	}
 	for _, p := range []string{"compose/" + host + ".yml", "scripts/vps-compose"} {

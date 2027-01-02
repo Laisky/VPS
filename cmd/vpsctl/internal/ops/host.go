@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -43,8 +44,50 @@ func localCommandEnv(src []string) []string {
 	return append(out, "DOCKER_HOST="+localDocker)
 }
 
-func sameHost(actual, host string) bool {
-	return actual == host || strings.HasPrefix(actual, host+".")
+// These addresses are already the canonical bind identities in compose/*.yml.
+// Using the address instead of a provider's hostname also works on renamed
+// machines and avoids adding private provider identifiers to repository source.
+func hostAddress(host string) string {
+	switch host {
+	case "b1":
+		return "100.122.41.16"
+	case "home":
+		return "100.69.166.78"
+	case "dev":
+		return "100.75.198.70"
+	case "fs":
+		return "100.66.87.128"
+	default:
+		return ""
+	}
+}
+func hasHostAddress(host string) (bool, error) {
+	expected := hostAddress(host)
+	if expected == "" {
+		return false, errors.New("unknown host")
+	}
+	addresses, err := net.InterfaceAddrs()
+	if err != nil {
+		return false, err
+	}
+	for _, addr := range addresses {
+		ip, _, err := net.ParseCIDR(addr.String())
+		if err == nil && ip.String() == expected {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+func sameDaemonHost(osName, daemonName string) bool {
+	if osName == "" || daemonName == "" {
+		return false
+	}
+	if osName == daemonName {
+		return true
+	}
+	// Some Docker installations use the short form of the OS hostname.
+	return !strings.Contains(osName, ".") && strings.HasPrefix(daemonName, osName+".") ||
+		!strings.Contains(daemonName, ".") && strings.HasPrefix(osName, daemonName+".")
 }
 
 func (e Engine) proveCanonical(ctx context.Context) error {
@@ -88,7 +131,9 @@ func (e Engine) dockerStorage(ctx context.Context, host string) (string, error) 
 		return "", err
 	}
 	var a []string
-	if json.Unmarshal(raw, &a) != nil || len(a) != 3 || !sameHost(a[0], host) || a[2] != "linux" || !filepath.IsAbs(a[1]) {
+	local, hostErr := e.HostName()
+	verified, addressErr := e.HostAddress(host)
+	if json.Unmarshal(raw, &a) != nil || len(a) != 3 || hostErr != nil || addressErr != nil || !verified || !sameDaemonHost(local, a[0]) || a[2] != "linux" || !filepath.IsAbs(a[1]) {
 		return "", errors.New("local Docker daemon host or storage not verified")
 	}
 	return filepath.Clean(a[1]), nil
@@ -316,6 +361,10 @@ func Probe(ctx context.Context, url string) error {
 		return errors.New("native probe unreachable")
 	}
 	defer res.Body.Close()
+	return checkProbeResponse(url, res)
+}
+
+func checkProbeResponse(url string, res *http.Response) error {
 	if res.StatusCode != 200 {
 		return fmt.Errorf("native probe HTTP %d", res.StatusCode)
 	}
@@ -330,10 +379,12 @@ func Probe(ctx context.Context, url string) error {
 	}
 	if url == accountingNative {
 		var body struct {
-			Status   string `json:"status"`
-			Database string `json:"database"`
+			Status string `json:"status"`
+			Checks struct {
+				Database string `json:"database"`
+			} `json:"checks"`
 		}
-		if json.NewDecoder(io.LimitReader(res.Body, 32<<10)).Decode(&body) != nil || body.Status != "ok" || body.Database != "ok" {
+		if json.NewDecoder(io.LimitReader(res.Body, 32<<10)).Decode(&body) != nil || body.Status != "ok" || body.Checks.Database != "ok" {
 			return errors.New("Accounting database readiness not verified")
 		}
 		return nil

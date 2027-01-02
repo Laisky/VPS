@@ -38,7 +38,7 @@ func run(ctx context.Context, args []string) error {
 	cmd := args[0]
 	f := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	f.SetOutput(io.Discard)
-	var host, service, image, expected, source, rollbackRef, root, archive, hash, baseline, imageSource string
+	var host, service, image, expected, source, rollbackRef, root, archive, hash, baseline, imageSource, planPath string
 	var apply, secret bool
 	var budget uint64
 	f.StringVar(&root, "root", ".", "trusted canonical VPS checkout")
@@ -74,6 +74,9 @@ func run(ctx context.Context, args []string) error {
 			f.StringVar(&expected, "expected-current", "", "complete current image config ID sha256")
 			f.StringVar(&source, "expected-source", "", "complete reviewed VPS Git revision")
 		}
+		if cmd == "release" {
+			f.StringVar(&planPath, "plan", "", "previously emitted release plan JSON")
+		}
 		if cmd != "plan" {
 			f.BoolVar(&apply, "apply", false, "perform operation after preflight")
 		}
@@ -83,6 +86,7 @@ func run(ctx context.Context, args []string) error {
 		f.StringVar(&expected, "expected-current", "", "complete current image config ID sha256")
 		f.StringVar(&source, "expected-source", "", "complete reviewed VPS Git revision")
 		if cmd == "rollback" {
+			f.StringVar(&planPath, "plan", "", "previously emitted rollback plan JSON")
 			f.StringVar(&rollbackRef, "rollback-ref", "", "exact retained local rollback reference")
 		}
 		f.BoolVar(&apply, "apply", false, "explicitly perform checked operation")
@@ -106,6 +110,34 @@ func run(ctx context.Context, args []string) error {
 		return errors.New("invalid root")
 	}
 	e := ops.NewEngine(abs)
+	if planPath != "" {
+		mixed := false
+		f.Visit(func(flag *flag.Flag) {
+			if flag.Name != "plan" && flag.Name != "apply" && flag.Name != "root" {
+				mixed = true
+			}
+		})
+		if mixed {
+			return errors.New("plan file cannot be combined with individual release flags")
+		}
+		p, err := ops.ReadPlan(planPath, cmd == "rollback")
+		if err != nil {
+			return err
+		}
+		if !apply {
+			return out(p)
+		}
+		var result ops.ReleaseResult
+		if cmd == "rollback" {
+			result, err = e.Rollback(ctx, p, ops.Probe)
+		} else {
+			result, err = e.Release(ctx, p, ops.Probe)
+		}
+		if outputErr := out(result); outputErr != nil {
+			return outputErr
+		}
+		return err
+	}
 	switch cmd {
 	case "list":
 		if host != "" && !ops.ValidHost(host) {

@@ -18,7 +18,7 @@ running image **config ID**. Do not confuse those identities.
 | Syntax | vpsctl validate --host b1 | Unresolved Compose syntax only |
 | Vault preflight | vpsctl validate --host b1 --vault | Existing host manifest; quiet output |
 | Current state | vpsctl status --host b1 --service wiki | Selected container identity, image and health fields |
-| Health | vpsctl health --host b1 [--service wiki] | Runtime readiness and explicitly configured application probes |
+| Health | vpsctl health --host b1 [--service wiki] | Observed runtime readiness and explicitly configured application probes; dormant states separately labeled |
 | Storage | vpsctl storage --host b1 --image-budget-bytes BYTES | Actual Docker storage and reserve |
 | Baseline | vpsctl snapshot --host b1 --expected-source GIT_SHA > baseline.json | Selected metadata for all host containers before a release |
 | Verify runtime | vpsctl verify-runtime --host b1 --service oneapi --baseline baseline.json --expected-current sha256:PRIOR_ID --expected-source VPS_SHA --image REPO@sha256:DIGEST --image-source APP_SHA | Read-only immutable image/OCI identity, runtime health, two stable probes and sibling parity |
@@ -33,6 +33,16 @@ running image **config ID**. Do not confuse those identities.
 Use --root when the current directory is not the canonical VPS checkout.
 Use --help after any subcommand for flags. Every mutating command is plan-only
 by default; --apply is explicit and does not substitute for operator approval.
+Avoid retyping hashes and flags: save a reviewed release plan as JSON, then
+apply that exact typed plan (all identities and live preconditions are checked
+again; derived fields are recomputed, never executed):
+
+    vpsctl plan --host b1 --service wiki --image REPO@sha256:DIGEST --expected-current sha256:CONFIG_ID --image-budget-bytes BYTES --expected-source GIT_SHA > release.json
+    vpsctl release --plan release.json --apply
+
+The equivalent rollback dry-run JSON can be reused with
+vpsctl rollback --plan rollback.json --apply. Plan files cannot be combined
+with individual release flags.
 
 ## Activation contracts
 
@@ -74,7 +84,8 @@ backup restore or database compatibility.
 
 ## Safety invariants
 
-- Check exact reviewed clean source, local daemon identity and Docker root,
+- Check exact reviewed clean source, canonical host bind address and matching
+  local Docker daemon identity/root,
   not merely the current working directory or root filesystem. Reserve 20%
   free plus 512 MiB and the verified uncompressed image allocation estimate.
 - No secret values, resolved config, subprocess stderr, arbitrary command

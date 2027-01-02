@@ -8,6 +8,7 @@ import (
 type HealthReport struct {
 	Container    Container `json:"container"`
 	RuntimeReady bool      `json:"runtime_ready"`
+	Dormant      bool      `json:"dormant"`
 	Application  string    `json:"application_probe"`
 }
 
@@ -24,11 +25,22 @@ func (e Engine) Health(ctx context.Context, host, service string, probe func(con
 	for _, c := range containers {
 		report := HealthReport{Container: c, RuntimeReady: healthy(c), Application: "not configured"}
 		target, err := FindTarget(host, c.Service)
+		if err == nil && target.Profile == "dormant" {
+			report.Dormant = true
+			report.Application = "inactive by design"
+			if c.State == "running" {
+				report.Application = "unexpected dormant runtime"
+				failed = true
+			}
+			out = append(out, report)
+			continue
+		}
 		if err != nil {
 			report.Application = "unknown service"
 			failed = true
+		} else {
+			report.Application = applicationProbe(ctx, target, c, probe)
 		}
-		report.Application = applicationProbe(ctx, target, c, probe)
 		if !report.RuntimeReady || report.Application == "failed" {
 			failed = true
 		}

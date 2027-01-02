@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -216,7 +218,7 @@ func siteFixture(t *testing.T, service string) (Engine, *mock, Target) {
 	m := &mock{t: t, root: root, service: service, targetID: oldID, candidate: target.Repository + "@" + newImage, original: target.Repository + ":main", state: map[string]Container{}}
 	m.state[oldID] = Container{ID: oldID, Name: "/vps-" + service + "-1", Image: oldImage, State: "running", Project: "vps", Service: target.Service, Started: "old", ImageRef: m.original, ConfigHash: oldHash, NativePort: "100.122.41.16:" + profile.published}
 	m.state[siblingID] = Container{ID: siblingID, Name: "/vps-redis-1", Image: oldImage, State: "running", Project: "vps", Service: "redis", Started: "old"}
-	e := Engine{Root: root, Runner: m, HostName: func() (string, error) { return "b1", nil }, Disk: func(path string) (uint64, uint64, error) {
+	e := Engine{Root: root, Runner: m, HostName: func() (string, error) { return "b1", nil }, HostAddress: func(host string) (bool, error) { return host == "b1", nil }, Disk: func(path string) (uint64, uint64, error) {
 		if path != "/var/lib/docker" {
 			t.Fatal("not Docker storage")
 		}
@@ -511,5 +513,98 @@ func TestInspectTemplateSupportsMissingDockerHealthLabelsPorts(t *testing.T) {
 	var fields []json.RawMessage
 	if json.Unmarshal(out.Bytes(), &fields) != nil || len(fields) != 13 {
 		t.Fatal("invalid selected inspect projection")
+	}
+}
+
+func TestAccountingReadinessContract(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		ok   bool
+	}{
+		{`{"status":"ok","checks":{"database":"ok"}}`, true},
+		{`{"status":"ok","checks":{"database":"failed"}}`, false},
+		{`{"status":"ok","database":"ok"}`, false},
+		{`{"status":"unavailable","checks":{"database":"ok"}}`, false},
+	} {
+		res := &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(tc.body))}
+		if got := checkProbeResponse(accountingNative, res) == nil; got != tc.ok {
+			t.Fatal("Accounting readiness contract mismatch")
+		}
+	}
+}
+
+func TestExactOperationalHostAddressAndDaemon(t *testing.T) {
+	for host, ip := range map[string]string{"b1": "100.122.41.16", "home": "100.69.166.78", "dev": "100.75.198.70", "fs": "100.66.87.128"} {
+		if hostAddress(host) != ip {
+			t.Fatal("canonical bind identity differs")
+		}
+	}
+	if hostAddress("wrong") != "" {
+		t.Fatal("unknown host accepted")
+	}
+	for _, pair := range [][2]string{{"b1.laisky.com", "b1"}, {"home2", "home2"}, {"dev", "dev"}, {"server.example.com", "server.example.com"}} {
+		if !sameDaemonHost(pair[0], pair[1]) {
+			t.Fatal("same daemon host refused")
+		}
+	}
+	for _, pair := range [][2]string{{"b1", "home2"}, {"b1.laisky.com", "b1.other.example"}, {"", ""}, {"dev", "home"}} {
+		if sameDaemonHost(pair[0], pair[1]) {
+			t.Fatal("mismatched daemon accepted")
+		}
+	}
+}
+
+func TestPlanFileRevalidatesDerivedFieldsAndTarget(t *testing.T) {
+	_, m, target := fixture(t)
+	p, err := Plan(target, m.candidate, oldImage, 1<<30, revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "release.json")
+	write := func(p ReleasePlan) {
+		raw, err := json.Marshal(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(path, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p.ApplySupported = false
+	p.Workflow = "untrusted"
+	p.Steps = []string{"arbitrary instructions"}
+	write(p)
+	got, err := ReadPlan(path, false)
+	if err != nil || !got.ApplySupported || got.Workflow == "untrusted" || got.Steps[0] == "arbitrary instructions" {
+		t.Fatal("plan derived fields not recomputed")
+	}
+	if _, err = ReadPlan(path, true); err == nil {
+		t.Fatal("release plan accepted for rollback")
+	}
+	p.Target.Repository = "other"
+	write(p)
+	if _, err = ReadPlan(path, false); err == nil {
+		t.Fatal("forged plan target accepted")
+	}
+}
+
+func TestDormantObservedServiceIsNotAnOutage(t *testing.T) {
+	e, m, _ := fixture(t)
+	if err := os.WriteFile(filepath.Join(e.Root, "compose/home.yml"), []byte("test"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	e.HostAddress = func(host string) (bool, error) { return host == "home", nil }
+	c := m.state[oldID]
+	c.Service = "victoria-logs"
+	c.State = "exited"
+	m.state[oldID] = c
+	r, err := e.Health(context.Background(), "home", "victoria-logs", func(context.Context, string) error { t.Fatal("dormant probed"); return nil })
+	if err != nil || len(r) != 1 || !r[0].Dormant || r[0].Application != "inactive by design" {
+		t.Fatalf("dormant expected state: %+v %v", r, err)
+	}
+	c.State = "running"
+	m.state[oldID] = c
+	if _, err = e.Health(context.Background(), "home", "victoria-logs", func(context.Context, string) error { return nil }); err == nil {
+		t.Fatal("unexpected running dormant service accepted")
 	}
 }
