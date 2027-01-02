@@ -19,7 +19,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "vpsctl <list|validate|status|health|worker-idle|storage|snapshot|verify-runtime|oneapi-preflight|metube-preflight|metube-idle|accounting-preflight|plan|stage|pin|release|rollback|recovery-clear|backup-verify|accounting-restore-check> [flags]; mutating operations default to plan-only; use --apply explicitly")
+	fmt.Fprintln(os.Stderr, "vpsctl <list|validate|status|health|worker-idle|storage|snapshot|verify-runtime|oneapi-preflight|metube-preflight|metube-idle|python-ramjet-preflight|accounting-preflight|plan|stage|pin|release|rollback|recovery-clear|backup-verify|accounting-restore-check> [flags]; mutating operations default to plan-only; use --apply explicitly")
 }
 func out(v any) error {
 	enc := json.NewEncoder(os.Stdout)
@@ -65,7 +65,7 @@ func run(ctx context.Context, args []string) error {
 	case "metube-idle":
 		f.StringVar(&source, "expected-source", "", "exact reviewed VPS Git revision")
 		f.StringVar(&imageSource, "image-source", "", "exact reviewed MeTube observer source revision")
-	case "metube-preflight", "accounting-preflight":
+	case "metube-preflight", "accounting-preflight", "python-ramjet-preflight":
 		f.StringVar(&source, "expected-source", "", "exact reviewed VPS Git revision")
 	case "oneapi-preflight":
 		f.StringVar(&planPath, "plan", "", "previously emitted exact OneAPI release plan JSON")
@@ -237,6 +237,12 @@ func run(ctx context.Context, args []string) error {
 		return err
 	case "accounting-preflight":
 		report, err := e.AccountingPreflight(ctx, source, ops.Probe)
+		if outputErr := out(report); outputErr != nil {
+			return outputErr
+		}
+		return err
+	case "python-ramjet-preflight":
+		report, err := e.PythonRamjetPreflight(ctx, source, ops.Probe)
 		if outputErr := out(report); outputErr != nil {
 			return outputErr
 		}

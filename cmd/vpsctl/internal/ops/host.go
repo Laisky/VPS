@@ -356,7 +356,7 @@ func (e Engine) vaultCompose(ctx context.Context, quiet bool, host string, overl
 
 func Probe(ctx context.Context, url string) error {
 	switch url {
-	case broadcastNative, broadcastPublic, wikiNative, wikiPublic, oneAPINative, oneAPIPublic, accountingNative, accountingPublic, metubeNative, metubePublic:
+	case broadcastNative, broadcastPublic, wikiNative, wikiPublic, oneAPINative, oneAPIPublic, accountingNative, accountingPublic, metubeNative, metubePublic, pythonRamjetHealth:
 	default:
 		return errors.New("unqualified native probe")
 	}
@@ -380,6 +380,13 @@ func Probe(ctx context.Context, url string) error {
 func checkProbeResponse(url string, res *http.Response) error {
 	if res.StatusCode != 200 {
 		return fmt.Errorf("native probe HTTP %d", res.StatusCode)
+	}
+	if url == pythonRamjetHealth {
+		body, err := io.ReadAll(io.LimitReader(res.Body, 65))
+		if err != nil || len(body) > 64 || strings.TrimSpace(string(body)) != "hello, world" {
+			return errors.New("native Python Ramjet health marker not verified")
+		}
+		return nil
 	}
 	if url == oneAPINative || url == oneAPIPublic {
 		var body struct {
