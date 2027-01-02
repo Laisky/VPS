@@ -1,7 +1,8 @@
 # VPS operations CLI (vpsctl)
 
 Use one typed Go command for production operations instead of composing remote
-shell strings. The Go module is scoped to cmd/vpsctl; only the existing Ramjet age encryption library and its pinned dependencies are used for authenticated restore. Build on
+shell strings. When a capability is missing, extend and qualify vpsctl first
+rather than working around its guards. The Go module is scoped to cmd/vpsctl; only the existing Ramjet age encryption library and its pinned dependencies are used for authenticated restore. Build on
 a Linux operational host from the reviewed VPS checkout:
 
     cd cmd/vpsctl
@@ -14,6 +15,9 @@ running image **config ID**. Do not confuse those identities.
 
 | Operation | Interface | Scope |
 |---|---|---|
+| Image evidence | vpsctl image-evidence --host dev --target-host b1 --service oneapi --image REPO@sha256:DIGEST --image-source APP_SHA | Already-local immutable candidate, exact platform/source/config and measured cumulative image bytes; does not pull or run image |
+| Version | vpsctl version | Go runtime, platform, exact build VCS revision and modified flag |
+| Configure | vpsctl configure --host b1 --root /canonical/VPS --expected-source VPS_SHA --apply | Owner-private local root convenience after exact source and host validation; not an authorization |
 | Inventory | vpsctl list --host b1 | Every canonical service, including dormant profiles |
 | Syntax | vpsctl validate --host b1 | Unresolved Compose syntax only |
 | Vault preflight | vpsctl validate --host b1 --vault | Existing host manifest; quiet output |
@@ -272,3 +276,31 @@ filesystem headroom, and native readiness only. No database records or
 object listings are queried; no shutdown, format conversion, backup or
 restore is inferred. Database/storage apply remains gated on a separately
 qualified compatible native recovery procedure.
+
+### Canonical local configuration
+
+After publishing and verifying a vpsctl binary, run `vpsctl version` to
+confirm its exact clean build revision. Set the local root using the typed
+`configure` command with the correct host, explicit checkout path, reviewed
+source revision and explicit apply. The owner-private local configuration
+contains only the host/root, not credentials. Operations with an explicit
+`--root` still override it for isolated tests; when no root is supplied the
+configured canonical checkout is used. An invalid or mismatched
+configuration is rejected. The reviewed source, immutable image, expected
+runtime, recovery and native acceptance fences are unchanged.
+
+### Avoid retyping image allocation data
+
+On the qualification host, export the already-local exact immutable
+candidate using the typed `image-evidence` command (redirect into an
+owner-private 0600 JSON file). Transfer that reviewed evidence to the target
+host and pass `--image-evidence FILE` instead of manually entering
+`--image-budget-bytes` when planning or staging. The immutable candidate may
+be omitted from the command and is derived from the matched receipt. The
+service/target, platform and source revision must match; an explicitly
+provided different image or source fails. Evidence is a reviewed measurement
+of cumulative local image size, not cryptographic proof of physical storage
+allocation overhead; the host disk reserve and post-stage checks remain.
+Registry compressed layer descriptor sizes are not used as unpacked size
+proof. The command does not pull anything, make a release decision, or
+automatically reclaim disk.
