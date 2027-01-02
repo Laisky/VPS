@@ -15,10 +15,45 @@ esac
 
 root="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 cd "$root"
+# VPSCTL_HOST_LOCK_PROTOCOL_V1: share one host-local lock with the typed
+# vpsctl launcher. Read-only operations remain available during recovery.
+# Mutations are conservative: an unrecognized argument shape takes the lock.
+locked=false
+case "${1:-}" in
+  config|ps|images|version|top|logs|events|ls|port) ;;
+  *)
+    lock="/run/lock/laisky-vps-$host.lock"
+    if [[ ! -e "$lock" && ! -L "$lock" ]]; then
+      (umask 077; set -o noclobber; : > "$lock") 2>/dev/null || true
+    fi
+    [[ ! -L "$lock" && -f "$lock" && -O "$lock" && "$(stat -c %a "$lock")" == 600 ]] || {
+      echo 'VPS canonical host lock ownership/mode invalid' >&2; exit 1;
+    }
+    if [[ -e /proc/$$/fd/9 ]]; then
+      [[ "$(readlink /proc/$$/fd/9)" == "$lock" ]] || { echo 'Conflicting inherited host lock' >&2; exit 1; }
+    else
+      exec 9<>"$lock"
+    fi
+    [[ "$(stat -Lc '%d:%i' /proc/$$/fd/9)" == "$(stat -Lc '%d:%i' "$lock")" ]] || {
+      echo 'VPS canonical host lock changed' >&2; exit 1;
+    }
+    # Reentrant acquisition succeeds only with the same inherited open-file
+    # description. Do not trust a caller-supplied environment bypass.
+    flock -n 9 || { echo 'Another VPS operation holds the host lock' >&2; exit 1; }
+    locked=true
+    account_home="$(getent passwd "$(id -u)" | cut -d: -f6)"
+    [[ "$account_home" = /* ]] || { echo "Canonical account home unavailable" >&2; exit 1; }
+    recovery="$account_home/.local/state/vpsctl/$host/recovery.json"
+    if [[ -e "$recovery" || -L "$recovery" ]]; then
+      echo 'Unresolved VPS recovery journal; use typed recovery workflow before mutating' >&2; exit 1
+    fi
+    ;;
+esac
 # Explicit file preparation only; never write secrets on config/ps or ordinary up.
 if [[ "${1:-}" == prepare-files ]]; then
   [[ $# -eq 1 ]] || { echo "prepare-files takes no additional arguments" >&2; exit 2; }
-  exec ./scripts/vps-materialize.py "$host"
+  ./scripts/vps-materialize.py "$host"
+  exit $?
 fi
 # A guarded compound deployment may need one resolved environment for both
 # preflight and recreate. Preserve argv; never evaluate a shell expression here.
@@ -59,5 +94,9 @@ if [[ -x "$HOME/.local/bin/op" ]]; then
 else
   op="$(command -v op)" || { echo "1Password CLI is required" >&2; exit 2; }
 fi
-exec "$op" run "${refs[@]}" -- ./scripts/vault-compose-env.py \
-  "${command[@]}"
+if "$locked"; then
+  # Keep the launcher process (and lock FD) alive through the child lifetime.
+  "$op" run "${refs[@]}" -- ./scripts/vault-compose-env.py "${command[@]}"
+else
+  exec "$op" run "${refs[@]}" -- ./scripts/vault-compose-env.py "${command[@]}"
+fi

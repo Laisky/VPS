@@ -1,0 +1,51 @@
+name: VPS operations CLI
+
+on:
+  pull_request:
+    paths: ['cmd/vpsctl/**', 'compose/*.yml', 'scripts/vps-compose', 'configs/**/env-files.txt', '.github/workflows/vpsctl.yml']
+  push:
+    branches: [master]
+    paths: ['cmd/vpsctl/**', 'compose/*.yml', 'scripts/vps-compose', 'configs/**/env-files.txt', '.github/workflows/vpsctl.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: cmd/vpsctl/go.mod
+          cache: false
+      - name: Test typed operations without hosts or secrets
+        working-directory: cmd/vpsctl
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          docker pull postgres:17@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
+          VPSCTL_COMPOSE_TEST=1 VPSCTL_RESTORE_TEST=1 go test -race ./...
+          go build -trimpath -o "$RUNNER_TEMP/vpsctl" .
+      - name: Check canonical service inventory
+        run: |
+          bash -n scripts/vps-compose
+          python3 -m pip install --disable-pip-version-check 'PyYAML==6.0.3'
+          python3 - "$RUNNER_TEMP/vpsctl" <<'PY'
+          import json, subprocess, sys, yaml
+          from pathlib import Path
+          actual=json.loads(subprocess.check_output([sys.argv[1], 'list']))
+          def repository(image):
+              base=image.split('@',1)[0]
+              end=base.rfind(':')
+              return base[:end] if end>base.rfind('/') else base
+          expected={(host,service,repository(model['image'])) for host in ('b1','dev','home','fs') for service,model in yaml.safe_load(Path(f'compose/{host}.yml').read_text())['services'].items()}
+          found={(x['host'],x['service'],x['repository']) for x in actual}
+          assert len(found)==len(actual)
+          assert expected==found, f'Missing: {sorted(expected-found)} Extra: {sorted(found-expected)}'
+          print(f'Canonical inventory verified: {len(found)} services')
+          PY
