@@ -28,19 +28,7 @@ func (e Engine) Health(ctx context.Context, host, service string, probe func(con
 			report.Application = "unknown service"
 			failed = true
 		}
-		if profile, ok := staticProfile(target); ok {
-			if report.RuntimeReady && c.NativePort == "100.122.41.16:"+profile.published && probe(ctx, target.Probe) == nil && probe(ctx, profile.public) == nil {
-				report.Application = "native and public verified"
-			} else {
-				report.Application = "failed"
-			}
-		} else if target.Probe == oneAPINative {
-			if report.RuntimeReady && probe(ctx, target.Probe) == nil {
-				report.Application = "native verified"
-			} else {
-				report.Application = "failed"
-			}
-		}
+		report.Application = applicationProbe(ctx, target, c, probe)
 		if !report.RuntimeReady || report.Application == "failed" {
 			failed = true
 		}
@@ -82,4 +70,33 @@ func (e Engine) Storage(ctx context.Context, host string, budget uint64) (Storag
 		return report, errors.New("insufficient Docker storage headroom")
 	}
 	return report, nil
+}
+
+func applicationProbe(ctx context.Context, target Target, c Container, probe func(context.Context, string) error) string {
+	if profile, ok := staticProfile(target); ok {
+		if healthy(c) && c.NativePort == "100.122.41.16:"+profile.published && probe(ctx, target.Probe) == nil && probe(ctx, profile.public) == nil {
+			return "native and public verified"
+		}
+		return "failed"
+	}
+	if target.Probe == "" {
+		return "not configured"
+	}
+	if !healthy(c) || probe(ctx, target.Probe) != nil {
+		return "failed"
+	}
+	public := ""
+	switch target.Probe {
+	case oneAPINative:
+		public = oneAPIPublic
+	case accountingNative:
+		public = accountingPublic
+	}
+	if public != "" {
+		if probe(ctx, public) != nil {
+			return "failed"
+		}
+		return "native and public verified"
+	}
+	return "native verified"
 }

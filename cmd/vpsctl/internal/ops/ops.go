@@ -30,7 +30,7 @@ func (t Target) Key() string { return t.Host + "/" + t.Service }
 // Only canonical operational services belong here. A non-image profile is
 // intentionally not eligible for a generic image replacement.
 var Targets = []Target{
-	{"b1", "accounting", "ghcr.io/laisky/accounting", "database-migrating", "http://127.0.0.1:18084/readyz"},
+	{"b1", "accounting", "ghcr.io/laisky/accounting", "database-migrating", accountingNative},
 	{"b1", "derper", "ppcelery/derper", "specialized", ""},
 	{"b1", "trojan-go", "ppcelery/trojan-go", "specialized", ""},
 	{"b1", "glider", "ppcelery/glider", "specialized", ""},
@@ -41,7 +41,7 @@ var Targets = []Target{
 	{"b1", "mongodb6", "mongo", "database", ""},
 	{"b1", "dns", "axeleroy/dnsproxy", "specialized", ""},
 	{"b1", "doh", "satishweb/doh-server", "specialized", ""},
-	{"b1", "oneapi", "ppcelery/one-api", "application-workflow", "http://100.122.41.16:33000/api/status"},
+	{"b1", "oneapi", "ppcelery/one-api", "application-workflow", oneAPINative},
 	{"b1", "swag", "lscr.io/linuxserver/swag", "specialized", ""},
 	{"b1", "graphql", "ppcelery/laisky-blog-graphql", "application-workflow", ""},
 	{"b1", "nginx", "nginx", "specialized", ""},
@@ -62,7 +62,7 @@ var Targets = []Target{
 	{"home", "glider-gfw", "ppcelery/glider", "specialized", ""},
 	{"home", "monitor", "prom/node-exporter", "specialized", ""},
 	{"home", "pdf", "frooodle/s-pdf", "application-workflow", ""},
-	{"home", "metube", "ghcr.io/laisky/metube", "tenant-workflow", ""},
+	{"home", "metube", "ghcr.io/laisky/metube", "tenant-workflow", metubeNative},
 	{"home", "greptime", "greptime/greptimedb", "database", ""},
 	{"home", "otel-collector", "otel/opentelemetry-collector-contrib", "specialized", ""},
 	{"home", "victoria-metrics", "victoriametrics/victoria-metrics", "dormant", ""},

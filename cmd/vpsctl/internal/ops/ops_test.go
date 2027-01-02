@@ -187,7 +187,7 @@ func (m *mock) Run(_ context.Context, quiet bool, name string, args ...string) (
 			} else {
 				return nil, errors.New("unknown image")
 			}
-			return json.Marshal([]any{id, "linux", runtime.GOARCH, digests})
+			return json.Marshal([]any{id, "linux", runtime.GOARCH, digests, revision})
 		}
 	}
 	return nil, fmt.Errorf("unexpected modeled operation %s", name)
@@ -417,5 +417,79 @@ func TestHealthAndStorage(t *testing.T) {
 				t.Fatal("health/storage mutated")
 			}
 		}
+	}
+}
+
+func TestRuntimeEvidenceIsReadOnlyAndChecksSourceAndSiblings(t *testing.T) {
+	e, m, target := siteFixture(t, "wiki")
+	ctx := context.Background()
+	before, err := e.Capture(ctx, target.Host, revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Simulate an already-completed external release. The verification method
+	// must not stage, recreate, pin, change data, or execute a shell.
+	old := m.state[oldID]
+	delete(m.state, oldID)
+	old.ID = newID
+	old.Image = newImage
+	old.ImageRef = m.candidate
+	old.ConfigHash = newHash
+	m.state[newID] = old
+	m.targetID = newID
+	m.pulled = true
+	probe := func(context.Context, string) error { return nil }
+	report, err := e.VerifyRuntime(ctx, target, before, oldImage, revision, m.candidate, revision, probe)
+	if err != nil || !report.RuntimeVerified || !report.SiblingsUnchanged || !report.ImmutableRuntimeReference || report.ImageSource != revision || report.Application != "native and public verified" {
+		t.Fatalf("runtime evidence: %+v %v", report, err)
+	}
+	if _, err = e.VerifyRuntime(ctx, target, before, oldImage, revision, m.candidate, strings.Repeat("6", 40), probe); err == nil {
+		t.Fatal("unexpected OCI source accepted")
+	}
+	sibling := m.state[siblingID]
+	sibling.Restarts++
+	m.state[siblingID] = sibling
+	report, err = e.VerifyRuntime(ctx, target, before, oldImage, revision, m.candidate, revision, probe)
+	if err == nil || report.SiblingsUnchanged || report.RuntimeVerified {
+		t.Fatal("sibling drift accepted")
+	}
+	for _, argv := range m.commands {
+		for _, arg := range argv {
+			if arg == "pull" || arg == "up" || arg == "tag" {
+				t.Fatal("verification mutated")
+			}
+		}
+	}
+}
+func TestSnapshotStrictRead(t *testing.T) {
+	e, _, target := fixture(t)
+	s, err := e.Capture(context.Background(), target.Host, revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "baseline.json")
+	if err = os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ReadSnapshot(path)
+	if err != nil || got.Source != s.Source || len(got.Containers) != 2 {
+		t.Fatal("valid snapshot refused")
+	}
+	if err = os.WriteFile(path, append(raw, []byte("{}")...), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = ReadSnapshot(path); err == nil {
+		t.Fatal("trailing input accepted")
+	}
+	alias := path + ".alias"
+	if err = os.Symlink(path, alias); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = ReadSnapshot(alias); err == nil {
+		t.Fatal("symlink accepted")
 	}
 }

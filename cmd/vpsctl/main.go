@@ -19,7 +19,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "vpsctl <list|validate|status|health|storage|plan|stage|pin|release|rollback|recovery-clear|backup-verify> [flags]; mutating operations default to plan-only; use --apply explicitly")
+	fmt.Fprintln(os.Stderr, "vpsctl <list|validate|status|health|storage|snapshot|verify-runtime|plan|stage|pin|release|rollback|recovery-clear|backup-verify> [flags]; mutating operations default to plan-only; use --apply explicitly")
 }
 func out(v any) error {
 	enc := json.NewEncoder(os.Stdout)
@@ -38,7 +38,7 @@ func run(ctx context.Context, args []string) error {
 	cmd := args[0]
 	f := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	f.SetOutput(io.Discard)
-	var host, service, image, expected, source, rollbackRef, root, archive, hash string
+	var host, service, image, expected, source, rollbackRef, root, archive, hash, baseline, imageSource string
 	var apply, secret bool
 	var budget uint64
 	f.StringVar(&root, "root", ".", "trusted canonical VPS checkout")
@@ -51,6 +51,17 @@ func run(ctx context.Context, args []string) error {
 	case "status", "health":
 		f.StringVar(&host, "host", "", "canonical host")
 		f.StringVar(&service, "service", "", "optional exact service")
+	case "snapshot":
+		f.StringVar(&host, "host", "", "canonical host")
+		f.StringVar(&source, "expected-source", "", "complete reviewed VPS Git revision")
+	case "verify-runtime":
+		f.StringVar(&host, "host", "", "canonical host")
+		f.StringVar(&service, "service", "", "exact service")
+		f.StringVar(&baseline, "baseline", "", "prior host snapshot file")
+		f.StringVar(&expected, "expected-current", "", "complete prior image config ID sha256")
+		f.StringVar(&source, "expected-source", "", "complete reviewed VPS Git revision")
+		f.StringVar(&image, "image", "", "complete immutable image repository digest")
+		f.StringVar(&imageSource, "image-source", "", "expected OCI source revision for application images")
 	case "storage":
 		f.StringVar(&host, "host", "", "canonical host")
 		f.Uint64Var(&budget, "image-budget-bytes", 0, "verified uncompressed allocation to check")
@@ -126,6 +137,26 @@ func run(ctx context.Context, args []string) error {
 		return err
 	case "storage":
 		report, err := e.Storage(ctx, host, budget)
+		if outputErr := out(report); outputErr != nil {
+			return outputErr
+		}
+		return err
+	case "snapshot":
+		s, err := e.Capture(ctx, host, source)
+		if err != nil {
+			return err
+		}
+		return out(s)
+	case "verify-runtime":
+		t, err := ops.FindTarget(host, service)
+		if err != nil {
+			return err
+		}
+		before, err := ops.ReadSnapshot(baseline)
+		if err != nil {
+			return err
+		}
+		report, err := e.VerifyRuntime(ctx, t, before, expected, source, image, imageSource, ops.Probe)
 		if outputErr := out(report); outputErr != nil {
 			return outputErr
 		}

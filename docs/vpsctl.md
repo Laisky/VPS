@@ -20,6 +20,8 @@ running image **config ID**. Do not confuse those identities.
 | Current state | vpsctl status --host b1 --service wiki | Selected container identity, image and health fields |
 | Health | vpsctl health --host b1 [--service wiki] | Runtime readiness and explicitly configured application probes |
 | Storage | vpsctl storage --host b1 --image-budget-bytes BYTES | Actual Docker storage and reserve |
+| Baseline | vpsctl snapshot --host b1 --expected-source GIT_SHA > baseline.json | Selected metadata for all host containers before a release |
+| Verify runtime | vpsctl verify-runtime --host b1 --service oneapi --baseline baseline.json --expected-current sha256:PRIOR_ID --expected-source VPS_SHA --image REPO@sha256:DIGEST --image-source APP_SHA | Read-only immutable image/OCI identity, runtime health, two stable probes and sibling parity |
 | Plan | vpsctl plan --host b1 --service wiki --image REPO@sha256:DIGEST --expected-current sha256:CONFIG_ID --image-budget-bytes BYTES --expected-source GIT_SHA | No mutation; profile-specific required evidence |
 | Stage | vpsctl stage --host b1 --service wiki --image REPO@sha256:DIGEST --image-budget-bytes BYTES [--apply] | Exact image pull only |
 | Pin | vpsctl pin --host b1 --service wiki --expected-current sha256:CONFIG_ID --expected-source GIT_SHA [--apply] | Retain exact local rollback image and config receipt |
@@ -58,7 +60,17 @@ into typed adapters, rather than replace them with a general Compose up:
 
 This candidate does not replace the existing guarded source CI or database
 backup/restore workflow. It is not an arbitrary shell or remote SSH runner.
-A profile marked unsupported is not an accepted deployment.
+A profile marked unsupported is not an accepted deployment. Use snapshot and
+verify-runtime to remove manual command construction from existing guarded
+workflows now. The latter verifies the actual registry image config ID, OCI
+source where applicable, exact target, stable Docker readiness and unchanged
+siblings. It separately reports whether the running image reference is
+immutable and which application probes ran. OneAPI and Accounting check
+native and public readiness; MeTube checks its existing native sign-in
+health endpoint; a profile without an application probe reports that fact.
+This is shared runtime evidence, not proof of domain-specific release
+acceptance such as tenant isolation, task completion, telemetry admission,
+backup restore or database compatibility.
 
 ## Safety invariants
 
@@ -93,7 +105,8 @@ A profile marked unsupported is not an accepted deployment.
 Tests model both typed site profiles, successful activation, selected-only
 arguments, invalid targets/digests/source, storage floor, baseline drift,
 native/public failures, exact rollback, recovery retention, shared lock and
-quiet output. Real Compose tests verify both profiles and reject mutable pins
+quiet output, strict snapshot file parsing, OCI source mismatch and read-only
+runtime/sibling validation. Real Compose tests verify both profiles and reject mutable pins
 and unqualified mounts; CI checks inventory and repository parity against all
 canonical Compose files.
 No production release is performed by the tests. Qualified live activation

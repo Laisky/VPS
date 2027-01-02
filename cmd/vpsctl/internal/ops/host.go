@@ -25,6 +25,10 @@ const broadcastPublic = "https://notes.laisky.com/"
 const wikiNative = "http://100.122.41.16:21313/"
 const wikiPublic = "https://wiki.laisky.com/"
 const oneAPINative = "http://100.122.41.16:33000/api/status"
+const oneAPIPublic = "https://oneapi.laisky.com/api/status"
+const accountingNative = "http://127.0.0.1:18084/readyz"
+const accountingPublic = "https://accounting.laisky.com/"
+const metubeNative = "http://100.69.166.78:22081/auth/sign-in"
 
 func localCommandEnv(src []string) []string {
 	out := make([]string, 0, len(src)+1)
@@ -91,8 +95,9 @@ func (e Engine) dockerStorage(ctx context.Context, host string) (string, error) 
 }
 
 type ImageMeta struct {
-	ID          string
-	RepoDigests []string
+	ID             string
+	RepoDigests    []string
+	SourceRevision string
 }
 
 func normalizeDigest(ref string) string {
@@ -101,24 +106,24 @@ func normalizeDigest(ref string) string {
 	return ref
 }
 func (e Engine) image(ctx context.Context, ref string) (ImageMeta, error) {
-	raw, err := e.Runner.Run(ctx, false, "docker", "image", "inspect", "--format", `[{{json .Id}},{{json .Os}},{{json .Architecture}},{{json .RepoDigests}}]`, ref)
+	raw, err := e.Runner.Run(ctx, false, "docker", "image", "inspect", "--format", `[{{json .Id}},{{json .Os}},{{json .Architecture}},{{json .RepoDigests}},{{json (index .Config.Labels "org.opencontainers.image.revision")}}]`, ref)
 	if err != nil {
 		return ImageMeta{}, err
 	}
 	var a []json.RawMessage
-	if json.Unmarshal(raw, &a) != nil || len(a) != 4 {
+	if json.Unmarshal(raw, &a) != nil || len(a) != 5 {
 		return ImageMeta{}, errors.New("invalid image metadata")
 	}
-	var id, osName, arch string
+	var id, osName, arch, source string
 	var digests []string
-	if json.Unmarshal(a[0], &id) != nil || json.Unmarshal(a[1], &osName) != nil || json.Unmarshal(a[2], &arch) != nil || json.Unmarshal(a[3], &digests) != nil ||
+	if json.Unmarshal(a[0], &id) != nil || json.Unmarshal(a[1], &osName) != nil || json.Unmarshal(a[2], &arch) != nil || json.Unmarshal(a[3], &digests) != nil || json.Unmarshal(a[4], &source) != nil ||
 		!IsDigest(id) || osName != "linux" || arch != runtime.GOARCH {
 		return ImageMeta{}, errors.New("unverified image or architecture")
 	}
 	if strings.Contains(ref, "@") && !slices.ContainsFunc(digests, func(d string) bool { return normalizeDigest(d) == normalizeDigest(ref) }) {
 		return ImageMeta{}, errors.New("image does not contain exact requested registry digest")
 	}
-	return ImageMeta{ID: id, RepoDigests: digests}, nil
+	return ImageMeta{ID: id, RepoDigests: digests, SourceRevision: source}, nil
 }
 
 func (e Engine) stageLocked(ctx context.Context, t Target, ref string, budget uint64) (string, error) {
@@ -293,7 +298,7 @@ func (e Engine) vaultCompose(ctx context.Context, quiet bool, host string, overl
 
 func Probe(ctx context.Context, url string) error {
 	switch url {
-	case broadcastNative, broadcastPublic, wikiNative, wikiPublic, oneAPINative:
+	case broadcastNative, broadcastPublic, wikiNative, wikiPublic, oneAPINative, oneAPIPublic, accountingNative, accountingPublic, metubeNative:
 	default:
 		return errors.New("unqualified native probe")
 	}
@@ -314,7 +319,7 @@ func Probe(ctx context.Context, url string) error {
 	if res.StatusCode != 200 {
 		return fmt.Errorf("native probe HTTP %d", res.StatusCode)
 	}
-	if url == oneAPINative {
+	if url == oneAPINative || url == oneAPIPublic {
 		var body struct {
 			Success bool `json:"success"`
 		}
@@ -323,9 +328,24 @@ func Probe(ctx context.Context, url string) error {
 		}
 		return nil
 	}
+	if url == accountingNative {
+		var body struct {
+			Status   string `json:"status"`
+			Database string `json:"database"`
+		}
+		if json.NewDecoder(io.LimitReader(res.Body, 32<<10)).Decode(&body) != nil || body.Status != "ok" || body.Database != "ok" {
+			return errors.New("Accounting database readiness not verified")
+		}
+		return nil
+	}
 	marker := "laiskynotes"
-	if url == wikiNative || url == wikiPublic {
+	switch url {
+	case wikiNative, wikiPublic:
 		marker = "Laisky Wiki | Wiki"
+	case accountingPublic:
+		marker = "Accounting"
+	case metubeNative:
+		marker = "<html"
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, (512<<10)+1))
 	if err != nil || len(body) > 512<<10 || !strings.Contains(res.Header.Get("Content-Type"), "text/html") || !strings.Contains(string(body), marker) {
