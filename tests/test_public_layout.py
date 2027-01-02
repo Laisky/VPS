@@ -12,7 +12,7 @@ import unittest
 ROOT=Path(__file__).resolve().parents[1]
 HOSTS=('b1','dev','fs','home')
 APPS=('arweave','ci','ego','gargantua','puppeteer','ramjet','shadowsocks-rss','shadowsocks','tengine','trojan-go','pccs','postgre','tinyproxy','derper','glider')
-ALLOWED_ROOT={'.github','.gitignore','LICENSE','README.md','compose','configs','docker','docs','scripts','tests'}
+ALLOWED_ROOT={'.github','.gitignore','LICENSE','README.md','cmd','compose','configs','docker','docs','scripts','tests'}
 
 class PublicLayoutTests(unittest.TestCase):
     def test_no_legacy_root_or_nested_aliases(self):
@@ -23,6 +23,9 @@ class PublicLayoutTests(unittest.TestCase):
             tracked=[p for p in ROOT.rglob('*') if p.is_file() or p.is_symlink()]
         self.assertEqual({p.relative_to(ROOT).parts[0] for p in tracked}, ALLOWED_ROOT)
         self.assertFalse(any(p.is_symlink() for p in tracked))
+        cmd_paths=[p.relative_to(ROOT) for p in tracked if p.relative_to(ROOT).parts[0]=='cmd']
+        self.assertTrue(cmd_paths)
+        self.assertTrue(all(len(p.parts)>2 and p.parts[1]=='vpsctl' and (p.suffix=='.go' or p==Path('cmd/vpsctl/go.mod')) for p in cmd_paths))
 
     def test_only_current_hosts_in_operational_compose_tree(self):
         expected = {f"{host}.yml" for host in ("b1", "dev", "fs", "home")}

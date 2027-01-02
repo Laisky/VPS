@@ -12,6 +12,7 @@ purpose**, rather than by a collection of top-level app names.
 | `compose/observability/` | Explicit independently deployed role definitions |
 | `docker/<app>/` | Image build contexts |
 | `scripts/` | Credential-aware release and operational entrypoints |
+| `cmd/vpsctl/` | Typed Go operations and reviewed release contracts |
 | `tests/` | Native behavior, model-parity and migration regressions |
 | `docs/` | Service runbooks and historical migration records |
 
@@ -37,6 +38,13 @@ Canonical read-only syntax check from repository root, without secret injection:
 docker compose -p vps --project-directory "$PWD" -f compose/b1.yml \
   config --no-interpolate --no-env-resolution --quiet
 ```
+
+## Typed operations CLI
+
+See [vpsctl](docs/vpsctl.md) for the host inventory, quiet validation, health,
+storage, release planning and qualified immutable image operations. Mutating
+commands default to plan-only. Existing specialized release contracts remain
+authoritative until their typed adapters are qualified.
 
 ## Standard vault-aware Compose launcher
 
