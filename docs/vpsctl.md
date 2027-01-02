@@ -15,6 +15,7 @@ running image **config ID**. Do not confuse those identities.
 
 | Operation | Interface | Scope |
 |---|---|---|
+| Image evidence | vpsctl image-evidence --host dev --target-host b1 --service oneapi --image REPO@sha256:DIGEST --image-source APP_SHA | Already-local immutable candidate, exact platform/source/config and measured cumulative image bytes; does not pull or run image |
 | Version | vpsctl version | Go runtime, platform, exact build VCS revision and modified flag |
 | Configure | vpsctl configure --host b1 --root /canonical/VPS --expected-source VPS_SHA --apply | Owner-private local root convenience after exact source and host validation; not an authorization |
 | Inventory | vpsctl list --host b1 | Every canonical service, including dormant profiles |
@@ -287,3 +288,19 @@ contains only the host/root, not credentials. Operations with an explicit
 configured canonical checkout is used. An invalid or mismatched
 configuration is rejected. The reviewed source, immutable image, expected
 runtime, recovery and native acceptance fences are unchanged.
+
+### Avoid retyping image allocation data
+
+On the qualification host, export the already-local exact immutable
+candidate using the typed `image-evidence` command (redirect into an
+owner-private 0600 JSON file). Transfer that reviewed evidence to the target
+host and pass `--image-evidence FILE` instead of manually entering
+`--image-budget-bytes` when planning or staging. The immutable candidate may
+be omitted from the command and is derived from the matched receipt. The
+service/target, platform and source revision must match; an explicitly
+provided different image or source fails. Evidence is a reviewed measurement
+of cumulative local image size, not cryptographic proof of physical storage
+allocation overhead; the host disk reserve and post-stage checks remain.
+Registry compressed layer descriptor sizes are not used as unpacked size
+proof. The command does not pull anything, make a release decision, or
+automatically reclaim disk.

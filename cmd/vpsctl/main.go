@@ -21,7 +21,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "vpsctl <version|configure|list|validate|status|health|worker-idle|storage|snapshot|verify-runtime|oneapi-preflight|metube-preflight|metube-idle|python-ramjet-preflight|data-preflight|accounting-preflight|plan|stage|pin|release|rollback|recovery-clear|backup-verify|accounting-restore-check> [flags]; mutating operations default to plan-only; use --apply explicitly")
+	fmt.Fprintln(os.Stderr, "vpsctl <version|configure|image-evidence|list|validate|status|health|worker-idle|storage|snapshot|verify-runtime|oneapi-preflight|metube-preflight|metube-idle|python-ramjet-preflight|data-preflight|accounting-preflight|plan|stage|pin|release|rollback|recovery-clear|backup-verify|accounting-restore-check> [flags]; mutating operations default to plan-only; use --apply explicitly")
 }
 func out(v any) error {
 	enc := json.NewEncoder(os.Stdout)
@@ -40,7 +40,7 @@ func run(ctx context.Context, args []string) error {
 	cmd := args[0]
 	f := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	f.SetOutput(io.Discard)
-	var host, service, image, expected, source, rollbackRef, root, archive, hash, baseline, imageSource, planPath, priorImageSource string
+	var host, service, image, expected, source, rollbackRef, root, archive, hash, baseline, imageSource, planPath, priorImageSource, targetHost, evidencePath string
 	var apply, secret, resolved, rollbackCompatible, captureCurrent bool
 	var budget uint64
 	f.StringVar(&root, "root", "", "trusted canonical VPS checkout (default local configuration or current directory)")
@@ -50,6 +50,12 @@ func run(ctx context.Context, args []string) error {
 		f.StringVar(&host, "host", "", "canonical host")
 		f.StringVar(&source, "expected-source", "", "exact reviewed VPS Git revision")
 		f.BoolVar(&apply, "apply", false, "save owner-private canonical root configuration")
+	case "image-evidence":
+		f.StringVar(&host, "host", "", "local qualification host")
+		f.StringVar(&targetHost, "target-host", "", "intended target host")
+		f.StringVar(&service, "service", "", "intended service")
+		f.StringVar(&image, "image", "", "already-local immutable candidate repository digest")
+		f.StringVar(&imageSource, "image-source", "", "expected exact OCI source revision")
 	case "list":
 		f.StringVar(&host, "host", "", "optional host filter")
 	case "validate":
@@ -91,6 +97,7 @@ func run(ctx context.Context, args []string) error {
 		f.StringVar(&service, "service", "", "exact service")
 		f.StringVar(&image, "image", "", "immutable repository@sha256 digest")
 		f.Uint64Var(&budget, "image-budget-bytes", 0, "verified maximum uncompressed image allocation")
+		f.StringVar(&evidencePath, "image-evidence", "", "reviewed owner-private cumulative image measurement JSON")
 		if cmd != "stage" {
 			f.StringVar(&expected, "expected-current", "", "complete current image config ID sha256")
 			f.StringVar(&source, "expected-source", "", "complete reviewed VPS Git revision")
@@ -214,7 +221,32 @@ func run(ctx context.Context, args []string) error {
 		}
 		return err
 	}
+	if evidencePath != "" {
+		if budget != 0 {
+			return errors.New("choose manual image budget or measured image evidence")
+		}
+		t, err := ops.FindTarget(host, service)
+		if err != nil {
+			return err
+		}
+		ev, err := ops.ReadImageEvidence(evidencePath, t, image, imageSource)
+		if err != nil {
+			return err
+		}
+		budget = ev.CumulativeBytes
+		image = ev.Image
+	}
 	switch cmd {
+	case "image-evidence":
+		t, err := ops.FindTarget(targetHost, service)
+		if err != nil {
+			return err
+		}
+		report, err := e.MeasureImage(ctx, host, t, image, imageSource)
+		if err != nil {
+			return err
+		}
+		return out(report)
 	case "configure":
 		cfg, err := e.ConfigureLocal(ctx, host, source, apply)
 		if err != nil {
