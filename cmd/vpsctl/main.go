@@ -12,6 +12,8 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
+	"runtime/debug"
 	"syscall"
 	"time"
 
@@ -19,7 +21,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "vpsctl <list|validate|status|health|worker-idle|storage|snapshot|verify-runtime|oneapi-preflight|metube-preflight|metube-idle|python-ramjet-preflight|data-preflight|accounting-preflight|plan|stage|pin|release|rollback|recovery-clear|backup-verify|accounting-restore-check> [flags]; mutating operations default to plan-only; use --apply explicitly")
+	fmt.Fprintln(os.Stderr, "vpsctl <version|configure|list|validate|status|health|worker-idle|storage|snapshot|verify-runtime|oneapi-preflight|metube-preflight|metube-idle|python-ramjet-preflight|data-preflight|accounting-preflight|plan|stage|pin|release|rollback|recovery-clear|backup-verify|accounting-restore-check> [flags]; mutating operations default to plan-only; use --apply explicitly")
 }
 func out(v any) error {
 	enc := json.NewEncoder(os.Stdout)
@@ -41,8 +43,13 @@ func run(ctx context.Context, args []string) error {
 	var host, service, image, expected, source, rollbackRef, root, archive, hash, baseline, imageSource, planPath, priorImageSource string
 	var apply, secret, resolved, rollbackCompatible, captureCurrent bool
 	var budget uint64
-	f.StringVar(&root, "root", ".", "trusted canonical VPS checkout")
+	f.StringVar(&root, "root", "", "trusted canonical VPS checkout (default local configuration or current directory)")
 	switch cmd {
+	case "version":
+	case "configure":
+		f.StringVar(&host, "host", "", "canonical host")
+		f.StringVar(&source, "expected-source", "", "exact reviewed VPS Git revision")
+		f.BoolVar(&apply, "apply", false, "save owner-private canonical root configuration")
 	case "list":
 		f.StringVar(&host, "host", "", "optional host filter")
 	case "validate":
@@ -135,6 +142,39 @@ func run(ctx context.Context, args []string) error {
 	if err := f.Parse(args[1:]); err != nil || f.NArg() != 0 {
 		return errors.New("invalid flags or extra positional arguments")
 	}
+	if cmd == "version" {
+		if root != "" {
+			return errors.New("version does not take a root")
+		}
+		info, ok := debug.ReadBuildInfo()
+		evidence := map[string]any{"go_version": runtime.Version(), "go_os": runtime.GOOS, "go_arch": runtime.GOARCH}
+		if ok {
+			for _, v := range info.Settings {
+				if v.Key == "vcs.revision" || v.Key == "vcs.modified" {
+					evidence[v.Key] = v.Value
+				}
+			}
+		}
+		return out(evidence)
+	}
+	if cmd == "configure" && root == "" {
+		return errors.New("configure requires an explicit canonical root")
+	}
+	if root == "" {
+		root = "."
+		if cmd != "list" && cmd != "backup-verify" {
+			cfg, found, err := ops.LoadLocalConfig()
+			if err != nil {
+				return err
+			}
+			if found {
+				if host != "" && host != cfg.Host {
+					return errors.New("configured host differs; select exact --root explicitly")
+				}
+				root = cfg.Root
+			}
+		}
+	}
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return errors.New("invalid root")
@@ -175,6 +215,12 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	switch cmd {
+	case "configure":
+		cfg, err := e.ConfigureLocal(ctx, host, source, apply)
+		if err != nil {
+			return err
+		}
+		return out(map[string]any{"host": cfg.Host, "root": cfg.Root, "configured": apply})
 	case "list":
 		if host != "" && !ops.ValidHost(host) {
 			return errors.New("unknown host")

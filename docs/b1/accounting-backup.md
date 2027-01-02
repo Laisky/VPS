@@ -26,6 +26,8 @@ CREATE DATABASE accounting_recovery OWNER accounting;
 REVOKE ALL ON DATABASE accounting_recovery FROM PUBLIC;
 ```
 
+Use `vpsctl accounting-restore-check` for the isolated Dev restore qualification of a verified owner-private .age archive; the command authenticates the entire bounded archive before replay and verifies scoped data/schema parity when an independent quiescent source fingerprint is available. Use the procedure below for the complete independent recovery proof, including role/ACL verification not inferred by the fingerprint.
+
 Fetch the exact authenticated object VersionId and compare its normalized
 HEAD/GET ETag and a ciphertext SHA-256; never substitute a newly generated dump
 for the accepted immutable object. A reverse proxy may omit HEAD Content-Length
