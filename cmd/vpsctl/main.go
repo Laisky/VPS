@@ -78,8 +78,8 @@ func run(ctx context.Context, args []string) error {
 		if cmd != "stage" {
 			f.StringVar(&expected, "expected-current", "", "complete current image config ID sha256")
 			f.StringVar(&source, "expected-source", "", "complete reviewed VPS Git revision")
-			f.StringVar(&imageSource, "image-source", "", "complete reviewed app OCI source revision (OneAPI)")
-			f.StringVar(&priorImageSource, "expected-image-source", "", "exact prior OneAPI OCI source revision")
+			f.StringVar(&imageSource, "image-source", "", "complete reviewed app OCI source revision (qualified application)")
+			f.StringVar(&priorImageSource, "expected-image-source", "", "exact prior app OCI source revision")
 			f.BoolVar(&rollbackCompatible, "rollback-compatible", false, "reviewed schema/data compatibility for image-only rollback")
 		}
 		if cmd == "plan" {
@@ -87,7 +87,7 @@ func run(ctx context.Context, args []string) error {
 		}
 		if cmd == "release" {
 			f.StringVar(&planPath, "plan", "", "previously emitted release plan JSON")
-			f.BoolVar(&resolved, "resolved", false, "internal OneAPI resolved process")
+			f.BoolVar(&resolved, "resolved", false, "internal resolved application process")
 		}
 		if cmd != "plan" {
 			f.BoolVar(&apply, "apply", false, "perform operation after preflight")
@@ -99,11 +99,11 @@ func run(ctx context.Context, args []string) error {
 		f.StringVar(&source, "expected-source", "", "complete reviewed VPS Git revision")
 		if cmd == "rollback" {
 			f.StringVar(&planPath, "plan", "", "previously emitted rollback plan JSON")
-			f.BoolVar(&resolved, "resolved", false, "internal OneAPI resolved process")
+			f.BoolVar(&resolved, "resolved", false, "internal resolved application process")
 			f.StringVar(&rollbackRef, "rollback-ref", "", "exact retained local rollback reference")
 		}
 		if cmd == "recovery-clear" {
-			f.BoolVar(&resolved, "resolved", false, "internal OneAPI resolved process")
+			f.BoolVar(&resolved, "resolved", false, "internal resolved application process")
 		}
 		f.BoolVar(&apply, "apply", false, "explicitly perform checked operation")
 	case "backup-verify":
@@ -146,9 +146,9 @@ func run(ctx context.Context, args []string) error {
 		var result ops.ReleaseResult
 		if resolved {
 			if cmd == "rollback" {
-				result, err = e.OneAPIResolvedRollback(ctx, p)
+				result, err = e.ResolvedApplicationRollback(ctx, p)
 			} else {
-				result, err = e.OneAPIResolvedRelease(ctx, p)
+				result, err = e.ResolvedApplicationRelease(ctx, p)
 			}
 		} else if cmd == "rollback" {
 			result, err = e.Rollback(ctx, p, ops.Probe)
@@ -274,7 +274,7 @@ func run(ctx context.Context, args []string) error {
 		}
 		p, err := ops.Plan(t, image, expected, budget, source, imageSource)
 		if err == nil {
-			p, err = ops.ConfigureOneAPICompatibility(p, priorImageSource, rollbackCompatible)
+			p, err = ops.ConfigureApplicationCompatibility(p, priorImageSource, rollbackCompatible)
 		}
 		if err != nil {
 			return err
@@ -330,7 +330,7 @@ func run(ctx context.Context, args []string) error {
 			return out(pin)
 		}
 		if resolved {
-			err = e.OneAPIResolvedRecoveryClear(ctx, t, expected, source)
+			err = e.ResolvedApplicationRecoveryClear(ctx, t, expected, source)
 		} else {
 			err = e.RecoveryClear(ctx, t, expected, source, ops.Probe)
 		}

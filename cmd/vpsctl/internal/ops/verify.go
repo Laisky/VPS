@@ -159,7 +159,7 @@ func (e Engine) VerifyRuntime(ctx context.Context, t Target, before RuntimeSnaps
 		report.ImmutableRuntimeReference = normalizeDigest(c.ImageRef) == normalizeDigest(ref)
 		report.ContainerHealthy = healthy(c)
 		report.SiblingsUnchanged = SiblingsUnchanged(before.Containers, states, old.ID, c.ID)
-		report.Application = applicationProbe(ctx, t, c, probe)
+		report.Application = e.runtimeApplicationProbe(ctx, t, c, probe)
 		if !report.ContainerHealthy || !report.SiblingsUnchanged || report.Application == "failed" {
 			return report, errors.New("target readiness or sibling parity failed")
 		}

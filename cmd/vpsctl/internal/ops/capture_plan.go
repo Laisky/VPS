@@ -37,13 +37,13 @@ func (e Engine) CapturePlan(ctx context.Context, t Target, ref, source, imageSou
 		return ReleasePlan{}, errors.New("healthy selected prior runtime required")
 	}
 	var priorSource string
-	if isOneAPI(t) {
-		if err = e.checkOneAPIActive(t, old); err != nil {
+	if isCompatibleApplication(t) {
+		if err = e.checkApplicationActive(t, old); err != nil {
 			return ReleasePlan{}, err
 		}
 		meta, err := e.image(ctx, old.Image)
 		if err != nil || meta.ID != old.Image || !validRevision(meta.SourceRevision) {
-			return ReleasePlan{}, errors.New("exact prior OneAPI OCI source identity unavailable")
+			return ReleasePlan{}, errors.New("exact prior application OCI source identity unavailable")
 		}
 		priorSource = meta.SourceRevision
 	}
@@ -51,7 +51,7 @@ func (e Engine) CapturePlan(ctx context.Context, t Target, ref, source, imageSou
 	if err != nil {
 		return ReleasePlan{}, err
 	}
-	p, err = ConfigureOneAPICompatibility(p, priorSource, compatible)
+	p, err = ConfigureApplicationCompatibility(p, priorSource, compatible)
 	if err != nil {
 		return ReleasePlan{}, err
 	}

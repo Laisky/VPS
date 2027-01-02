@@ -54,7 +54,7 @@ activation until a reviewed VPS commit pins that exact immutable image.
 Read-only checks, planning, staging and pinning are shared operations; the
 latter do not establish application compatibility.
 
-The typed OneAPI B1 image-only adapter is also available behind its exact
+The typed OneAPI and GraphQL B1 image-only adapters are also available behind its exact
 source and reviewed rollback compatibility contract (see below). The registry
 reports the existing service-specific workflow and required gates; generic
 apply refuses other profiles. Migrate the remaining existing contracts
@@ -63,7 +63,7 @@ into typed adapters, rather than replace them with a general Compose up:
 | Profile | Required native contract before apply |
 |---|---|
 | One API | Typed image-only adapter: exact prior/candidate OCI revisions, reviewed compatible schema/data, same resolved OTLP admission, existing compatibility overlays, exact health/rollback |
-| GraphQL | Auth/compatibility, OTLP, API and dependent service smoke, rollback |
+| GraphQL | Typed immutable image-only adapter: reviewed OCI/source compatibility, direct verified MCP discovery/tools, existing private telemetry mount and network, prior-image rollback and sibling parity |
 | Go/Python Ramjet | Idle/in-flight/queue compatibility, telemetry and actual task acceptance |
 | MeTube | Tenant paths, permission and storage isolation, idle work and authenticated smoke |
 | Accounting | Encrypted, separately restore-tested scope, migration and recovery compatibility, SSO and data parity |
@@ -78,7 +78,7 @@ workflows now. The latter verifies the actual registry image config ID, OCI
 source where applicable, exact target, stable Docker readiness and unchanged
 siblings. It separately reports whether the running image reference is
 immutable and which application probes ran. OneAPI and Accounting check
-native and public readiness; MeTube checks its existing native sign-in
+native and public readiness; GraphQL checks direct native MCP metadata; MeTube checks its existing native sign-in
 health endpoint; a profile without an application probe reports that fact.
 This is shared runtime evidence, not proof of domain-specific release
 acceptance such as tenant isolation, task completion, telemetry admission,
@@ -126,6 +126,29 @@ run concurrently; integrate CI by calling this binary directly, not under a
 nested vps-compose exec-with-env lock. Production OneAPI mutation has not been
 tested or enabled by this draft; native model/probe/transaction tests are
 isolated with synthetic data.
+
+## GraphQL typed release candidate
+
+The same saved-plan and active-receipt contract now covers B1 GraphQL, using
+the existing canonical Compose definition and an immutable image-only overlay.
+The native guard qualifies the selected model, exact read-only materialized token
+mount and private telemetry network alias without reading token values; it
+then validates the resolved Compose configuration quietly. Direct readiness
+uses only the verified current container ID and its approved private network
+address: JSON-RPC server/discover and tools/list, current protocol version,
+required database-backed tool metadata, private cache scope, JSON/no session
+header, response/time bounds. It never invokes any MCP tool or reads user data.
+
+Use the same plan --capture-current, --image-source and --rollback-compatible
+contract, with --service graphql and the GraphQL immutable repository digest.
+The prior OCI source label is mandatory. The current historical GraphQL image
+does not have that label: the next normal reviewed source build must establish
+it before this driver can be adopted. Full production telemetry and any
+migration/authentication-specific acceptance remain separate from direct MCP
+readiness. The live B1 direct MCP probe was verified read-only using the
+candidate binary; actual service activation was not performed. The source
+metadata prerequisite is tracked in GraphQL #138; the current unlabelled
+runtime must not be treated as an OCI-proven prior revision.
 
 ## Safety invariants
 

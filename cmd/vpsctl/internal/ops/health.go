@@ -39,7 +39,7 @@ func (e Engine) Health(ctx context.Context, host, service string, probe func(con
 			report.Application = "unknown service"
 			failed = true
 		} else {
-			report.Application = applicationProbe(ctx, target, c, probe)
+			report.Application = e.runtimeApplicationProbe(ctx, target, c, probe)
 		}
 		if !report.RuntimeReady || report.Application == "failed" {
 			failed = true
@@ -111,4 +111,14 @@ func applicationProbe(ctx context.Context, target Target, c Container, probe fun
 		return "native and public verified"
 	}
 	return "native verified"
+}
+
+func (e Engine) runtimeApplicationProbe(ctx context.Context, t Target, c Container, probe func(context.Context, string) error) string {
+	if isGraphQL(t) {
+		if e.probeGraphQL(ctx, c) != nil {
+			return "failed"
+		}
+		return "direct native MCP verified"
+	}
+	return applicationProbe(ctx, t, c, probe)
 }

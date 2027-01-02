@@ -20,7 +20,7 @@ func releaseContract(t Target) (string, []string) {
 		case "oneapi":
 			return "OneAPI compatible native vault release", []string{"reviewed CI digest and OCI source revision", "Compose compatibility and approved overlays", "same resolved OTLP identity and probe", "native/public readiness", "exact previous image and config", "reviewed backward-compatible schema/data contract", "sibling parity"}
 		case "graphql":
-			return "existing GraphQL guarded release", []string{"native configuration and auth compatibility", "telemetry authentication", "dependent service and API smoke", "exact rollback and sibling parity"}
+			return "GraphQL native MCP guarded release", []string{"reviewed prior/candidate OCI source and schema compatibility", "private telemetry endpoint and readonly token mount", "direct native MCP discovery/tools", "exact rollback and sibling parity"}
 		default:
 			return "application-specific release", []string{"reviewed native configuration", "application-specific readiness", "runtime identity and data compatibility", "exact rollback and sibling parity"}
 		}

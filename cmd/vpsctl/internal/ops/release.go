@@ -25,7 +25,7 @@ func (e Engine) Release(ctx context.Context, p ReleasePlan, probe func(context.C
 	if err != nil {
 		return res, err
 	}
-	checked, err = ConfigureOneAPICompatibility(checked, p.PriorImageSource, p.RollbackCompatible)
+	checked, err = ConfigureApplicationCompatibility(checked, p.PriorImageSource, p.RollbackCompatible)
 	if err != nil {
 		return res, err
 	}
@@ -34,6 +34,9 @@ func (e Engine) Release(ctx context.Context, p ReleasePlan, probe func(context.C
 	}
 	if isOneAPI(t) {
 		return e.RunOneAPIRelease(ctx, p)
+	}
+	if isGraphQL(t) {
+		return e.RunGraphQLRelease(ctx, p)
 	}
 	return e.releaseWithDriver(ctx, p, e.staticDriver(t, probe))
 }

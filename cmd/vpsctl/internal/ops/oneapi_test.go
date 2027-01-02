@@ -417,7 +417,7 @@ func oneAPIReleaseFixture(t *testing.T) (Engine, *mock, *oneAPITestRunner, Targe
 	e.Runner = r
 	p, err := Plan(target, m.candidate, oldImage, 1<<30, revision, revision)
 	if err == nil {
-		p, err = ConfigureOneAPICompatibility(p, revision, true)
+		p, err = ConfigureApplicationCompatibility(p, revision, true)
 	}
 	if err != nil || !p.ApplySupported {
 		t.Fatalf("oneapi plan %v", err)
@@ -459,7 +459,7 @@ func TestOneAPINativeReleaseAndRecovery(t *testing.T) {
 			res, err := e.oneAPIReleaseWithToken(context.Background(), p, "synthetic-test", probe, probeTransport, setImage)
 			switch failure {
 			case "":
-				if err != nil || !res.Accepted || res.RecoveryPending || m.targetID != newID || e.checkOneAPIActive(target, m.state[newID]) != nil {
+				if err != nil || !res.Accepted || res.RecoveryPending || m.targetID != newID || e.checkApplicationActive(target, m.state[newID]) != nil {
 					t.Fatalf("release %+v %v", res, err)
 				}
 				rb, err := PlanRollback(target, res.RollbackRef, newImage, revision)
@@ -491,7 +491,7 @@ func TestOneAPINativeReleaseAndRecovery(t *testing.T) {
 				if err == nil || res.Accepted || !res.RolledBack || !res.RecoveryPending || m.targetID != restoredID {
 					t.Fatalf("guarded rollback %+v %v", res, err)
 				}
-				if e.checkOneAPIActive(target, m.state[restoredID]) != nil || e.noRecovery("b1") == nil {
+				if e.checkApplicationActive(target, m.state[restoredID]) != nil || e.noRecovery("b1") == nil {
 					t.Fatal("prior receipt or recovery guard absent")
 				}
 			}
@@ -540,8 +540,8 @@ func TestOneAPICompatibilityCannotBeOmittedOrForged(t *testing.T) {
 	}
 	// Deliberately mutate a private receipt to mimic a different/unreviewed
 	// previously pinned version; explicit rollback must not accept it.
-	var active oneAPIActive
-	path := e.oneAPIActivePath(target)
+	var active applicationActive
+	path := e.applicationActivePath(target)
 	if err := readJSON(path, &active); err != nil {
 		t.Fatal(err)
 	}

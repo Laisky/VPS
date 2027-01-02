@@ -13,7 +13,7 @@ func isOneAPI(t Target) bool {
 	return t.Host == "b1" && t.Service == "oneapi" && t.Profile == "application-workflow"
 }
 
-type oneAPIActive struct {
+type applicationActive struct {
 	Target             string `json:"target"`
 	ConfigID           string `json:"image_config_id"`
 	RuntimeRef         string `json:"runtime_image_ref"`
@@ -25,38 +25,38 @@ type oneAPIActive struct {
 	RollbackCompatible bool   `json:"reviewed_rollback_compatible,omitempty"`
 }
 
-func (e Engine) oneAPIActivePath(t Target) string {
-	return filepath.Join(e.hostState(t.Host), "active-oneapi.json")
+func (e Engine) applicationActivePath(t Target) string {
+	return filepath.Join(e.hostState(t.Host), "active-"+t.Service+".json")
 }
-func (e Engine) checkOneAPIActive(t Target, c Container) error {
-	path := e.oneAPIActivePath(t)
+func (e Engine) checkApplicationActive(t Target, c Container) error {
+	path := e.applicationActivePath(t)
 	if _, err := os.Lstat(path); os.IsNotExist(err) {
 		return nil
 	}
-	var prev oneAPIActive
+	var prev applicationActive
 	if err := readJSON(path, &prev); err != nil {
-		return errors.New("invalid OneAPI active receipt")
+		return errors.New("invalid application active receipt")
 	}
 	if prev.Target != t.Key() || prev.ConfigID != c.Image || prev.RuntimeRef != c.ImageRef || prev.ConfigHash != c.ConfigHash || !validRevision(prev.VPSSource) {
-		return errors.New("current OneAPI runtime differs from its durable active receipt")
+		return errors.New("current application runtime differs from its durable active receipt")
 	}
 	return nil
 }
-func (e Engine) recordOneAPIActive(ctx context.Context, p ReleasePlan, c Container) error {
+func (e Engine) recordApplicationActive(ctx context.Context, p ReleasePlan, c Container) error {
 	t, source := p.Target, p.ExpectedSource
 	if !healthy(c) || !IsDigest(c.Image) || !validOriginalRef(t, c.ImageRef) || !validConfigHash(c.ConfigHash) || !validRevision(source) {
-		return errors.New("cannot record unverified OneAPI runtime")
+		return errors.New("cannot record unverified application runtime")
 	}
 	meta, err := e.image(ctx, c.Image)
 	if err != nil || meta.ID != c.Image {
-		return errors.New("current OneAPI image unavailable")
+		return errors.New("current application image unavailable")
 	}
-	receipt := oneAPIActive{Target: t.Key(), ConfigID: c.Image, RuntimeRef: c.ImageRef, ConfigHash: c.ConfigHash, VPSSource: source}
+	receipt := applicationActive{Target: t.Key(), ConfigID: c.Image, RuntimeRef: c.ImageRef, ConfigHash: c.ConfigHash, VPSSource: source}
 	// An idempotent release must not erase an already-verified prior rollback
 	// association. A real rollback changes image ref/hash and writes new state.
 	if p.RollbackCompatible && c.Image == p.ExpectedCurrent {
-		var previous oneAPIActive
-		if readJSON(e.oneAPIActivePath(t), &previous) == nil && previous.Target == receipt.Target && previous.ConfigID == receipt.ConfigID && previous.RuntimeRef == receipt.RuntimeRef && previous.ConfigHash == receipt.ConfigHash && previous.RollbackCompatible && validRevision(previous.VPSSource) {
+		var previous applicationActive
+		if readJSON(e.applicationActivePath(t), &previous) == nil && previous.Target == receipt.Target && previous.ConfigID == receipt.ConfigID && previous.RuntimeRef == receipt.RuntimeRef && previous.ConfigHash == receipt.ConfigHash && previous.RollbackCompatible && validRevision(previous.VPSSource) {
 			return nil
 		}
 	}
@@ -71,7 +71,7 @@ func (e Engine) recordOneAPIActive(ctx context.Context, p ReleasePlan, c Contain
 	if err = e.stateReady(t.Host); err != nil {
 		return err
 	}
-	return atomicJSON(e.oneAPIActivePath(t), receipt)
+	return atomicJSON(e.applicationActivePath(t), receipt)
 }
 
 func oneAPIOverlayArgs(root, overlay string, tail ...string) []string {
@@ -127,7 +127,7 @@ func (e Engine) oneAPIDriver(p ReleasePlan, token string, probe func(context.Con
 			return nil
 		},
 		orphanCheck: func(ctx context.Context, c Container) error {
-			if err := e.checkOneAPIActive(t, c); err != nil {
+			if err := e.checkApplicationActive(t, c); err != nil {
 				return err
 			}
 			meta, err := e.image(ctx, c.Image)
@@ -143,9 +143,9 @@ func (e Engine) oneAPIDriver(p ReleasePlan, token string, probe func(context.Con
 			}
 			return nil
 		},
-		record: func(ctx context.Context, c Container) error { return e.recordOneAPIActive(ctx, p, c) },
+		record: func(ctx context.Context, c Container) error { return e.recordApplicationActive(ctx, p, c) },
 		rollbackGuard: func(ctx context.Context, current Container, pin PinReceipt, r *Recovery) error {
-			return e.oneAPIRollbackCompatibility(ctx, t, current, pin, r)
+			return e.applicationRollbackCompatibility(ctx, t, current, pin, r)
 		},
 		canonical: func(ctx context.Context, c Container) (string, error) {
 			if !validOriginalRef(t, c.ImageRef) {
@@ -164,7 +164,7 @@ func (e Engine) OneAPIResolvedRelease(ctx context.Context, p ReleasePlan) (Relea
 	return e.oneAPIReleaseWithToken(ctx, p, token, Probe, e.probeOneAPITransport, func(ref string) error { return os.Setenv("ONEAPI_IMAGE", ref) })
 }
 func (e Engine) oneAPIReleaseWithToken(ctx context.Context, p ReleasePlan, token string, probe func(context.Context, string) error, transportProbe func(context.Context, oneAPITransport) error, setImage func(string) error) (ReleaseResult, error) {
-	if err := validateOneAPIApplyPlan(p); err != nil {
+	if err := validateApplicationApplyPlan(p); err != nil {
 		return ReleaseResult{}, err
 	}
 	if err := setImage(p.Image); err != nil {
@@ -210,9 +210,19 @@ func (e Engine) OneAPIResolvedRecoveryClear(ctx context.Context, t Target, expec
 func (e Engine) oneAPIRecoveryClearWithToken(ctx context.Context, t Target, expected, source, token string, probe func(context.Context, string) error, transportProbe func(context.Context, oneAPITransport) error, setImage func(string) error) error {
 	canonical, err := FindTarget("b1", "oneapi")
 	if err != nil || t != canonical || !IsDigest(expected) {
-		return errors.New("invalid recovery target")
+		return errors.New("invalid OneAPI recovery target")
 	}
-	if err = e.verifySource(ctx, t, source); err != nil {
+	if err = setImage(rollbackRef(t, expected)); err != nil {
+		return errors.New("cannot set typed recovered base image")
+	}
+	driver, err := e.oneAPIDriver(ReleasePlan{Target: t, ExpectedSource: source, ExpectedCurrent: expected}, token, probe, transportProbe)
+	if err != nil {
+		return err
+	}
+	return e.applicationRecoveryClearWithDriver(ctx, t, expected, source, driver)
+}
+func (e Engine) applicationRecoveryClearWithDriver(ctx context.Context, t Target, expected, source string, driver imageDriver) error {
+	if err := e.verifySource(ctx, t, source); err != nil {
 		return err
 	}
 	unlock, err := e.Lock(t.Host)
@@ -222,7 +232,7 @@ func (e Engine) oneAPIRecoveryClearWithToken(ctx context.Context, t Target, expe
 	defer unlock()
 	r, err := e.recovery(t)
 	if err != nil || r.Previous.ConfigID != expected || !r.RollbackCompatible || !validRevision(r.PriorImageSource) || !validRevision(r.ImageSource) || (r.Phase != "rolled_back" && r.Phase != "applying") {
-		return errors.New("no matching OneAPI recovery guard")
+		return errors.New("no matching application recovery guard")
 	}
 	if err = e.quiescent(ctx); err != nil {
 		return err
@@ -233,18 +243,11 @@ func (e Engine) oneAPIRecoveryClearWithToken(ctx context.Context, t Target, expe
 	}
 	current, err := TargetContainer(states, t)
 	if err != nil || current.Image != expected || !validOriginalRef(t, current.ImageRef) {
-		return errors.New("recovered OneAPI image not verified")
+		return errors.New("recovered application image not verified")
 	}
 	meta, err := e.image(ctx, current.Image)
 	if err != nil || meta.SourceRevision != r.PriorImageSource {
-		return errors.New("recovered OneAPI OCI source differs")
-	}
-	if err = setImage(current.ImageRef); err != nil {
-		return errors.New("cannot set recovered image reference")
-	}
-	driver, err := e.oneAPIDriver(ReleasePlan{Target: t, ExpectedSource: source, ExpectedCurrent: expected}, token, probe, transportProbe)
-	if err != nil {
-		return err
+		return errors.New("recovered application OCI source differs")
 	}
 	if err = driver.check(ctx, current); err != nil {
 		return err
@@ -271,25 +274,31 @@ func (e Engine) oneAPIRecoveryClearWithToken(ctx context.Context, t Target, expe
 	return e.clearRecovery(t.Host)
 }
 
-func validateOneAPIApplyPlan(p ReleasePlan) error {
-	if _, err := OneAPIPreflightPlan(p, p.ImageSource); err != nil {
+func validateApplicationApplyPlan(p ReleasePlan) error {
+	if !isCompatibleApplication(p.Target) {
+		return errors.New("unqualified application target")
+	}
+	if _, err := Plan(p.Target, p.Image, p.ExpectedCurrent, p.BudgetBytes, p.ExpectedSource, p.ImageSource); err != nil {
 		return err
+	}
+	if !validRevision(p.ExpectedSource) || !validRevision(p.ImageSource) {
+		return errors.New("exact app OCI source and VPS source required")
 	}
 	if !p.RollbackCompatible || !validRevision(p.PriorImageSource) {
 		return errors.New("exact prior OCI source and reviewed image-only rollback compatibility required")
 	}
 	return nil
 }
-func (e Engine) oneAPIRollbackCompatibility(ctx context.Context, t Target, current Container, pin PinReceipt, r *Recovery) error {
+func (e Engine) applicationRollbackCompatibility(ctx context.Context, t Target, current Container, pin PinReceipt, r *Recovery) error {
 	// Existing recovery is the authority for an interrupted compatible release;
 	// otherwise only the immediately prior pin from the active receipt may be
 	// restored. Arbitrary older images are not presumed schema-compatible.
 	if !r.RollbackCompatible {
-		var active oneAPIActive
-		if err := readJSON(e.oneAPIActivePath(t), &active); err != nil {
-			return errors.New("reviewed OneAPI compatibility receipt unavailable")
+		var active applicationActive
+		if err := readJSON(e.applicationActivePath(t), &active); err != nil {
+			return errors.New("reviewed application compatibility receipt unavailable")
 		}
-		if err := e.checkOneAPIActive(t, current); err != nil {
+		if err := e.checkApplicationActive(t, current); err != nil {
 			return err
 		}
 		if !active.RollbackCompatible || active.RollbackRef != pin.Ref {

@@ -56,6 +56,9 @@ func (e Engine) Rollback(ctx context.Context, p ReleasePlan, probe func(context.
 	if isOneAPI(t) {
 		return e.RunOneAPIRollback(ctx, p)
 	}
+	if isGraphQL(t) {
+		return e.RunGraphQLRollback(ctx, p)
+	}
 	return e.rollbackWithDriver(ctx, p, e.staticDriver(t, probe))
 }
 func (e Engine) rollbackWithDriver(ctx context.Context, p ReleasePlan, driver imageDriver) (res ReleaseResult, err error) {
@@ -125,6 +128,9 @@ func (e Engine) RecoveryClear(ctx context.Context, t Target, expected, source st
 	}
 	if isOneAPI(t) {
 		return e.RunOneAPIRecoveryClear(ctx, t, expected, source)
+	}
+	if isGraphQL(t) {
+		return e.RunGraphQLRecoveryClear(ctx, t, expected, source)
 	}
 	if err := e.verifySource(ctx, t, source); err != nil {
 		return err

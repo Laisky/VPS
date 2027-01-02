@@ -66,7 +66,7 @@ func (e Engine) RunOneAPIPreflight(ctx context.Context, p ReleasePlan, imageSour
 		return report, err
 	}
 	var got OneAPIPreflightEvidence
-	if err = e.runOneAPIVaultChild(ctx, p, "preflight", imageSource, &got); err != nil {
+	if err = e.runApplicationVaultChild(ctx, p, "preflight", imageSource, &got); err != nil {
 		return got, err
 	}
 	if got.Target != report.Target || got.Image != report.Image || got.ImageSource != report.ImageSource || got.VPSSource != report.VPSSource || got.ExpectedCurrent != report.ExpectedCurrent || !got.PreflightVerified || !got.TelemetryAdmissionVerified || !got.SiblingsUnchanged || !got.CurrentHealthy {
@@ -165,9 +165,9 @@ func (e Engine) oneAPIResolvedPreflight(ctx context.Context, p ReleasePlan, imag
 	return report, nil
 }
 
-// runOneAPIVaultChild accepts only compiled operation names. It never passes
+// runApplicationVaultChild accepts only compiled operation names. It never passes
 // user commands to a shell, captures raw resolved settings, or prints stderr.
-func (e Engine) runOneAPIVaultChild(ctx context.Context, p ReleasePlan, mode, imageSource string, result any) error {
+func (e Engine) runApplicationVaultChild(ctx context.Context, p ReleasePlan, mode, imageSource string, result any) error {
 	if err := e.verifySource(ctx, p.Target, p.ExpectedSource); err != nil {
 		return err
 	}
@@ -210,7 +210,7 @@ func (e Engine) runOneAPIVaultChild(ctx context.Context, p ReleasePlan, mode, im
 	case "rollback":
 		args = append(args, "rollback", "--plan", path, "--root", e.Root, "--resolved", "--apply")
 	case "clear":
-		args = append(args, "recovery-clear", "--host", "b1", "--service", "oneapi", "--expected-source", p.ExpectedSource, "--expected-current", p.ExpectedCurrent, "--root", e.Root, "--resolved", "--apply")
+		args = append(args, "recovery-clear", "--host", p.Target.Host, "--service", p.Target.Service, "--expected-source", p.ExpectedSource, "--expected-current", p.ExpectedCurrent, "--root", e.Root, "--resolved", "--apply")
 	default:
 		return errors.New("unknown internal vault operation")
 	}
@@ -226,11 +226,17 @@ func (e Engine) runOneAPIVaultChild(ctx context.Context, p ReleasePlan, mode, im
 	})
 }
 func (e Engine) RunOneAPIRelease(ctx context.Context, p ReleasePlan) (ReleaseResult, error) {
+	if !isOneAPI(p.Target) {
+		return ReleaseResult{}, errors.New("expected exact OneAPI target")
+	}
+	return e.runApplicationRelease(ctx, p)
+}
+func (e Engine) runApplicationRelease(ctx context.Context, p ReleasePlan) (ReleaseResult, error) {
 	var result ReleaseResult
-	if err := validateOneAPIApplyPlan(p); err != nil {
+	if err := validateApplicationApplyPlan(p); err != nil {
 		return result, err
 	}
-	if err := e.runOneAPIVaultChild(ctx, p, "release", "", &result); err != nil {
+	if err := e.runApplicationVaultChild(ctx, p, "release", "", &result); err != nil {
 		return result, err
 	}
 	if !result.Accepted || result.RecoveryPending || !IsDigest(result.Image) || result.Previous != p.ExpectedCurrent {
@@ -239,15 +245,21 @@ func (e Engine) RunOneAPIRelease(ctx context.Context, p ReleasePlan) (ReleaseRes
 	return result, nil
 }
 func (e Engine) RunOneAPIRollback(ctx context.Context, p ReleasePlan) (ReleaseResult, error) {
+	if !isOneAPI(p.Target) {
+		return ReleaseResult{}, errors.New("expected exact OneAPI target")
+	}
+	return e.runApplicationRollback(ctx, p)
+}
+func (e Engine) runApplicationRollback(ctx context.Context, p ReleasePlan) (ReleaseResult, error) {
 	var result ReleaseResult
-	target, err := FindTarget("b1", "oneapi")
-	if err != nil || p.Target != target {
-		return result, errors.New("expected exact OneAPI rollback target")
+	target, err := FindTarget(p.Target.Host, p.Target.Service)
+	if err != nil || p.Target != target || !isCompatibleApplication(target) {
+		return result, errors.New("expected exact qualified application rollback target")
 	}
 	if _, err = PlanRollback(target, p.RollbackRef, p.ExpectedCurrent, p.ExpectedSource); err != nil {
 		return result, err
 	}
-	if err = e.runOneAPIVaultChild(ctx, p, "rollback", "", &result); err != nil {
+	if err = e.runApplicationVaultChild(ctx, p, "rollback", "", &result); err != nil {
 		return result, err
 	}
 	expected, err := rollbackID(target, p.RollbackRef)
@@ -257,16 +269,22 @@ func (e Engine) RunOneAPIRollback(ctx context.Context, p ReleasePlan) (ReleaseRe
 	return result, nil
 }
 func (e Engine) RunOneAPIRecoveryClear(ctx context.Context, t Target, expected, source string) error {
-	target, err := FindTarget("b1", "oneapi")
-	if err != nil || t != target || !IsDigest(expected) || !validRevision(source) {
-		return errors.New("invalid OneAPI recovery target")
+	if !isOneAPI(t) {
+		return errors.New("expected exact OneAPI target")
+	}
+	return e.runApplicationRecoveryClear(ctx, t, expected, source)
+}
+func (e Engine) runApplicationRecoveryClear(ctx context.Context, t Target, expected, source string) error {
+	target, err := FindTarget(t.Host, t.Service)
+	if err != nil || t != target || !isCompatibleApplication(t) || !IsDigest(expected) || !validRevision(source) {
+		return errors.New("invalid qualified application recovery target")
 	}
 	p := ReleasePlan{Target: t, ExpectedSource: source, ExpectedCurrent: expected}
 	var result struct {
 		Target  string `json:"target"`
 		Cleared bool   `json:"recovery_cleared"`
 	}
-	if err = e.runOneAPIVaultChild(ctx, p, "clear", "", &result); err != nil {
+	if err = e.runApplicationVaultChild(ctx, p, "clear", "", &result); err != nil {
 		return err
 	}
 	if result.Target != t.Key() || !result.Cleared {
