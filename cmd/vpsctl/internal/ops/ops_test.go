@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"text/template"
 	"time"
 )
 
@@ -491,5 +493,23 @@ func TestSnapshotStrictRead(t *testing.T) {
 	}
 	if _, err = ReadSnapshot(alias); err == nil {
 		t.Fatal("symlink accepted")
+	}
+}
+
+func TestInspectTemplateSupportsMissingDockerHealthLabelsPorts(t *testing.T) {
+	// Docker CLI uses missingkey=error; containers without configured
+	// healthchecks omit State.Health entirely.
+	tmpl, err := template.New("docker").Option("missingkey=error").Funcs(template.FuncMap{"json": func(v any) string { raw, _ := json.Marshal(v); return string(raw) }}).Parse(inspectFormat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	obj := map[string]any{"Id": oldID, "Name": "/fixture", "Image": oldImage, "RestartCount": 0, "State": map[string]any{"Status": "running", "StartedAt": "old"}, "Config": map[string]any{"Image": "test:fixture"}, "NetworkSettings": map[string]any{}}
+	var out bytes.Buffer
+	if err = tmpl.Execute(&out, obj); err != nil {
+		t.Fatal(err)
+	}
+	var fields []json.RawMessage
+	if json.Unmarshal(out.Bytes(), &fields) != nil || len(fields) != 13 {
+		t.Fatal("invalid selected inspect projection")
 	}
 }

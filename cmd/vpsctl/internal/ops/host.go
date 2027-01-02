@@ -106,7 +106,7 @@ func normalizeDigest(ref string) string {
 	return ref
 }
 func (e Engine) image(ctx context.Context, ref string) (ImageMeta, error) {
-	raw, err := e.Runner.Run(ctx, false, "docker", "image", "inspect", "--format", `[{{json .Id}},{{json .Os}},{{json .Architecture}},{{json .RepoDigests}},{{json (index .Config.Labels "org.opencontainers.image.revision")}}]`, ref)
+	raw, err := e.Runner.Run(ctx, false, "docker", "image", "inspect", "--format", `[{{json .Id}},{{json .Os}},{{json .Architecture}},{{json (index . "RepoDigests")}},{{with index .Config "Labels"}}{{json (index . "org.opencontainers.image.revision")}}{{else}}""{{end}}]`, ref)
 	if err != nil {
 		return ImageMeta{}, err
 	}

@@ -188,7 +188,7 @@ type Container struct {
 	NativePort string `json:"native_port,omitempty"`
 }
 
-const inspectFormat = `[{{json .Id}},{{json .Name}},{{json .Image}},{{json .State.Status}},{{json .RestartCount}},{{json .State.StartedAt}},{{if .State.Health}}{{json .State.Health.Status}}{{else}}""{{end}},{{json (index .Config.Labels "com.docker.compose.project")}},{{json (index .Config.Labels "com.docker.compose.service")}},{{json .Config.Image}},{{json (index .Config.Labels "com.docker.compose.config-hash")}},{{json (index .NetworkSettings.Ports "4321/tcp")}},{{json (index .NetworkSettings.Ports "1313/tcp")}}]`
+const inspectFormat = `[{{json .Id}},{{json .Name}},{{json .Image}},{{json .State.Status}},{{json .RestartCount}},{{json .State.StartedAt}},{{with index .State "Health"}}{{json (index . "Status")}}{{else}}""{{end}},{{with index .Config "Labels"}}{{json (index . "com.docker.compose.project")}}{{else}}""{{end}},{{with index .Config "Labels"}}{{json (index . "com.docker.compose.service")}}{{else}}""{{end}},{{json .Config.Image}},{{with index .Config "Labels"}}{{json (index . "com.docker.compose.config-hash")}}{{else}}""{{end}},{{with index .NetworkSettings "Ports"}}{{json (index . "4321/tcp")}}{{else}}null{{end}},{{with index .NetworkSettings "Ports"}}{{json (index . "1313/tcp")}}{{else}}null{{end}}]`
 
 type Engine struct {
 	Root     string
