@@ -354,9 +354,12 @@ func (e Engine) vaultCompose(ctx context.Context, quiet bool, host string, overl
 	return e.Runner.Run(ctx, quiet, op, append(args, tail...)...)
 }
 
+const minioHomeReady = "http://100.69.166.78:19000/minio/health/ready"
+const minioFSReady = "http://100.66.87.128:19000/minio/health/ready"
+
 func Probe(ctx context.Context, url string) error {
 	switch url {
-	case broadcastNative, broadcastPublic, wikiNative, wikiPublic, oneAPINative, oneAPIPublic, accountingNative, accountingPublic, metubeNative, metubePublic, pythonRamjetHealth:
+	case broadcastNative, broadcastPublic, wikiNative, wikiPublic, oneAPINative, oneAPIPublic, accountingNative, accountingPublic, metubeNative, metubePublic, pythonRamjetHealth, minioHomeReady, minioFSReady:
 	default:
 		return errors.New("unqualified native probe")
 	}
@@ -380,6 +383,9 @@ func Probe(ctx context.Context, url string) error {
 func checkProbeResponse(url string, res *http.Response) error {
 	if res.StatusCode != 200 {
 		return fmt.Errorf("native probe HTTP %d", res.StatusCode)
+	}
+	if url == minioHomeReady || url == minioFSReady {
+		return nil
 	}
 	if url == pythonRamjetHealth {
 		body, err := io.ReadAll(io.LimitReader(res.Body, 65))

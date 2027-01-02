@@ -22,6 +22,7 @@ running image **config ID**. Do not confuse those identities.
 | Health | vpsctl health --host b1 [--service wiki] | Observed runtime readiness and explicitly configured application probes; dormant states separately labeled |
 | MeTube preflight | vpsctl metube-preflight --expected-source VPS_SHA | Read-only Home tenant directory, immutable running pin, public-key shape/distinctness, exact runtime mounts and sign-in availability; never reads tenant records |
 | MeTube idle | vpsctl metube-idle --expected-source VPS_SHA --image-source APP_SHA | Five read-only samples from reviewed app's private Unix socket; admission remains open; never permits activation |
+| Data preflight | vpsctl data-preflight --host b1 --service postgre --expected-source VPS_SHA | Canonical/live bind/listener metadata, actual data filesystem 20%+reserve, local image identity and existing PG native health or MinIO ready status; no data/bucket reads |
 | Python Ramjet preflight | vpsctl python-ramjet-preflight --expected-source VPS_SHA | Home read-only canonical selected model, exact current immutable image, index mount/directory metadata, native and published health |
 | Accounting restore check | vpsctl accounting-restore-check --archive PRIVATE.gz.age --sha256 CIPHERTEXT_SHA [--expected-fingerprint SOURCE_SHA] --apply | Dev-only isolated PostgreSQL 17, authenticate and decompress in bounded memory, verify scoped schema/data fingerprint; passphrase from stdin |
 | Accounting preflight | vpsctl accounting-preflight --expected-source VPS_SHA | Read-only B1 canonical SSO/backup metadata, exact immutable runtime boundary, native DB readiness and public shell; never reads ledger data or claims a restore |
@@ -263,3 +264,11 @@ acceptance remain necessary. The native test creates two independent
 disposable instances, generates a real pg_dump, encrypts/decrypts its
 synthetic SQL, verifies fingerprint equality, rejects changed data, and
 checks cleanup. No user financial records are accessed by the test.
+
+The data preflight currently supports B1/Dev shared PostgreSQL and Home/FS
+MinIO. It does not treat an unrelated Compose project or ARTEX named volume
+as a canonical target. It reports live image identity, data mount boundary,
+filesystem headroom, and native readiness only. No database records or
+object listings are queried; no shutdown, format conversion, backup or
+restore is inferred. Database/storage apply remains gated on a separately
+qualified compatible native recovery procedure.
