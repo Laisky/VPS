@@ -21,6 +21,7 @@ running image **config ID**. Do not confuse those identities.
 | Worker idle evidence | vpsctl worker-idle --host home --service go-ramjet | Five consecutive read-only browser/HTTP quiet samples; not proof of complete queue drain |
 | Health | vpsctl health --host b1 [--service wiki] | Observed runtime readiness and explicitly configured application probes; dormant states separately labeled |
 | MeTube preflight | vpsctl metube-preflight --expected-source VPS_SHA | Read-only Home tenant directory, immutable running pin, public-key shape/distinctness, exact runtime mounts and sign-in availability; never reads tenant records |
+| MeTube idle | vpsctl metube-idle --expected-source VPS_SHA --image-source APP_SHA | Five read-only samples from reviewed app's private Unix socket; admission remains open; never permits activation |
 | Accounting restore check | vpsctl accounting-restore-check --archive PRIVATE.gz.age --sha256 CIPHERTEXT_SHA [--expected-fingerprint SOURCE_SHA] --apply | Dev-only isolated PostgreSQL 17, authenticate and decompress in bounded memory, verify scoped schema/data fingerprint; passphrase from stdin |
 | Accounting preflight | vpsctl accounting-preflight --expected-source VPS_SHA | Read-only B1 canonical SSO/backup metadata, exact immutable runtime boundary, native DB readiness and public shell; never reads ledger data or claims a restore |
 | Storage | vpsctl storage --host b1 --image-budget-bytes BYTES | Actual Docker storage and reserve |
