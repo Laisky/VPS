@@ -3,7 +3,6 @@ package ops
 import (
 	"context"
 	"crypto/x509"
-	_ "embed"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -16,8 +15,98 @@ import (
 	"syscall"
 )
 
-//go:embed metube_model.json
-var reviewedMeTubeModel []byte
+// Reviewed unresolved Compose model, excluding the immutable image identity.
+var reviewedMeTubeModel = []byte(`{
+  "cap_drop": [
+    "ALL"
+  ],
+  "cpus": 2,
+  "environment": {
+    "ALLOW_PRIVATE_ADDRESSES": "false",
+    "ALLOW_YTDL_OPTIONS_OVERRIDES": "false",
+    "CHOWN_DIRS": "false",
+    "DELETE_FILE_ON_TRASHCAN": "true",
+    "ENABLE_ACCESSLOG": "false",
+    "LOGLEVEL": "WARNING",
+    "MAX_CONCURRENT_DOWNLOADS": "2",
+    "TENANT_ROOT": "/tenant",
+    "TENANT_SCOPED_KEYS": "true",
+    "TENANT_SCOPED_SSO_PUBLIC_KEY_FILE": "/run/metube/scoped.pem",
+    "TENANT_SSO_CALLBACK": "https://yt.laisky.com/auth/sso/callback",
+    "TENANT_SSO_PUBLIC_KEY_FILE": "/run/metube/ordinary.pem",
+    "UMASK": "077",
+    "YTDL_OPTIONS": "{}"
+  },
+  "healthcheck": {
+    "interval": "30s",
+    "retries": 3,
+    "start_period": "20s",
+    "test": [
+      "CMD",
+      "curl",
+      "-fsS",
+      "http://localhost:8081/auth/sign-in"
+    ],
+    "timeout": "5s"
+  },
+  "logging": {
+    "driver": "json-file",
+    "options": {
+      "max-size": "10m"
+    }
+  },
+  "mem_limit": "1g",
+  "networks": {
+    "default": null
+  },
+  "pids_limit": 256,
+  "ports": [
+    {
+      "host_ip": "100.69.166.78",
+      "mode": "ingress",
+      "protocol": "tcp",
+      "published": "22081",
+      "target": 8081
+    }
+  ],
+  "restart": "unless-stopped",
+  "security_opt": [
+    "no-new-privileges:true"
+  ],
+  "stop_grace_period": "30s",
+  "tmpfs": [
+    "/downloads:size=1m,uid=1000,gid=1000,mode=0700"
+  ],
+  "user": "1000:1000",
+  "volumes": [
+    {
+      "bind": {
+        "create_host_path": false
+      },
+      "source": "/var/lib/metube-tenants",
+      "target": "/tenant",
+      "type": "bind"
+    },
+    {
+      "bind": {
+        "create_host_path": false
+      },
+      "read_only": true,
+      "source": "{ROOT}/configs/home/metube/sso-ordinary-public.pem",
+      "target": "/run/metube/ordinary.pem",
+      "type": "bind"
+    },
+    {
+      "bind": {
+        "create_host_path": false
+      },
+      "read_only": true,
+      "source": "{ROOT}/configs/home/metube/sso-scoped-public.pem",
+      "target": "/run/metube/scoped.pem",
+      "type": "bind"
+    }
+  ]
+}`)
 
 const metubeTenantRoot = "/var/lib/metube-tenants"
 const metubePublic = "https://yt.laisky.com/auth/sign-in"
