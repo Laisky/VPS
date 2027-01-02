@@ -19,7 +19,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "vpsctl <list|validate|status|health|worker-idle|storage|snapshot|verify-runtime|oneapi-preflight|metube-preflight|plan|stage|pin|release|rollback|recovery-clear|backup-verify> [flags]; mutating operations default to plan-only; use --apply explicitly")
+	fmt.Fprintln(os.Stderr, "vpsctl <list|validate|status|health|worker-idle|storage|snapshot|verify-runtime|oneapi-preflight|metube-preflight|accounting-preflight|plan|stage|pin|release|rollback|recovery-clear|backup-verify> [flags]; mutating operations default to plan-only; use --apply explicitly")
 }
 func out(v any) error {
 	enc := json.NewEncoder(os.Stdout)
@@ -62,7 +62,7 @@ func run(ctx context.Context, args []string) error {
 		f.StringVar(&source, "expected-source", "", "complete reviewed VPS Git revision")
 		f.StringVar(&image, "image", "", "complete immutable image repository digest")
 		f.StringVar(&imageSource, "image-source", "", "expected OCI source revision for application images")
-	case "metube-preflight":
+	case "metube-preflight", "accounting-preflight":
 		f.StringVar(&source, "expected-source", "", "exact reviewed VPS Git revision")
 	case "oneapi-preflight":
 		f.StringVar(&planPath, "plan", "", "previously emitted exact OneAPI release plan JSON")
@@ -223,6 +223,12 @@ func run(ctx context.Context, args []string) error {
 			return err
 		}
 		report, err := e.VerifyRuntime(ctx, t, before, expected, source, image, imageSource, ops.Probe)
+		if outputErr := out(report); outputErr != nil {
+			return outputErr
+		}
+		return err
+	case "accounting-preflight":
+		report, err := e.AccountingPreflight(ctx, source, ops.Probe)
 		if outputErr := out(report); outputErr != nil {
 			return outputErr
 		}

@@ -266,22 +266,9 @@ type MeTubePreflightEvidence struct {
 func (e Engine) MeTubePreflight(ctx context.Context, source string, probe func(context.Context, string) error) (out MeTubePreflightEvidence, err error) {
 	out.RemainingGates = []string{"reviewed source provenance for prior/candidate image", "independently trusted issuer pins", "idle active jobs and closed ingress", "isolated synthetic tenant acceptance", "authenticated public smoke and exact rollback"}
 	t, _ := FindTarget("home", "metube")
-	if err = e.checkHost(t.Host); err != nil {
-		return
-	}
-	if err = e.proveCanonical(ctx); err != nil {
-		return
-	}
-	rev, err := e.sourceRevision(ctx)
-	if err != nil || !validRevision(source) || rev != source {
-		return out, errors.New("reviewed canonical source revision required")
-	}
-	if _, err = e.dockerStorage(ctx, t.Host); err != nil {
-		return
-	}
-	raw, err := e.Runner.Run(ctx, false, "docker", "compose", "-p", "vps", "--project-directory", e.Root, "-f", "compose/home.yml", "config", "--no-interpolate", "--no-env-resolution", "--format", "json", "metube")
+	raw, err := e.readOnlySelectedModel(ctx, t, source)
 	if err != nil {
-		return
+		return out, err
 	}
 	out.CurrentImage, err = parseMeTubeModel(strings.NewReader(string(raw)), e.Root)
 	if err != nil {
