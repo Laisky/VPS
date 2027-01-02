@@ -10,16 +10,19 @@ import (
 )
 
 type ReleasePlan struct {
-	Target          Target   `json:"target"`
-	Image           string   `json:"image,omitempty"`
-	ExpectedCurrent string   `json:"expected_current"`
-	ExpectedSource  string   `json:"expected_source,omitempty"`
-	BudgetBytes     uint64   `json:"image_budget_bytes,omitempty"`
-	RollbackRef     string   `json:"rollback_ref,omitempty"`
-	Steps           []string `json:"steps"`
-	ApplySupported  bool     `json:"apply_supported"`
-	Workflow        string   `json:"workflow"`
-	RequiredGates   []string `json:"required_gates"`
+	Target             Target   `json:"target"`
+	Image              string   `json:"image,omitempty"`
+	ExpectedCurrent    string   `json:"expected_current"`
+	PriorImageSource   string   `json:"prior_image_source_revision,omitempty"`
+	RollbackCompatible bool     `json:"reviewed_rollback_compatible,omitempty"`
+	ImageSource        string   `json:"image_source_revision,omitempty"`
+	ExpectedSource     string   `json:"expected_source,omitempty"`
+	BudgetBytes        uint64   `json:"image_budget_bytes,omitempty"`
+	RollbackRef        string   `json:"rollback_ref,omitempty"`
+	Steps              []string `json:"steps"`
+	ApplySupported     bool     `json:"apply_supported"`
+	Workflow           string   `json:"workflow"`
+	RequiredGates      []string `json:"required_gates"`
 }
 
 func validRevision(s string) bool   { return regexp.MustCompile(`^[0-9a-f]{40}$`).MatchString(s) }
@@ -35,7 +38,7 @@ func validOriginalRef(t Target, ref string) bool {
 }
 func supportsActivation(t Target) bool {
 	_, ok := staticProfile(t)
-	return ok
+	return ok || isOneAPI(t)
 }
 
 func Plan(t Target, ref, expected string, budget uint64, source ...string) (ReleasePlan, error) {
@@ -63,7 +66,20 @@ func Plan(t Target, ref, expected string, budget uint64, source ...string) (Rele
 		}
 		p.ExpectedSource = source[0]
 	}
-	if !p.ApplySupported {
+	if len(source) > 1 && source[1] != "" {
+		if !isOneAPI(t) || !validRevision(source[1]) {
+			return ReleasePlan{}, errors.New("image-source must be complete app source revision")
+		}
+		p.ImageSource = source[1]
+	}
+	if isOneAPI(t) {
+		p.ApplySupported = false
+		p.Steps = []string{"verify source, host and exact current runtime; retain shared lock", "resolve native vault once; inspect exact selected compatible overlays and authenticate fixed OTLP transport", "stage exact immutable image and verify OCI source; pin previous image and model", "recreate selected OneAPI service only; verify native/public and sibling parity; write durable active receipt", "if failed restore exact prior local pin under same resolved config; retain recovery guard"}
+		if !p.ApplySupported {
+			p.Steps = append(p.Steps, "exact prior/candidate OCI revisions and reviewed image-only rollback compatibility required before apply")
+		}
+	}
+	if !p.ApplySupported && !isOneAPI(t) {
 		p.Steps = []string{"review source/CI and immutable image identity", "validate exact host and candidate; stage separately within disk budget", "use existing specialized release and rollback contract; generic apply refused", "verify target readiness and unchanged siblings"}
 	}
 	return p, nil
@@ -118,7 +134,7 @@ func ReadPlan(path string, rollback bool) (ReleasePlan, error) {
 		return ReleasePlan{}, errors.New("release plan target no longer matches registry")
 	}
 	if rollback {
-		if raw.Image != "" || raw.BudgetBytes != 0 || raw.RollbackRef == "" {
+		if raw.Image != "" || raw.BudgetBytes != 0 || raw.RollbackRef == "" || raw.ImageSource != "" || raw.PriorImageSource != "" || raw.RollbackCompatible {
 			return ReleasePlan{}, errors.New("not a rollback plan")
 		}
 		return PlanRollback(target, raw.RollbackRef, raw.ExpectedCurrent, raw.ExpectedSource)
@@ -126,5 +142,34 @@ func ReadPlan(path string, rollback bool) (ReleasePlan, error) {
 	if raw.RollbackRef != "" || raw.Image == "" {
 		return ReleasePlan{}, errors.New("not an image release plan")
 	}
-	return Plan(target, raw.Image, raw.ExpectedCurrent, raw.BudgetBytes, raw.ExpectedSource)
+	p, err := Plan(target, raw.Image, raw.ExpectedCurrent, raw.BudgetBytes, raw.ExpectedSource, raw.ImageSource)
+	if err != nil {
+		return ReleasePlan{}, err
+	}
+	return ConfigureOneAPICompatibility(p, raw.PriorImageSource, raw.RollbackCompatible)
+}
+
+// A native OneAPI image rollback is only eligible with reviewed
+// schema/data compatibility tied to both exact application sources.
+// Incompatible migration workflows remain outside this image-only driver.
+func ConfigureOneAPICompatibility(p ReleasePlan, prior string, compatible bool) (ReleasePlan, error) {
+	if !isOneAPI(p.Target) {
+		if prior != "" || compatible {
+			return ReleasePlan{}, errors.New("OneAPI compatibility options require exact OneAPI target")
+		}
+		return p, nil
+	}
+	if prior != "" && !validRevision(prior) {
+		return ReleasePlan{}, errors.New("expected prior app image-source must be exact revision")
+	}
+	p.PriorImageSource = prior
+	p.RollbackCompatible = compatible
+	p.ApplySupported = validRevision(p.ImageSource) && validRevision(prior) && compatible
+	if p.ApplySupported {
+		if len(p.Steps) > 5 {
+			p.Steps = p.Steps[:5]
+		}
+		p.RequiredGates = append(p.RequiredGates, "reviewed backward-compatible data/schema contract for exact prior and candidate OCI revisions")
+	}
+	return p, nil
 }

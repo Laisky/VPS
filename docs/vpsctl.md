@@ -54,13 +54,15 @@ activation until a reviewed VPS commit pins that exact immutable image.
 Read-only checks, planning, staging and pinning are shared operations; the
 latter do not establish application compatibility.
 
-The registry reports the existing service-specific workflow and required
-gates; generic apply refuses other profiles. Migrate the existing contracts
+The typed OneAPI B1 image-only adapter is also available behind its exact
+source and reviewed rollback compatibility contract (see below). The registry
+reports the existing service-specific workflow and required gates; generic
+apply refuses other profiles. Migrate the remaining existing contracts
 into typed adapters, rather than replace them with a general Compose up:
 
 | Profile | Required native contract before apply |
 |---|---|
-| One API | Reviewed CI digest/OCI revision, compatibility and both overlays; same resolved OTLP configuration and authentication probe, exact health and rollback |
+| One API | Typed image-only adapter: exact prior/candidate OCI revisions, reviewed compatible schema/data, same resolved OTLP admission, existing compatibility overlays, exact health/rollback |
 | GraphQL | Auth/compatibility, OTLP, API and dependent service smoke, rollback |
 | Go/Python Ramjet | Idle/in-flight/queue compatibility, telemetry and actual task acceptance |
 | MeTube | Tenant paths, permission and storage isolation, idle work and authenticated smoke |
@@ -82,6 +84,49 @@ This is shared runtime evidence, not proof of domain-specific release
 acceptance such as tenant isolation, task completion, telemetry admission,
 backup restore or database compatibility.
 
+## OneAPI typed release candidate
+
+The existing OneAPI source CI remains authoritative until the Go driver is
+approved, installed, and the CI caller migrated. No service pin or current
+workflow is changed by this candidate. The Go driver ports the exact existing
+B1 guarded release: compatibility mode, canonical B1 + OneAPI overlays, one
+normal host-native vault resolution, selected-model credential projection
+confined to the child, unique private edge alias (or approved HTTPS CA/SNI),
+401 then 415 OTLP empty-body admission, immutable Linux candidate OCI revision,
+selected-only Compose recreate with the existing 420-second stop timeout,
+stable native/public checks, and exact retained-image rollback.
+
+Use the reviewed image-only compatibility contract for both app source
+revisions. Do **not** declare rollback compatibility for an incompatible
+schema/data migration. A qualifying workflow may capture the actual prior
+image and OCI revision automatically, avoiding retyping either:
+
+    vpsctl plan --host b1 --service oneapi --capture-current --image REPO@sha256:DIGEST --image-source APP_SHA --expected-source VPS_SHA --image-budget-bytes BYTES --rollback-compatible > oneapi-release.json
+    vpsctl oneapi-preflight --plan oneapi-release.json
+    vpsctl oneapi-preflight --plan oneapi-release.json --vault
+    vpsctl release --plan oneapi-release.json --apply
+
+The first preflight is plan-only, the second is a read-only live authentication
+check through the existing native vault route. Release repeats the proof in
+the same resolved process immediately before activation; it never trusts a
+previous preflight or a mutable image tag. When manually supplying a prior
+identity, use --expected-current and --expected-image-source. The plan refuses
+apply if either OCI revision or reviewed backward-compatible schema/data
+contract is missing. The actual current/prior local OCI labels are checked,
+not assumed. CI must qualify the reviewed compatibility pair; this is not an
+automatic migration safety oracle.
+
+The owner-private active receipt records the exact immutable runtime config
+and only its immediate compatible prior rollback pin. A rollback refuses
+unrelated older pins or a mismatching OCI source pair. Interruption or failing
+acceptance retains the recovery guard, which can only be cleared after
+restored exact prior image/model/telemetry and rebuilt active receipt are
+verified. Existing raw Docker and noncooperating legacy release jobs must not
+run concurrently; integrate CI by calling this binary directly, not under a
+nested vps-compose exec-with-env lock. Production OneAPI mutation has not been
+tested or enabled by this draft; native model/probe/transaction tests are
+isolated with synthetic data.
+
 ## Safety invariants
 
 - Check exact reviewed clean source, canonical host bind address and matching
@@ -100,7 +145,8 @@ backup restore or database compatibility.
   Recreate only selected service (no dependencies, build, or pull). Require
   exact image/config and two stable native/public health checks.
 - Failed readiness triggers checked rollback of the exact prior image.
-  Preserve recovery guard until the reviewed canonical pin is restored; an
+  Preserve recovery guard until the reviewed canonical pin is restored
+  (or the OneAPI exact reviewed active receipt reconciled); an
   interrupted/uncertain operation retains the guard and must be investigated.
   Never use image rollback for an incompatible schema downgrade.
 - No pruning, file/volume deletion, credential rotation or backup deletion.

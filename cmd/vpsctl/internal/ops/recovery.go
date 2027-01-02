@@ -5,12 +5,12 @@ import (
 	"errors"
 )
 
-func (e Engine) restore(ctx context.Context, t Target, pin PinReceipt, r Recovery, probe func(context.Context, string) error) (Container, error) {
+func (e Engine) restoreWithDriver(ctx context.Context, t Target, pin PinReceipt, r Recovery, driver imageDriver) (Container, error) {
 	meta, err := e.image(ctx, pin.Ref)
 	if err != nil || meta.ID != pin.ConfigID {
 		return Container{}, errors.New("retained prior image unavailable")
 	}
-	if err = e.checkPriorModel(ctx, t, pin.OriginalRef, pin.ConfigHash); err != nil {
+	if err = checkPriorModelWith(ctx, t, pin.OriginalRef, pin.ConfigHash, driver.modelHash); err != nil {
 		return Container{}, err
 	}
 	overlay, clean, err := writeOverlay(t, pin.Ref)
@@ -18,15 +18,21 @@ func (e Engine) restore(ctx context.Context, t Target, pin PinReceipt, r Recover
 		return Container{}, err
 	}
 	defer clean()
-	hash, err := e.modelHash(ctx, t, overlay)
+	if err = driver.validateRollback(ctx, pin.Ref, overlay); err != nil {
+		return Container{}, err
+	}
+	hash, err := driver.modelHash(ctx, overlay)
 	if err != nil {
 		return Container{}, err
 	}
-	if err = e.activate(ctx, t, overlay); err != nil {
+	if err = driver.activate(ctx, overlay); err != nil {
 		return Container{}, err
 	}
-	current, err := e.ready(ctx, t, pin.ConfigID, hash, probe)
+	current, err := e.readyWith(ctx, t, pin.ConfigID, hash, driver.check)
 	if err != nil {
+		return Container{}, err
+	}
+	if err = driver.recordCurrent(ctx, current); err != nil {
 		return Container{}, err
 	}
 	r.Phase = "rolled_back"
@@ -47,6 +53,13 @@ func (e Engine) Rollback(ctx context.Context, p ReleasePlan, probe func(context.
 	if !checked.ApplySupported {
 		return res, errors.New("specialized rollback workflow required")
 	}
+	if isOneAPI(t) {
+		return e.RunOneAPIRollback(ctx, p)
+	}
+	return e.rollbackWithDriver(ctx, p, e.staticDriver(t, probe))
+}
+func (e Engine) rollbackWithDriver(ctx context.Context, p ReleasePlan, driver imageDriver) (res ReleaseResult, err error) {
+	t := p.Target
 	if err = e.verifySource(ctx, t, p.ExpectedSource); err != nil {
 		return res, err
 	}
@@ -58,10 +71,6 @@ func (e Engine) Rollback(ctx context.Context, p ReleasePlan, probe func(context.
 	if err = e.quiescent(ctx); err != nil {
 		return res, err
 	}
-	canonical, err := e.staticModel(ctx, t)
-	if err != nil {
-		return res, err
-	}
 	before, err := e.Snap(ctx)
 	if err != nil {
 		return res, err
@@ -70,7 +79,11 @@ func (e Engine) Rollback(ctx context.Context, p ReleasePlan, probe func(context.
 	if err != nil || current.Image != p.ExpectedCurrent {
 		return res, errors.New("rollback current config ID does not match")
 	}
-	if err = e.checkPriorModel(ctx, t, current.ImageRef, current.ConfigHash); err != nil {
+	canonical, err := driver.canonical(ctx, current)
+	if err != nil {
+		return res, err
+	}
+	if err = checkPriorModelWith(ctx, t, current.ImageRef, current.ConfigHash, driver.modelHash); err != nil {
 		return res, err
 	}
 	pin, err := e.loadPin(t, p.RollbackRef)
@@ -85,11 +98,16 @@ func (e Engine) Rollback(ctx context.Context, p ReleasePlan, probe func(context.
 		}
 		r = existing
 	}
+	if driver.rollbackGuard != nil {
+		if err = driver.rollbackGuard(ctx, current, pin, &r); err != nil {
+			return res, err
+		}
+	}
 	if err = atomicJSON(e.recoveryPath(t.Host), r); err != nil {
 		return res, err
 	}
 	res = ReleaseResult{Image: pin.ConfigID, Previous: current.Image, RollbackRef: pin.Ref, RecoveryPending: true}
-	restored, err := e.restore(ctx, t, pin, r, probe)
+	restored, err := e.restoreWithDriver(ctx, t, pin, r, driver)
 	if err != nil {
 		return res, err
 	}
@@ -104,6 +122,9 @@ func (e Engine) Rollback(ctx context.Context, p ReleasePlan, probe func(context.
 func (e Engine) RecoveryClear(ctx context.Context, t Target, expected, source string, probe func(context.Context, string) error) error {
 	if !supportsActivation(t) || !IsDigest(expected) {
 		return errors.New("unqualified recovery target or expected config ID")
+	}
+	if isOneAPI(t) {
+		return e.RunOneAPIRecoveryClear(ctx, t, expected, source)
 	}
 	if err := e.verifySource(ctx, t, source); err != nil {
 		return err

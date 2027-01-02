@@ -133,7 +133,7 @@ func (b *boundedBuffer) Write(p []byte) (int, error) {
 	b.b = append(b.b, p...)
 	return n, nil
 }
-func (r ExecRunner) Run(ctx context.Context, quiet bool, name string, args ...string) ([]byte, error) {
+func (r ExecRunner) command(ctx context.Context, name string, args ...string) *exec.Cmd {
 	if name == "docker" {
 		args = append([]string{"--host", localDocker}, args...)
 	}
@@ -149,6 +149,11 @@ func (r ExecRunner) Run(ctx context.Context, quiet bool, name string, args ...st
 	}
 	cmd.WaitDelay = 5 * time.Second
 	cmd.Dir = r.Dir
+	cmd.Stderr = io.Discard
+	return cmd
+}
+func (r ExecRunner) Run(ctx context.Context, quiet bool, name string, args ...string) ([]byte, error) {
+	cmd := r.command(ctx, name, args...)
 	var b boundedBuffer
 	b.limit = 2 << 20
 	if quiet {

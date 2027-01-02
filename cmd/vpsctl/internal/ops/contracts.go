@@ -3,7 +3,7 @@ package ops
 // releaseContract records explicit evidence requirements. It is deliberately
 // not an executable string, caller-extensible command or generic fallback.
 func releaseContract(t Target) (string, []string) {
-	if supportsActivation(t) {
+	if _, ok := staticProfile(t); ok {
 		return "native stateless site", []string{"reviewed canonical digest pin", "exact previous image and Compose hash", "native and public content", "durable rollback pin", "sibling parity"}
 	}
 	switch t.Profile {
@@ -18,7 +18,7 @@ func releaseContract(t Target) (string, []string) {
 	case "application-workflow":
 		switch t.Service {
 		case "oneapi":
-			return "existing OneAPI guarded CI release", []string{"reviewed CI digest and OCI source revision", "Compose compatibility and approved overlays", "same resolved OTLP identity and probe", "native/public readiness", "exact previous image and config", "sibling parity"}
+			return "OneAPI compatible native vault release", []string{"reviewed CI digest and OCI source revision", "Compose compatibility and approved overlays", "same resolved OTLP identity and probe", "native/public readiness", "exact previous image and config", "reviewed backward-compatible schema/data contract", "sibling parity"}
 		case "graphql":
 			return "existing GraphQL guarded release", []string{"native configuration and auth compatibility", "telemetry authentication", "dependent service and API smoke", "exact rollback and sibling parity"}
 		default:

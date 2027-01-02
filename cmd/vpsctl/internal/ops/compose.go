@@ -119,6 +119,9 @@ func (e Engine) modelHash(ctx context.Context, t Target, overlay string) (string
 	return parts[1], nil
 }
 func (e Engine) checkPriorModel(ctx context.Context, t Target, ref, expectedHash string) error {
+	return checkPriorModelWith(ctx, t, ref, expectedHash, func(ctx context.Context, overlay string) (string, error) { return e.modelHash(ctx, t, overlay) })
+}
+func checkPriorModelWith(ctx context.Context, t Target, ref, expectedHash string, hashFn func(context.Context, string) (string, error)) error {
 	if !validOriginalRef(t, ref) || !validConfigHash(expectedHash) {
 		return errors.New("actual prior image reference/config proof missing")
 	}
@@ -127,7 +130,7 @@ func (e Engine) checkPriorModel(ctx context.Context, t Target, ref, expectedHash
 		return err
 	}
 	defer clean()
-	hash, err := e.modelHash(ctx, t, overlay)
+	hash, err := hashFn(ctx, overlay)
 	if err != nil || hash != expectedHash {
 		return errors.New("actual prior compose config differs from canonical image-only model")
 	}

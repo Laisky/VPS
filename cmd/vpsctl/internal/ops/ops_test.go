@@ -181,7 +181,9 @@ func (m *mock) Run(_ context.Context, quiet bool, name string, args ...string) (
 			ref := args[len(args)-1]
 			id := newImage
 			var digests []string
-			if ref == m.tag || ref == oldImage {
+			if ref == newImage {
+				id = newImage
+			} else if ref == m.tag || ref == oldImage {
 				id = oldImage
 			} else if ref == m.candidate {
 				if !m.pulled {

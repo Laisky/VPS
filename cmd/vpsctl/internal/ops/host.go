@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -311,19 +312,31 @@ func vaultReferences(root, host string) ([]string, error) {
 	return refs, nil
 }
 func findOp() (string, error) {
-	home, err := os.UserHomeDir()
-	if err == nil {
-		path := filepath.Join(home, ".local/bin/op")
-		if s, err := os.Stat(path); err == nil && s.Mode().IsRegular() && s.Mode().Perm()&0100 != 0 {
-			return path, nil
+	var path string
+	if current, err := user.Current(); err == nil && filepath.IsAbs(current.HomeDir) {
+		candidate := filepath.Join(current.HomeDir, ".local/bin/op")
+		if st, err := os.Stat(candidate); err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0100 != 0 {
+			path = candidate
 		}
 	}
-	path, err := exec.LookPath("op")
-	if err != nil {
-		return "", errors.New("1Password CLI unavailable")
+	if path == "" {
+		var err error
+		path, err = exec.LookPath("op")
+		if err != nil {
+			return "", errors.New("1Password CLI unavailable")
+		}
 	}
-	return path, nil
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil || !filepath.IsAbs(resolved) {
+		return "", errors.New("1Password CLI path not verified")
+	}
+	st, err := os.Stat(resolved)
+	if err != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0111 == 0 || st.Mode().Perm()&0022 != 0 {
+		return "", errors.New("1Password CLI executable mode not verified")
+	}
+	return resolved, nil
 }
+
 func (e Engine) vaultCompose(ctx context.Context, quiet bool, host string, overlays []string, tail ...string) ([]byte, error) {
 	refs, err := vaultReferences(e.Root, host)
 	if err != nil {

@@ -19,11 +19,14 @@ type PinReceipt struct {
 	Ref         string `json:"rollback_ref"`
 }
 type Recovery struct {
-	Target    string     `json:"target"`
-	Source    string     `json:"source_revision"`
-	Candidate string     `json:"candidate"`
-	Phase     string     `json:"phase"`
-	Previous  PinReceipt `json:"previous"`
+	Target             string     `json:"target"`
+	Source             string     `json:"source_revision"`
+	Candidate          string     `json:"candidate"`
+	Phase              string     `json:"phase"`
+	PriorImageSource   string     `json:"prior_image_source_revision,omitempty"`
+	ImageSource        string     `json:"image_source_revision,omitempty"`
+	RollbackCompatible bool       `json:"reviewed_rollback_compatible,omitempty"`
+	Previous           PinReceipt `json:"previous"`
 }
 
 func (e Engine) hostState(host string) string { return filepath.Join(e.StateDir, host) }

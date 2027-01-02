@@ -19,7 +19,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "vpsctl <list|validate|status|health|storage|snapshot|verify-runtime|plan|stage|pin|release|rollback|recovery-clear|backup-verify> [flags]; mutating operations default to plan-only; use --apply explicitly")
+	fmt.Fprintln(os.Stderr, "vpsctl <list|validate|status|health|storage|snapshot|verify-runtime|oneapi-preflight|plan|stage|pin|release|rollback|recovery-clear|backup-verify> [flags]; mutating operations default to plan-only; use --apply explicitly")
 }
 func out(v any) error {
 	enc := json.NewEncoder(os.Stdout)
@@ -38,8 +38,8 @@ func run(ctx context.Context, args []string) error {
 	cmd := args[0]
 	f := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	f.SetOutput(io.Discard)
-	var host, service, image, expected, source, rollbackRef, root, archive, hash, baseline, imageSource, planPath string
-	var apply, secret bool
+	var host, service, image, expected, source, rollbackRef, root, archive, hash, baseline, imageSource, planPath, priorImageSource string
+	var apply, secret, resolved, rollbackCompatible, captureCurrent bool
 	var budget uint64
 	f.StringVar(&root, "root", ".", "trusted canonical VPS checkout")
 	switch cmd {
@@ -62,6 +62,11 @@ func run(ctx context.Context, args []string) error {
 		f.StringVar(&source, "expected-source", "", "complete reviewed VPS Git revision")
 		f.StringVar(&image, "image", "", "complete immutable image repository digest")
 		f.StringVar(&imageSource, "image-source", "", "expected OCI source revision for application images")
+	case "oneapi-preflight":
+		f.StringVar(&planPath, "plan", "", "previously emitted exact OneAPI release plan JSON")
+		f.StringVar(&imageSource, "image-source", "", "complete reviewed OneAPI OCI source revision")
+		f.BoolVar(&secret, "vault", false, "run the existing vault-native telemetry preflight")
+		f.BoolVar(&resolved, "resolved", false, "internal resolved process; no activation")
 	case "storage":
 		f.StringVar(&host, "host", "", "canonical host")
 		f.Uint64Var(&budget, "image-budget-bytes", 0, "verified uncompressed allocation to check")
@@ -73,9 +78,16 @@ func run(ctx context.Context, args []string) error {
 		if cmd != "stage" {
 			f.StringVar(&expected, "expected-current", "", "complete current image config ID sha256")
 			f.StringVar(&source, "expected-source", "", "complete reviewed VPS Git revision")
+			f.StringVar(&imageSource, "image-source", "", "complete reviewed app OCI source revision (OneAPI)")
+			f.StringVar(&priorImageSource, "expected-image-source", "", "exact prior OneAPI OCI source revision")
+			f.BoolVar(&rollbackCompatible, "rollback-compatible", false, "reviewed schema/data compatibility for image-only rollback")
+		}
+		if cmd == "plan" {
+			f.BoolVar(&captureCurrent, "capture-current", false, "capture exact current live image and OCI source instead of retyping")
 		}
 		if cmd == "release" {
 			f.StringVar(&planPath, "plan", "", "previously emitted release plan JSON")
+			f.BoolVar(&resolved, "resolved", false, "internal OneAPI resolved process")
 		}
 		if cmd != "plan" {
 			f.BoolVar(&apply, "apply", false, "perform operation after preflight")
@@ -87,7 +99,11 @@ func run(ctx context.Context, args []string) error {
 		f.StringVar(&source, "expected-source", "", "complete reviewed VPS Git revision")
 		if cmd == "rollback" {
 			f.StringVar(&planPath, "plan", "", "previously emitted rollback plan JSON")
+			f.BoolVar(&resolved, "resolved", false, "internal OneAPI resolved process")
 			f.StringVar(&rollbackRef, "rollback-ref", "", "exact retained local rollback reference")
+		}
+		if cmd == "recovery-clear" {
+			f.BoolVar(&resolved, "resolved", false, "internal OneAPI resolved process")
 		}
 		f.BoolVar(&apply, "apply", false, "explicitly perform checked operation")
 	case "backup-verify":
@@ -110,10 +126,10 @@ func run(ctx context.Context, args []string) error {
 		return errors.New("invalid root")
 	}
 	e := ops.NewEngine(abs)
-	if planPath != "" {
+	if planPath != "" && (cmd == "release" || cmd == "rollback") {
 		mixed := false
 		f.Visit(func(flag *flag.Flag) {
-			if flag.Name != "plan" && flag.Name != "apply" && flag.Name != "root" {
+			if flag.Name != "plan" && flag.Name != "apply" && flag.Name != "root" && flag.Name != "resolved" {
 				mixed = true
 			}
 		})
@@ -128,7 +144,13 @@ func run(ctx context.Context, args []string) error {
 			return out(p)
 		}
 		var result ops.ReleaseResult
-		if cmd == "rollback" {
+		if resolved {
+			if cmd == "rollback" {
+				result, err = e.OneAPIResolvedRollback(ctx, p)
+			} else {
+				result, err = e.OneAPIResolvedRelease(ctx, p)
+			}
+		} else if cmd == "rollback" {
 			result, err = e.Rollback(ctx, p, ops.Probe)
 		} else {
 			result, err = e.Release(ctx, p, ops.Probe)
@@ -193,6 +215,29 @@ func run(ctx context.Context, args []string) error {
 			return outputErr
 		}
 		return err
+	case "oneapi-preflight":
+		if secret && resolved {
+			return errors.New("choose vault preflight or internal resolved process, not both")
+		}
+		p, err := ops.ReadPlan(planPath, false)
+		if err != nil {
+			return err
+		}
+		if imageSource == "" {
+			imageSource = p.ImageSource
+		}
+		var report ops.OneAPIPreflightEvidence
+		if resolved {
+			report, err = e.OneAPIResolvedPreflight(ctx, p, imageSource)
+		} else if secret {
+			report, err = e.RunOneAPIPreflight(ctx, p, imageSource)
+		} else {
+			report, err = ops.OneAPIPreflightPlan(p, imageSource)
+		}
+		if outputErr := out(report); outputErr != nil {
+			return outputErr
+		}
+		return err
 	case "stage":
 		t, err := ops.FindTarget(host, service)
 		if err != nil {
@@ -217,14 +262,31 @@ func run(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		p, err := ops.Plan(t, image, expected, budget, source)
+		if captureCurrent {
+			if expected != "" || priorImageSource != "" {
+				return errors.New("capture-current cannot be combined with explicit prior image fields")
+			}
+			p, err := e.CapturePlan(ctx, t, image, source, imageSource, budget, rollbackCompatible)
+			if err != nil {
+				return err
+			}
+			return out(p)
+		}
+		p, err := ops.Plan(t, image, expected, budget, source, imageSource)
+		if err == nil {
+			p, err = ops.ConfigureOneAPICompatibility(p, priorImageSource, rollbackCompatible)
+		}
 		if err != nil {
 			return err
 		}
 		if cmd == "plan" || !apply {
 			return out(p)
 		}
-		res, err := e.Release(ctx, p, ops.Probe)
+		var res ops.ReleaseResult
+		if resolved {
+			return errors.New("internal resolved release requires validated plan file")
+		}
+		res, err = e.Release(ctx, p, ops.Probe)
 		if outputErr := out(res); outputErr != nil {
 			return outputErr
 		}
@@ -241,6 +303,9 @@ func run(ctx context.Context, args []string) error {
 			}
 			if !apply {
 				return out(p)
+			}
+			if resolved {
+				return errors.New("internal resolved rollback requires validated plan file")
 			}
 			r, err := e.Rollback(ctx, p, ops.Probe)
 			if outputErr := out(r); outputErr != nil {
@@ -264,7 +329,12 @@ func run(ctx context.Context, args []string) error {
 			}
 			return out(pin)
 		}
-		if err = e.RecoveryClear(ctx, t, expected, source, ops.Probe); err != nil {
+		if resolved {
+			err = e.OneAPIResolvedRecoveryClear(ctx, t, expected, source)
+		} else {
+			err = e.RecoveryClear(ctx, t, expected, source, ops.Probe)
+		}
+		if err != nil {
 			return err
 		}
 		return out(map[string]any{"target": t.Key(), "recovery_cleared": true})

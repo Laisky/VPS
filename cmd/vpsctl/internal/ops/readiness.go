@@ -17,13 +17,16 @@ func (e Engine) checkProbe(ctx context.Context, t Target, c Container, probe fun
 	return nil
 }
 func (e Engine) ready(ctx context.Context, t Target, expected, expectedHash string, probe func(context.Context, string) error) (Container, error) {
+	return e.readyWith(ctx, t, expected, expectedHash, func(ctx context.Context, c Container) error { return e.checkProbe(ctx, t, c, probe) })
+}
+func (e Engine) readyWith(ctx context.Context, t Target, expected, expectedHash string, check func(context.Context, Container) error) (Container, error) {
 	var prev Container
 	count := 0
 	for i := 0; i < 30; i++ {
 		states, err := e.Snap(ctx)
 		if err == nil {
 			c, err := TargetContainer(states, t)
-			if err == nil && c.Image == expected && c.ConfigHash == expectedHash && e.checkProbe(ctx, t, c, probe) == nil {
+			if err == nil && c.Image == expected && c.ConfigHash == expectedHash && check(ctx, c) == nil {
 				if c == prev {
 					count++
 				} else {
