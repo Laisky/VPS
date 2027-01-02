@@ -20,6 +20,7 @@ running image **config ID**. Do not confuse those identities.
 | Current state | vpsctl status --host b1 --service wiki | Selected container identity, image and health fields |
 | Worker idle evidence | vpsctl worker-idle --host home --service go-ramjet | Five consecutive read-only browser/HTTP quiet samples; not proof of complete queue drain |
 | Health | vpsctl health --host b1 [--service wiki] | Observed runtime readiness and explicitly configured application probes; dormant states separately labeled |
+| MeTube preflight | vpsctl metube-preflight --expected-source VPS_SHA | Read-only Home tenant directory, immutable running pin, public-key shape/distinctness, exact runtime mounts and sign-in availability; never reads tenant records |
 | Storage | vpsctl storage --host b1 --image-budget-bytes BYTES | Actual Docker storage and reserve |
 | Baseline | vpsctl snapshot --host b1 --expected-source GIT_SHA > baseline.json | Selected metadata for all host containers before a release |
 | Verify runtime | vpsctl verify-runtime --host b1 --service oneapi --baseline baseline.json --expected-current sha256:PRIOR_ID --expected-source VPS_SHA --image REPO@sha256:DIGEST --image-source APP_SHA | Read-only immutable image/OCI identity, runtime health, two stable probes and sibling parity |
@@ -67,7 +68,7 @@ into typed adapters, rather than replace them with a general Compose up:
 | GraphQL | Typed immutable image-only adapter: reviewed OCI/source compatibility, direct verified MCP discovery/tools, existing private telemetry mount and network, prior-image rollback and sibling parity |
 | Go Ramjet B1/Home | Typed image-only adapter: exact compatible OCI revisions, network-none/read-only native settings check, five idle samples plus final quiet check, direct version and 20-second stable runtime, exact rollback; actual task acceptance remains separate |
 | Python Ramjet | Idle/in-flight/task compatibility, telemetry and actual task acceptance |
-| MeTube | Tenant paths, permission and storage isolation, idle work and authenticated smoke |
+| MeTube | Typed read-only preflight validates canonical and running mount boundary, directory owner/mode and disk floor, distinct issuer PEMs and native/public sign-in; authenticated smoke, independently trusted pins, active-job/ingress gate, prior/candidate provenance and rollback remain required before apply |
 | Accounting | Encrypted, separately restore-tested scope, migration and recovery compatibility, SSO and data parity |
 | Database/storage | Scoped backup/restore, version and format compatibility, native integrity and explicit recovery |
 | Other infrastructure | Protocol-specific checks, configuration/network boundary, exact rollback |

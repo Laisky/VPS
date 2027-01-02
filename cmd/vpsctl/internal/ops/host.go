@@ -356,7 +356,7 @@ func (e Engine) vaultCompose(ctx context.Context, quiet bool, host string, overl
 
 func Probe(ctx context.Context, url string) error {
 	switch url {
-	case broadcastNative, broadcastPublic, wikiNative, wikiPublic, oneAPINative, oneAPIPublic, accountingNative, accountingPublic, metubeNative:
+	case broadcastNative, broadcastPublic, wikiNative, wikiPublic, oneAPINative, oneAPIPublic, accountingNative, accountingPublic, metubeNative, metubePublic:
 	default:
 		return errors.New("unqualified native probe")
 	}
@@ -408,7 +408,7 @@ func checkProbeResponse(url string, res *http.Response) error {
 		marker = "Laisky Wiki | Wiki"
 	case accountingPublic:
 		marker = "Accounting"
-	case metubeNative:
+	case metubeNative, metubePublic:
 		marker = "<html"
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, (512<<10)+1))
