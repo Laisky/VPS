@@ -1,0 +1,143 @@
+package ops
+
+import (
+	"context"
+	"errors"
+)
+
+func (e Engine) restore(ctx context.Context, t Target, pin PinReceipt, r Recovery, probe func(context.Context, string) error) (Container, error) {
+	meta, err := e.image(ctx, pin.Ref)
+	if err != nil || meta.ID != pin.ConfigID {
+		return Container{}, errors.New("retained prior image unavailable")
+	}
+	if err = e.checkPriorModel(ctx, t, pin.OriginalRef, pin.ConfigHash); err != nil {
+		return Container{}, err
+	}
+	overlay, clean, err := writeOverlay(t, pin.Ref)
+	if err != nil {
+		return Container{}, err
+	}
+	defer clean()
+	hash, err := e.modelHash(ctx, t, overlay)
+	if err != nil {
+		return Container{}, err
+	}
+	if err = e.activate(ctx, t, overlay); err != nil {
+		return Container{}, err
+	}
+	current, err := e.ready(ctx, t, pin.ConfigID, hash, probe)
+	if err != nil {
+		return Container{}, err
+	}
+	r.Phase = "rolled_back"
+	if err = atomicJSON(e.recoveryPath(t.Host), r); err != nil {
+		return Container{}, err
+	}
+	return current, nil
+}
+func (e Engine) Rollback(ctx context.Context, p ReleasePlan, probe func(context.Context, string) error) (res ReleaseResult, err error) {
+	t, err := FindTarget(p.Target.Host, p.Target.Service)
+	if err != nil || t != p.Target {
+		return res, errors.New("target profile mismatch")
+	}
+	checked, err := PlanRollback(t, p.RollbackRef, p.ExpectedCurrent, p.ExpectedSource)
+	if err != nil {
+		return res, err
+	}
+	if !checked.ApplySupported {
+		return res, errors.New("specialized rollback workflow required")
+	}
+	if err = e.verifySource(ctx, t, p.ExpectedSource); err != nil {
+		return res, err
+	}
+	unlock, err := e.Lock(t.Host)
+	if err != nil {
+		return res, err
+	}
+	defer unlock()
+	if err = e.quiescent(ctx); err != nil {
+		return res, err
+	}
+	canonical, err := e.staticModel(ctx, t)
+	if err != nil {
+		return res, err
+	}
+	before, err := e.Snap(ctx)
+	if err != nil {
+		return res, err
+	}
+	current, err := TargetContainer(before, t)
+	if err != nil || current.Image != p.ExpectedCurrent {
+		return res, errors.New("rollback current config ID does not match")
+	}
+	if err = e.checkPriorModel(ctx, t, current.ImageRef, current.ConfigHash); err != nil {
+		return res, err
+	}
+	pin, err := e.loadPin(t, p.RollbackRef)
+	if err != nil {
+		return res, err
+	}
+	r := Recovery{Target: t.Key(), Source: p.ExpectedSource, Candidate: canonical, Phase: "applying", Previous: pin}
+	if e.noRecovery(t.Host) != nil {
+		existing, err := e.recovery(t)
+		if err != nil || existing.Previous != pin || existing.Source != p.ExpectedSource {
+			return res, errors.New("rollback does not match existing recovery guard")
+		}
+		r = existing
+	}
+	if err = atomicJSON(e.recoveryPath(t.Host), r); err != nil {
+		return res, err
+	}
+	res = ReleaseResult{Image: pin.ConfigID, Previous: current.Image, RollbackRef: pin.Ref, RecoveryPending: true}
+	restored, err := e.restore(ctx, t, pin, r, probe)
+	if err != nil {
+		return res, err
+	}
+	states, err := e.Snap(ctx)
+	if err != nil || !SiblingsUnchanged(before, states, current.ID, restored.ID) {
+		return res, errors.New("rollback restored prior image, sibling drift requires inspection")
+	}
+	res.RolledBack = true
+	res.Accepted = true
+	return res, nil
+}
+func (e Engine) RecoveryClear(ctx context.Context, t Target, expected, source string, probe func(context.Context, string) error) error {
+	if !supportsActivation(t) || !IsDigest(expected) {
+		return errors.New("unqualified recovery target or expected config ID")
+	}
+	if err := e.verifySource(ctx, t, source); err != nil {
+		return err
+	}
+	unlock, err := e.Lock(t.Host)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	r, err := e.recovery(t)
+	if err != nil || (r.Phase != "rolled_back" && r.Phase != "applying") || r.Previous.ConfigID != expected {
+		return errors.New("no matching verified rollback recovery")
+	}
+	canonical, err := e.staticModel(ctx, t)
+	if err != nil {
+		return err
+	}
+	meta, err := e.image(ctx, canonical)
+	if err != nil || meta.ID != expected {
+		return errors.New("reviewed canonical pin does not restore exact prior image")
+	}
+	if err = e.quiescent(ctx); err != nil {
+		return err
+	}
+	states, err := e.Snap(ctx)
+	if err != nil {
+		return err
+	}
+	current, err := TargetContainer(states, t)
+	if err != nil || current.Image != expected || e.checkProbe(ctx, t, current, probe) != nil {
+		return errors.New("restored runtime not healthy")
+	}
+	if err = e.checkPriorModel(ctx, t, current.ImageRef, current.ConfigHash); err != nil {
+		return err
+	}
+	return e.clearRecovery(t.Host)
+}
