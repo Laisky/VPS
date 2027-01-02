@@ -1,6 +1,6 @@
 services:
   accounting:
-    image: ghcr.io/laisky/accounting@sha256:41690290fdc8793e8937769d8deb49381f70bf7857c10b7ed0645b03f5aeed34
+    image: ghcr.io/laisky/accounting@sha256:5605c47577c82773373541903e5c1cafd12b2be497f3ffff80854b7e89b6b880
     restart: unless-stopped
     init: true
     stop_grace_period: 30s
@@ -23,6 +23,8 @@ services:
       ACCOUNTING_SECRET_KEY: ${VPS_RESOLVED_ACCOUNTING_SECRET_KEY:?Resolve Accounting encryption key}
       ACCOUNTING_AUTH_EMAIL_LOGIN_ENABLED: "false"
       ACCOUNTING_AUTH_EMAIL_REGISTER_ENABLED: "false"
+      ACCOUNTING_AUTH_PASSKEY_ENABLED: "false"
+      ACCOUNTING_AUTH_TOTP_ENABLED: "false"
       ACCOUNTING_AUTH_EMAIL_VERIFICATION_REQUIRED: "true"
       ACCOUNTING_AUTH_EXTERNAL_SSO_ENABLED: "true"
       ACCOUNTING_AUTH_EXTERNAL_SSO_CLIENT_ID: accounting

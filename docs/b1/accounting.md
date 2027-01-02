@@ -1,4 +1,4 @@
-# Accounting: canonical first release on B1
+# Accounting: canonical release on B1
 
 Accounting is a private financial-record application. The public HTTPS host serves
 the authentication shell and authenticated application, never the raw database or
@@ -32,9 +32,9 @@ diagnostics. The service is part of the standard B1 Compose project and host cre
    change under its normal guarded rollback/release procedure before the app.
    Verify public issuer metadata advertises the exact callback. The app uses
    registered authorization code + S256 PKCE and local signature validation.
-   Email/password login and registration are disabled in production; only trusted
-   SSO identities are auto-provisioned. Verify TLS and DNS without touching other
-   domains. The verified public Ed25519 key is pinned centrally at
+   Local email/password login, registration, passkeys and TOTP are disabled in
+   production; only trusted SSO identities are auto-provisioned. Verify TLS and
+   DNS without touching other domains. The verified public Ed25519 key is pinned centrally at
    `configs/b1/sso/issuer-public-key.pem`; the launcher reads it directly, not
    an extra credential. Issuer rotation must update this public pin in a normal
    source review before changing signing authority; mismatched signatures fail
@@ -48,7 +48,10 @@ diagnostics. The service is part of the standard B1 Compose project and host cre
 ## Selected-service rollout
 
 From current canonical VPS source on B1, after all prerequisites and endpoint
-port/network checks:
+port/network checks. For upgrades, retain the old image and create an encrypted,
+quiescent backup using the existing Accounting backup role; verify a separate
+restore before running migrations. Keep the existing SSO registration, DNS and
+ingress unchanged unless the upgrade requires a separately reviewed change.
 
 ```sh
 ./scripts/vps-compose b1 config --quiet
@@ -62,7 +65,7 @@ The exact immutable image and role must be verified. Confirm loopback
 and unauthenticated data routes deny. Do not test with real financial records.
 The standard B1 project uses the existing default network for the dedicated PostgreSQL service and trusted edge. Trust only the verified host-side bridge gateway (172.19.0.1) for forwarded client identity; host-mode Nginx overwrites that header and the app remains loopback-published. Target only Accounting during initial deployment; do not recreate unrelated containers.
 
-Only after the isolated service is healthy, validate **the actual running Nginx**
+Only for a reviewed ingress change, validate **the actual running Nginx**
 configuration and reload the existing container (no recreation). Test the apex
 landing and previously advertised routes against their pre-release baseline; on
 the Accounting host verify HTTPS, private/no-store response headers, diagnostic
@@ -70,9 +73,11 @@ denials, SSO beginning and exact callback acceptance with a synthetic identity.
 Never log the authorization code, cookie or finance data. Do not publish the
 Accounting card on the apex until its route and registered SSO are accepted.
 
-In case of failure, restore pre-release ingress immediately, reload Nginx and verify
-the old sibling behavior, then stop only Accounting with `scripts/vps-compose b1 stop accounting`. Preserve the database and encryption key for diagnosis. Do not roll back
-the shared database cluster or delete any user data.
+In case of failure, stop only Accounting with `scripts/vps-compose b1 stop accounting`,
+preserve the migrated database and encryption key, and restore the old image and
+verified backup if rollback has no intervening user writes. Never discard user
+writes or roll back the shared database cluster. Restore ingress only if it was
+changed; verify old sibling behavior.
 
 ## Observability
 
