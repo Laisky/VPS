@@ -19,7 +19,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "vpsctl <list|validate|status|health|worker-idle|storage|snapshot|verify-runtime|oneapi-preflight|metube-preflight|accounting-preflight|plan|stage|pin|release|rollback|recovery-clear|backup-verify> [flags]; mutating operations default to plan-only; use --apply explicitly")
+	fmt.Fprintln(os.Stderr, "vpsctl <list|validate|status|health|worker-idle|storage|snapshot|verify-runtime|oneapi-preflight|metube-preflight|accounting-preflight|plan|stage|pin|release|rollback|recovery-clear|backup-verify|accounting-restore-check> [flags]; mutating operations default to plan-only; use --apply explicitly")
 }
 func out(v any) error {
 	enc := json.NewEncoder(os.Stdout)
@@ -108,6 +108,11 @@ func run(ctx context.Context, args []string) error {
 			f.BoolVar(&resolved, "resolved", false, "internal resolved application process")
 		}
 		f.BoolVar(&apply, "apply", false, "explicitly perform checked operation")
+	case "accounting-restore-check":
+		f.StringVar(&archive, "archive", "", "owner-private local encrypted .age archive")
+		f.StringVar(&hash, "sha256", "", "exact ciphertext digest")
+		f.StringVar(&expected, "expected-fingerprint", "", "independently captured quiescent source fingerprint (optional)")
+		f.BoolVar(&apply, "apply", false, "create isolated Dev fixture; passphrase via stdin")
 	case "backup-verify":
 		f.StringVar(&archive, "archive", "", "existing encrypted local recovery artifact")
 		f.StringVar(&hash, "sha256", "", "known exact ciphertext digest (hex)")
@@ -362,6 +367,25 @@ func run(ctx context.Context, args []string) error {
 			return err
 		}
 		return out(map[string]any{"target": t.Key(), "recovery_cleared": true})
+	case "accounting-restore-check":
+		var pass []byte
+		if apply {
+			var err error
+			pass, err = io.ReadAll(io.LimitReader(os.Stdin, 1025))
+			if err != nil || len(pass) > 1024 {
+				clear(pass)
+				return errors.New("bounded passphrase stdin required")
+			}
+			defer clear(pass)
+			if len(pass) > 0 && pass[len(pass)-1] == '\n' {
+				pass = pass[:len(pass)-1]
+			}
+		}
+		report, err := e.AccountingRestoreCheck(ctx, archive, hash, expected, pass, apply)
+		if outputErr := out(report); outputErr != nil {
+			return outputErr
+		}
+		return err
 	case "backup-verify":
 		return verifyBackup(archive, hash)
 	}

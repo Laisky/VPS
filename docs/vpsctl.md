@@ -1,7 +1,7 @@
 # VPS operations CLI (vpsctl)
 
 Use one typed Go command for production operations instead of composing remote
-shell strings. The dependency-free Go module is scoped to cmd/vpsctl. Build on
+shell strings. The Go module is scoped to cmd/vpsctl; only the existing Ramjet age encryption library and its pinned dependencies are used for authenticated restore. Build on
 a Linux operational host from the reviewed VPS checkout:
 
     cd cmd/vpsctl
@@ -21,6 +21,7 @@ running image **config ID**. Do not confuse those identities.
 | Worker idle evidence | vpsctl worker-idle --host home --service go-ramjet | Five consecutive read-only browser/HTTP quiet samples; not proof of complete queue drain |
 | Health | vpsctl health --host b1 [--service wiki] | Observed runtime readiness and explicitly configured application probes; dormant states separately labeled |
 | MeTube preflight | vpsctl metube-preflight --expected-source VPS_SHA | Read-only Home tenant directory, immutable running pin, public-key shape/distinctness, exact runtime mounts and sign-in availability; never reads tenant records |
+| Accounting restore check | vpsctl accounting-restore-check --archive PRIVATE.gz.age --sha256 CIPHERTEXT_SHA [--expected-fingerprint SOURCE_SHA] --apply | Dev-only isolated PostgreSQL 17, authenticate and decompress in bounded memory, verify scoped schema/data fingerprint; passphrase from stdin |
 | Accounting preflight | vpsctl accounting-preflight --expected-source VPS_SHA | Read-only B1 canonical SSO/backup metadata, exact immutable runtime boundary, native DB readiness and public shell; never reads ledger data or claims a restore |
 | Storage | vpsctl storage --host b1 --image-budget-bytes BYTES | Actual Docker storage and reserve |
 | Baseline | vpsctl snapshot --host b1 --expected-source GIT_SHA > baseline.json | Selected metadata for all host containers before a release |
@@ -232,3 +233,31 @@ requires explicit reviewed immutable pin and normal deployment authorization.
 
 
 Reference: [Compose config](https://docs.docker.com/reference/cli/docker/compose/config/), [Compose up](https://docs.docker.com/reference/cli/docker/compose/up/), [Compose trust model](https://docs.docker.com/compose/trust-model/).
+
+## Isolated Accounting restore verification
+
+The existing Ramjet backup format is SQL compressed with gzip and encrypted
+with age scrypt. On Dev only, `accounting-restore-check` verifies the exact
+owner-private ciphertext SHA-256 and authenticates the complete archive before
+any SQL execution; the current bounds are 128 MiB ciphertext/compressed/SQL
+and age work factor 18. Feed the independently authorized archive passphrase
+through stdin using the established secure workflow, never a command argument.
+Without `--apply` no credential is read and no fixture is created.
+
+The fixed pinned PostgreSQL 17 fixture has no network, host mounts or published
+ports; it runs as an unprivileged UID, with read-only root, bounded tmpfs,
+memory/CPU/PIDs, no capabilities, no logs and exact fixture cleanup. SQL is
+restored only into that disposable database. A single digest covers public
+schema column definitions/defaults, constraints, indexes, sequences, and
+deterministic row contents. No row payload or per-table identifier is returned.
+An optional independently obtained source fingerprint (same algorithm in a
+quiescent source snapshot) must match exactly for scoped parity. A restore
+without source evidence is not a source parity claim. This fingerprint does
+not certify users, grants, functions/views, other schemas, key continuity, or
+authenticated application acceptance. It does not establish that the source
+was quiescent, that a current MinIO object exists, or authorize production
+release/rollback. The regular disclosure-free backup and application-specific
+acceptance remain necessary. The native test creates two independent
+disposable instances, generates a real pg_dump, encrypts/decrypts its
+synthetic SQL, verifies fingerprint equality, rejects changed data, and
+checks cleanup. No user financial records are accessed by the test.

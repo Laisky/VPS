@@ -25,7 +25,7 @@ class PublicLayoutTests(unittest.TestCase):
         self.assertFalse(any(p.is_symlink() for p in tracked))
         cmd_paths=[p.relative_to(ROOT) for p in tracked if p.relative_to(ROOT).parts[0]=='cmd']
         self.assertTrue(cmd_paths)
-        self.assertTrue(all(len(p.parts)>2 and p.parts[1]=='vpsctl' and (p.suffix=='.go' or p==Path('cmd/vpsctl/go.mod')) for p in cmd_paths))
+        self.assertTrue(all(len(p.parts)>2 and p.parts[1]=='vpsctl' and (p.suffix=='.go' or p in {Path('cmd/vpsctl/go.mod'),Path('cmd/vpsctl/go.sum')}) for p in cmd_paths))
 
     def test_only_current_hosts_in_operational_compose_tree(self):
         expected = {f"{host}.yml" for host in ("b1", "dev", "fs", "home")}

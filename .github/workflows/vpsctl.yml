@@ -28,7 +28,8 @@ jobs:
         run: |
           test -z "$(gofmt -l .)"
           go vet ./...
-          VPSCTL_COMPOSE_TEST=1 go test -race ./...
+          docker pull postgres:17@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
+          VPSCTL_COMPOSE_TEST=1 VPSCTL_RESTORE_TEST=1 go test -race ./...
           go build -trimpath -o "$RUNNER_TEMP/vpsctl" .
       - name: Check canonical service inventory
         run: |
