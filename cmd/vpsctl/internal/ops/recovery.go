@@ -32,6 +32,9 @@ func (e Engine) restoreWithDriver(ctx context.Context, t Target, pin PinReceipt,
 	if err != nil {
 		return Container{}, err
 	}
+	if err = driver.stabilizeCurrent(ctx, current); err != nil {
+		return Container{}, err
+	}
 	if err = driver.recordCurrent(ctx, current); err != nil {
 		return Container{}, err
 	}
@@ -58,6 +61,9 @@ func (e Engine) Rollback(ctx context.Context, p ReleasePlan, probe func(context.
 	}
 	if isGraphQL(t) {
 		return e.RunGraphQLRollback(ctx, p)
+	}
+	if isGoRamjet(t) {
+		return e.RunGoRamjetRollback(ctx, p)
 	}
 	return e.rollbackWithDriver(ctx, p, e.staticDriver(t, probe))
 }
@@ -131,6 +137,9 @@ func (e Engine) RecoveryClear(ctx context.Context, t Target, expected, source st
 	}
 	if isGraphQL(t) {
 		return e.RunGraphQLRecoveryClear(ctx, t, expected, source)
+	}
+	if isGoRamjet(t) {
+		return e.RunGoRamjetRecoveryClear(ctx, t, expected, source)
 	}
 	if err := e.verifySource(ctx, t, source); err != nil {
 		return err

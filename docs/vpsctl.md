@@ -18,6 +18,7 @@ running image **config ID**. Do not confuse those identities.
 | Syntax | vpsctl validate --host b1 | Unresolved Compose syntax only |
 | Vault preflight | vpsctl validate --host b1 --vault | Existing host manifest; quiet output |
 | Current state | vpsctl status --host b1 --service wiki | Selected container identity, image and health fields |
+| Worker idle evidence | vpsctl worker-idle --host home --service go-ramjet | Five consecutive read-only browser/HTTP quiet samples; not proof of complete queue drain |
 | Health | vpsctl health --host b1 [--service wiki] | Observed runtime readiness and explicitly configured application probes; dormant states separately labeled |
 | Storage | vpsctl storage --host b1 --image-budget-bytes BYTES | Actual Docker storage and reserve |
 | Baseline | vpsctl snapshot --host b1 --expected-source GIT_SHA > baseline.json | Selected metadata for all host containers before a release |
@@ -54,7 +55,7 @@ activation until a reviewed VPS commit pins that exact immutable image.
 Read-only checks, planning, staging and pinning are shared operations; the
 latter do not establish application compatibility.
 
-The typed OneAPI and GraphQL B1 image-only adapters are also available behind its exact
+The typed OneAPI, GraphQL and Go Ramjet (B1/Home) image-only adapters are also available behind its exact
 source and reviewed rollback compatibility contract (see below). The registry
 reports the existing service-specific workflow and required gates; generic
 apply refuses other profiles. Migrate the remaining existing contracts
@@ -64,7 +65,8 @@ into typed adapters, rather than replace them with a general Compose up:
 |---|---|
 | One API | Typed image-only adapter: exact prior/candidate OCI revisions, reviewed compatible schema/data, same resolved OTLP admission, existing compatibility overlays, exact health/rollback |
 | GraphQL | Typed immutable image-only adapter: reviewed OCI/source compatibility, direct verified MCP discovery/tools, existing private telemetry mount and network, prior-image rollback and sibling parity |
-| Go/Python Ramjet | Idle/in-flight/queue compatibility, telemetry and actual task acceptance |
+| Go Ramjet B1/Home | Typed image-only adapter: exact compatible OCI revisions, network-none/read-only native settings check, five idle samples plus final quiet check, direct version and 20-second stable runtime, exact rollback; actual task acceptance remains separate |
+| Python Ramjet | Idle/in-flight/task compatibility, telemetry and actual task acceptance |
 | MeTube | Tenant paths, permission and storage isolation, idle work and authenticated smoke |
 | Accounting | Encrypted, separately restore-tested scope, migration and recovery compatibility, SSO and data parity |
 | Database/storage | Scoped backup/restore, version and format compatibility, native integrity and explicit recovery |
@@ -149,6 +151,40 @@ readiness. The live B1 direct MCP probe was verified read-only using the
 candidate binary; actual service activation was not performed. The source
 metadata prerequisite is tracked in GraphQL #138; the current unlabelled
 runtime must not be treated as an OCI-proven prior revision.
+
+## Go Ramjet typed worker release candidate
+
+The existing strict B1/Home worker contracts share the application image-only
+transaction. Qualify the canonical environment-only command and settings
+references, init, restart, logging, network, ports and mounts against the
+current actual runtime. B1 retains the private telemetry token-file bind and
+Home must have no mounts or published ports. No token file contents are read.
+
+After the exact candidate OCI source is staged, run the app's native
+--check-config with a temporary Compose project, network_mode none, no
+inherited networks/ports/mounts/dns/envfiles, read-only filesystem, no image-declared anonymous writable volumes, all
+capabilities dropped, logging disabled, no dependencies or pull and --rm.
+The temporary override contains only reviewed unresolved RAMJET configuration
+references; the existing native vault process resolves the actual settings
+without printing them. Compose !override/!reset semantics are verified with
+real non-mutating configuration tests for both hosts.
+
+Use --capture-current, exact candidate digest/source, explicit reviewed
+backward-compatible task/data contract and a saved plan as for OneAPI.
+The idle guard reproduces the existing accepted Home release: five consecutive
+browser/renderer-process and established HTTP socket quiet samples, then an
+immediate final check before selected-only activation. These are observations
+of crawler/HTTP activity, not proof of complete background-task queue drain.
+The native version endpoint, init/exit/restart state, runtime model and
+unchanged sibling identities must then remain stable for 20 seconds. Actual
+end-to-end task completion remains domain acceptance; do not infer it from
+HTTP 200. The separate worker-idle command is read-only and never recreates
+or stops any service.
+
+The current historical B1/Home worker image is not OCI-labelled; Go Ramjet
+#153 supplies the digest and source revision metadata in the next normal
+reviewed build. Until that prior identity exists, typed apply refuses.
+No live workload recreation has been performed by this candidate.
 
 ## Safety invariants
 

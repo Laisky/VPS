@@ -38,6 +38,9 @@ func (e Engine) Release(ctx context.Context, p ReleasePlan, probe func(context.C
 	if isGraphQL(t) {
 		return e.RunGraphQLRelease(ctx, p)
 	}
+	if isGoRamjet(t) {
+		return e.RunGoRamjetRelease(ctx, p)
+	}
 	return e.releaseWithDriver(ctx, p, e.staticDriver(t, probe))
 }
 func (e Engine) releaseWithDriver(ctx context.Context, p ReleasePlan, driver imageDriver) (res ReleaseResult, err error) {
@@ -125,6 +128,9 @@ func (e Engine) releaseWithDriver(ctx context.Context, p ReleasePlan, driver ima
 	err = driver.activate(ctx, "")
 	if err == nil {
 		current, err = e.readyWith(ctx, t, id, candidateHash, driver.check)
+		if err == nil {
+			err = driver.stabilizeCurrent(ctx, current)
+		}
 		if err == nil {
 			var after map[string]Container
 			after, err = e.Snap(ctx)

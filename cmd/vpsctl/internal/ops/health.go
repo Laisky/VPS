@@ -114,6 +114,12 @@ func applicationProbe(ctx context.Context, target Target, c Container, probe fun
 }
 
 func (e Engine) runtimeApplicationProbe(ctx context.Context, t Target, c Container, probe func(context.Context, string) error) string {
+	if isGoRamjet(t) {
+		if e.probeRamjet(ctx, c) != nil {
+			return "failed"
+		}
+		return "direct native version verified"
+	}
 	if isGraphQL(t) {
 		if e.probeGraphQL(ctx, c) != nil {
 			return "failed"

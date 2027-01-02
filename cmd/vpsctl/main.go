@@ -19,7 +19,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "vpsctl <list|validate|status|health|storage|snapshot|verify-runtime|oneapi-preflight|plan|stage|pin|release|rollback|recovery-clear|backup-verify> [flags]; mutating operations default to plan-only; use --apply explicitly")
+	fmt.Fprintln(os.Stderr, "vpsctl <list|validate|status|health|worker-idle|storage|snapshot|verify-runtime|oneapi-preflight|plan|stage|pin|release|rollback|recovery-clear|backup-verify> [flags]; mutating operations default to plan-only; use --apply explicitly")
 }
 func out(v any) error {
 	enc := json.NewEncoder(os.Stdout)
@@ -48,7 +48,7 @@ func run(ctx context.Context, args []string) error {
 	case "validate":
 		f.StringVar(&host, "host", "", "canonical host")
 		f.BoolVar(&secret, "vault", false, "check resolved config quietly on selected host")
-	case "status", "health":
+	case "status", "health", "worker-idle":
 		f.StringVar(&host, "host", "", "canonical host")
 		f.StringVar(&service, "service", "", "optional exact service")
 	case "snapshot":
@@ -186,6 +186,16 @@ func run(ctx context.Context, args []string) error {
 	case "health":
 		list, err := e.Health(ctx, host, service, ops.Probe)
 		if outputErr := out(list); outputErr != nil {
+			return outputErr
+		}
+		return err
+	case "worker-idle":
+		t, err := ops.FindTarget(host, service)
+		if err != nil {
+			return err
+		}
+		report, err := e.WorkerIdle(ctx, t)
+		if outputErr := out(report); outputErr != nil {
 			return outputErr
 		}
 		return err

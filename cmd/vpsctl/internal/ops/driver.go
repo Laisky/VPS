@@ -9,6 +9,7 @@ import (
 // be selected as arbitrary caller commands; the compiled registry supplies all
 // behavior, and every profile shares exact image and recovery guards.
 type imageDriver struct {
+	stabilize        func(context.Context, Container) error
 	validate         func(context.Context, string, string) error
 	modelHash        func(context.Context, string) (string, error)
 	activate         func(context.Context, string) error
@@ -57,6 +58,13 @@ func (d imageDriver) recordCurrent(ctx context.Context, c Container) error {
 func (d imageDriver) validateRollback(ctx context.Context, ref, overlay string) error {
 	if d.rollbackValidate != nil {
 		return d.rollbackValidate(ctx, ref, overlay)
+	}
+	return nil
+}
+
+func (d imageDriver) stabilizeCurrent(ctx context.Context, c Container) error {
+	if d.stabilize != nil {
+		return d.stabilize(ctx, c)
 	}
 	return nil
 }

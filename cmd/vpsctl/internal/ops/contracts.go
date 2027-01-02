@@ -10,6 +10,9 @@ func releaseContract(t Target) (string, []string) {
 	case "database-migrating":
 		return "schema-aware application", []string{"encrypted restore-tested backup", "schema migration/reverse compatibility", "application and identity/SSO acceptance", "exact rollback or forward recovery"}
 	case "worker-workflow":
+		if isGoRamjet(t) {
+			return "Go Ramjet guarded worker release", []string{"exact reviewed prior/candidate OCI and task/queue compatibility", "isolated network-none config check", "five idle samples and final process/connection check", "direct version and stabilization", "exact rollback and unchanged siblings", "domain-specific actual task acceptance"}
+		}
 		return "worker release", []string{"idle/in-flight task guard", "backward-compatible queue and persistence", "telemetry authentication", "actual work completion", "sibling parity and rollback"}
 	case "tenant-workflow":
 		return "tenant storage release", []string{"tenant directory and permissions", "idle jobs", "storage and existing user data", "actual authenticated tenant smoke", "exact rollback"}
