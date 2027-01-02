@@ -3,10 +3,10 @@ name: YAML syntax
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['**/*.yml', '**/*.yaml', '**/*.env', '**/*.conf', 'tests/**', 'compose/observability/*.json', 'configs/*/observability/**', 'scripts/vault-compose-env.py']
+    paths: ['**/*.yml', '**/*.yaml', '**/*.env', '**/*.conf', 'tests/**', 'compose/observability/*.json', 'configs/*/observability/**', 'scripts/vault-compose-env.py', 'scripts/vps-compose']
   push:
     branches: [master]
-    paths: ['**/*.yml', '**/*.yaml', '**/*.env', '**/*.conf', 'tests/**', 'compose/observability/*.json', 'configs/*/observability/**', 'scripts/vault-compose-env.py']
+    paths: ['**/*.yml', '**/*.yaml', '**/*.env', '**/*.conf', 'tests/**', 'compose/observability/*.json', 'configs/*/observability/**', 'scripts/vault-compose-env.py', 'scripts/vps-compose']
 
 permissions:
   contents: read
@@ -80,3 +80,19 @@ jobs:
           persist-credentials: false
       - name: Verify actual PostgreSQL backup authentication and restore
         run: python3 tests/native/test_ramjet_postgres_backup_auth.py
+
+  home-ramjet-telemetry-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Qualify exact Home collector and independent synthetic producer authentication
+        run: |
+          python3 -m pip install --disable-pip-version-check 'PyYAML==6.0.3'
+          image="$(python3 -c 'import yaml; print(yaml.safe_load(open("compose/home.yml"))["services"]["observability-gateway"]["image"])')"
+          [[ "$image" == otel/opentelemetry-collector-contrib@sha256:* ]]
+          docker pull "$image"
+          docker pull python:3.12-slim
+          bash tests/native/test_home_ramjet_telemetry.sh

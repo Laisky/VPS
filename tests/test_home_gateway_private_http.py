@@ -37,6 +37,14 @@ class HomePrivateHTTPTests(unittest.TestCase):
     def test_exact_host_publish_and_same_persistent_mount(self):
         before=json.loads((ROOT/"tests/fixtures/home-gateway-legacy-tls.json").read_text())["service"]
         after=yaml.safe_load((ROOT/"compose/home.yml").read_text())["services"]["observability-gateway"]
+        self.assertEqual(after["environment"].pop("RAMJET_PYTHON_OTLP_TOKEN"), "${VPS_RESOLVED_HOME_RAMJET_TELEMETRY_TOKEN}")
+        self.assertEqual(after["command"].pop(), "--config=${VPS_RESOLVED_HOME_RAMJET_TELEMETRY_CONFIG:-/etc/otelcol/ramjet-python-disabled.yml}")
+        self.assertEqual(after["networks"].pop("ramjet-telemetry"), {"aliases": ["observability-ramjet"]})
+        for target in ("ramjet-python-disabled.yml", "ramjet-python-receiver.yml"):
+            mount = next(v for v in after["volumes"] if v["target"] == "/etc/otelcol/" + target)
+            self.assertTrue(mount["read_only"])
+            self.assertFalse(mount["bind"]["create_host_path"])
+            after["volumes"].remove(mount)
         self.assertEqual(after["ports"],["100.69.166.78:14328:4319","100.69.166.78:18888:8888"])
         after["ports"].remove("100.69.166.78:14328:4319")
         after["ports"].insert(0,"100.69.166.78:14318:4318")

@@ -13,7 +13,7 @@ class GrafanaVaultTests(unittest.TestCase):
     def test_matches_frozen_legacy_model(self):
         networks = {"observability-home": {
             "external": True, "name": "observability-qualification_default",
-        }}
+        }, "ramjet-telemetry": {"driver": "bridge", "internal": True}}
         self.assertEqual(
             yaml.safe_load((ROOT / "compose/home.yml").read_text())["networks"],
             networks,
