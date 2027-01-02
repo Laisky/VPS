@@ -1,0 +1,259 @@
+package main
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+
+	"github.com/Laisky/VPS/cmd/vpsctl/internal/ops"
+)
+
+func usage() {
+	fmt.Fprintln(os.Stderr, "vpsctl <list|validate|status|health|storage|plan|stage|pin|release|rollback|recovery-clear|backup-verify> [flags]; mutating operations default to plan-only; use --apply explicitly")
+}
+func out(v any) error {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	return enc.Encode(v)
+}
+func run(ctx context.Context, args []string) error {
+	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
+		usage()
+		return nil
+	}
+	if len(args) == 0 {
+		usage()
+		return errors.New("missing subcommand")
+	}
+	cmd := args[0]
+	f := flag.NewFlagSet(cmd, flag.ContinueOnError)
+	f.SetOutput(io.Discard)
+	var host, service, image, expected, source, rollbackRef, root, archive, hash string
+	var apply, secret bool
+	var budget uint64
+	f.StringVar(&root, "root", ".", "trusted canonical VPS checkout")
+	switch cmd {
+	case "list":
+		f.StringVar(&host, "host", "", "optional host filter")
+	case "validate":
+		f.StringVar(&host, "host", "", "canonical host")
+		f.BoolVar(&secret, "vault", false, "check resolved config quietly on selected host")
+	case "status", "health":
+		f.StringVar(&host, "host", "", "canonical host")
+		f.StringVar(&service, "service", "", "optional exact service")
+	case "storage":
+		f.StringVar(&host, "host", "", "canonical host")
+		f.Uint64Var(&budget, "image-budget-bytes", 0, "verified uncompressed allocation to check")
+	case "plan", "stage", "release":
+		f.StringVar(&host, "host", "", "canonical host")
+		f.StringVar(&service, "service", "", "exact service")
+		f.StringVar(&image, "image", "", "immutable repository@sha256 digest")
+		f.Uint64Var(&budget, "image-budget-bytes", 0, "verified maximum uncompressed image allocation")
+		if cmd != "stage" {
+			f.StringVar(&expected, "expected-current", "", "complete current image config ID sha256")
+			f.StringVar(&source, "expected-source", "", "complete reviewed VPS Git revision")
+		}
+		if cmd != "plan" {
+			f.BoolVar(&apply, "apply", false, "perform operation after preflight")
+		}
+	case "pin", "rollback", "recovery-clear":
+		f.StringVar(&host, "host", "", "canonical host")
+		f.StringVar(&service, "service", "", "exact service")
+		f.StringVar(&expected, "expected-current", "", "complete current image config ID sha256")
+		f.StringVar(&source, "expected-source", "", "complete reviewed VPS Git revision")
+		if cmd == "rollback" {
+			f.StringVar(&rollbackRef, "rollback-ref", "", "exact retained local rollback reference")
+		}
+		f.BoolVar(&apply, "apply", false, "explicitly perform checked operation")
+	case "backup-verify":
+		f.StringVar(&archive, "archive", "", "existing encrypted local recovery artifact")
+		f.StringVar(&hash, "sha256", "", "known exact ciphertext digest (hex)")
+	default:
+		usage()
+		return errors.New("unknown subcommand")
+	}
+	if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
+		f.SetOutput(os.Stderr)
+		f.PrintDefaults()
+		return nil
+	}
+	if err := f.Parse(args[1:]); err != nil || f.NArg() != 0 {
+		return errors.New("invalid flags or extra positional arguments")
+	}
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return errors.New("invalid root")
+	}
+	e := ops.NewEngine(abs)
+	switch cmd {
+	case "list":
+		if host != "" && !ops.ValidHost(host) {
+			return errors.New("unknown host")
+		}
+		res := []ops.Target{}
+		for _, t := range ops.Targets {
+			if host == "" || host == t.Host {
+				res = append(res, t)
+			}
+		}
+		return out(res)
+	case "validate":
+		if err := e.Validate(ctx, host, secret); err != nil {
+			return err
+		}
+		return out(map[string]any{"host": host, "vault_preflight": secret, "valid": true})
+	case "status":
+		list, err := e.Status(ctx, host, service)
+		if err != nil {
+			return err
+		}
+		return out(list)
+	case "health":
+		list, err := e.Health(ctx, host, service, ops.Probe)
+		if outputErr := out(list); outputErr != nil {
+			return outputErr
+		}
+		return err
+	case "storage":
+		report, err := e.Storage(ctx, host, budget)
+		if outputErr := out(report); outputErr != nil {
+			return outputErr
+		}
+		return err
+	case "stage":
+		t, err := ops.FindTarget(host, service)
+		if err != nil {
+			return err
+		}
+		if err = ops.ValidateImage(t, image); err != nil {
+			return err
+		}
+		if budget == 0 {
+			return errors.New("verified uncompressed image allocation budget required")
+		}
+		if !apply {
+			return out(map[string]any{"mode": "plan", "target": t.Key(), "image": image, "image_budget_bytes": budget})
+		}
+		config, err := e.Stage(ctx, t, image, budget, true)
+		if err != nil {
+			return err
+		}
+		return out(map[string]any{"target": t.Key(), "image_config_id": config, "staged": true})
+	case "plan", "release":
+		t, err := ops.FindTarget(host, service)
+		if err != nil {
+			return err
+		}
+		p, err := ops.Plan(t, image, expected, budget, source)
+		if err != nil {
+			return err
+		}
+		if cmd == "plan" || !apply {
+			return out(p)
+		}
+		res, err := e.Release(ctx, p, ops.Probe)
+		if outputErr := out(res); outputErr != nil {
+			return outputErr
+		}
+		return err
+	case "pin", "rollback", "recovery-clear":
+		t, err := ops.FindTarget(host, service)
+		if err != nil {
+			return err
+		}
+		if cmd == "rollback" {
+			p, err := ops.PlanRollback(t, rollbackRef, expected, source)
+			if err != nil {
+				return err
+			}
+			if !apply {
+				return out(p)
+			}
+			r, err := e.Rollback(ctx, p, ops.Probe)
+			if outputErr := out(r); outputErr != nil {
+				return outputErr
+			}
+			return err
+		}
+		if !ops.IsDigest(expected) {
+			return errors.New("expected-current must be exact config ID")
+		}
+		if len(source) != 40 {
+			return errors.New("expected-source must be reviewed source revision")
+		}
+		if !apply {
+			return out(map[string]any{"mode": "plan", "operation": cmd, "target": t.Key(), "expected_current": expected, "expected_source": source})
+		}
+		if cmd == "pin" {
+			pin, err := e.Pin(ctx, t, expected, source)
+			if err != nil {
+				return err
+			}
+			return out(pin)
+		}
+		if err = e.RecoveryClear(ctx, t, expected, source, ops.Probe); err != nil {
+			return err
+		}
+		return out(map[string]any{"target": t.Key(), "recovery_cleared": true})
+	case "backup-verify":
+		return verifyBackup(archive, hash)
+	}
+	return errors.New("unreachable subcommand")
+}
+func verifyBackup(path, expected string) error {
+	if len(expected) != 64 {
+		return errors.New("exact ciphertext SHA-256 required")
+	}
+	if _, err := hex.DecodeString(expected); err != nil {
+		return errors.New("invalid ciphertext digest")
+	}
+	if filepath.Ext(path) != ".age" {
+		return errors.New("expected encrypted .age recovery artifact")
+	}
+	st, err := os.Lstat(path)
+	if err != nil || !st.Mode().IsRegular() {
+		return errors.New("backup must be regular non-symlink file")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return errors.New("cannot open specified artifact")
+	}
+	defer f.Close()
+	opened, err := f.Stat()
+	if err != nil || !os.SameFile(st, opened) {
+		return errors.New("artifact changed before verification")
+	}
+	h := sha256.New()
+	n, err := io.Copy(h, f)
+	if err != nil {
+		return errors.New("ciphertext hash failed")
+	}
+	after, err := f.Stat()
+	if err != nil || n != st.Size() || after.Size() != st.Size() || !after.ModTime().Equal(st.ModTime()) {
+		return errors.New("artifact changed during verification")
+	}
+	if hex.EncodeToString(h.Sum(nil)) != expected {
+		return errors.New("ciphertext digest mismatch")
+	}
+	return out(map[string]any{"ciphertext_sha256_verified": true, "bytes": n, "restore_verified": false})
+}
+func main() {
+	signalCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(signalCtx, 15*time.Minute)
+	defer cancel()
+	if err := run(ctx, os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "vpsctl:", err)
+		os.Exit(1)
+	}
+}
