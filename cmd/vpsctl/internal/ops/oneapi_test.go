@@ -2,13 +2,18 @@ package ops
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -554,5 +559,60 @@ func TestOneAPICompatibilityCannotBeOmittedOrForged(t *testing.T) {
 	}
 	if m.targetID != newID {
 		t.Fatal("runtime moved despite unqualified rollback")
+	}
+}
+
+func TestActualPinnedHTTPAndTLSAdmission(t *testing.T) {
+	for _, secure := range []bool{false, true} {
+		t.Run(fmt.Sprint(secure), func(t *testing.T) {
+			var calls atomic.Int32
+			handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				n := calls.Add(1)
+				if r.Method != http.MethodPost || r.URL.Path != "/v1/metrics" || r.ContentLength != 0 {
+					t.Error("unexpected telemetry fixture request")
+				}
+				if n == 1 && r.Header.Get("Authorization") == "" {
+					w.WriteHeader(http.StatusUnauthorized)
+					return
+				}
+				if n == 2 && r.Header.Get("Authorization") == "Bearer synthetic-test" {
+					w.WriteHeader(http.StatusUnsupportedMediaType)
+					return
+				}
+				w.WriteHeader(http.StatusForbidden)
+			})
+			var srv *httptest.Server
+			var tlsConfig *tls.Config
+			endpoint := oneAPIHTTP
+			if secure {
+				srv = httptest.NewTLSServer(handler)
+				endpoint = oneAPIHTTPS
+				root := x509.NewCertPool()
+				root.AddCert(srv.Certificate())
+				name := ""
+				if len(srv.Certificate().DNSNames) > 0 {
+					name = srv.Certificate().DNSNames[0]
+				} else {
+					name = srv.Certificate().IPAddresses[0].String()
+				}
+				tlsConfig = &tls.Config{RootCAs: root, ServerName: name, MinVersion: tls.VersionTLS12}
+			} else {
+				srv = httptest.NewServer(handler)
+			}
+			defer srv.Close()
+			address := strings.TrimPrefix(strings.TrimPrefix(srv.URL, "https://"), "http://")
+			client, done := pinnedTelemetryClient(address, tlsConfig)
+			defer done()
+			if err := verifyOneAPIOTLP(context.Background(), client, endpoint+"/v1/metrics", "synthetic-test"); err != nil || calls.Load() != 2 {
+				t.Fatalf("actual pinned admission %v", err)
+			}
+			if secure {
+				bad, cleanup := pinnedTelemetryClient(address, &tls.Config{RootCAs: x509.NewCertPool(), ServerName: "wrong.invalid", MinVersion: tls.VersionTLS12})
+				defer cleanup()
+				if err := verifyOneAPIOTLP(context.Background(), bad, endpoint+"/v1/metrics", "synthetic-test"); err == nil {
+					t.Fatal("untrusted CA/SNI accepted")
+				}
+			}
+		})
 	}
 }

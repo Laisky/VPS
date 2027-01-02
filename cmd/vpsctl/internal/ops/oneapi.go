@@ -269,9 +269,7 @@ func verifyOneAPIOTLP(ctx context.Context, client *http.Client, url, token strin
 }
 
 func (e Engine) probeOneAPITransport(ctx context.Context, proof oneAPITransport) error {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Proxy = nil
-	defer transport.CloseIdleConnections()
+	var tlsConfig *tls.Config
 	host, endpoint := "", ""
 	switch proof.kind {
 	case "http":
@@ -294,16 +292,24 @@ func (e Engine) probeOneAPITransport(ctx context.Context, proof oneAPITransport)
 		if !pool.AppendCertsFromPEM(bytes) {
 			return errors.New("approved telemetry CA invalid")
 		}
-		transport.TLSClientConfig = &tls.Config{RootCAs: pool, ServerName: "b1.snake-carp.ts.net", MinVersion: tls.VersionTLS12}
+		tlsConfig = &tls.Config{RootCAs: pool, ServerName: "b1.snake-carp.ts.net", MinVersion: tls.VersionTLS12}
 		host = "100.122.41.16:14319"
 		endpoint = oneAPIHTTPS
 	default:
 		return errors.New("unqualified OneAPI telemetry transport")
 	}
+	client, cleanup := pinnedTelemetryClient(host, tlsConfig)
+	defer cleanup()
+	return verifyOneAPIOTLP(ctx, client, endpoint+"/v1/metrics", proof.token)
+}
+func pinnedTelemetryClient(host string, tlsConfig *tls.Config) (*http.Client, func()) {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	transport.TLSClientConfig = tlsConfig
 	dialer := net.Dialer{Timeout: 5 * time.Second}
 	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
 		return dialer.DialContext(ctx, network, host)
 	}
-	client := http.Client{Transport: transport, Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	return verifyOneAPIOTLP(ctx, &client, endpoint+"/v1/metrics", proof.token)
+	client := &http.Client{Transport: transport, Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return client, transport.CloseIdleConnections
 }
